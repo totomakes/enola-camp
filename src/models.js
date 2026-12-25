@@ -5,7 +5,8 @@ import { PLANTS } from './plants.js';
 import { PROPS } from './props.js';
 import { BUILDINGS } from './buildings.js';
 import { FLORA } from './flora.js';
-import { MT, CARD, chamfer, own } from './look.js';
+import { GROW, sheet } from './sculpt.js';
+import { MT, CARD, TILE, chamfer, own, sides, tube } from './look.js';
 export const S = 3;
 export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
@@ -13,6 +14,17 @@ const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), EU = new THREE.Euler
 // what a colour is most likely made of, unless the sculptor says so (b.mt)
 const HS = {}; const guess = (k, sway, glow) => { if (glow > 0) return MT.PLAIN; k.getHSL(HS, THREE.SRGBColorSpace); const h = HS.h * 360, s = HS.s, l = HS.l; if (h > 56 && h < 175 && s > .12) return MT.LEAF; if (s < .16 && l > .4) return MT.STONE; if (s < .16) return MT.METAL; if (h > 6 && h < 48 && s < .56 && l < .75) return MT.WOOD; return sway > .2 ? MT.LEAF : MT.PAINT; };
 const OLIVE = new THREE.Color('#77804f'), GREY = new THREE.Color();
+// Catmull-Rom through the rows, then across: two points become a shallow gutter, three become a rounded one
+const cr = (a, b, c, d, t) => b.map((v, i) => .5 * (2 * v + (c[i] - a[i]) * t + (2 * a[i] - 5 * v + 4 * c[i] - d[i]) * t * t + (3 * v - a[i] - 3 * c[i] + d[i]) * t * t * t));
+function bend(rows, cup) {
+  const n = rows.length - 1, k = n > 4 ? 2 : n > 2 ? 3 : 2, out = [], ext = (a, b) => a.map((p, j) => p.map((v, i) => 2 * v - b[j][i])), at = i => i < 0 ? ext(rows[0], rows[1]) : i > n ? ext(rows[n], rows[n - 1]) : rows[i];
+  for (let i = 0; i < n; i++) for (let q = 0; q < k; q++) out.push(rows[i].map((_, j) => cr(at(i - 1)[j], at(i)[j], at(i + 1)[j], at(i + 2)[j], q / k))); out.push(rows[n]);
+  const w = rows[0].length;
+  if (w === 3) return out.map(([a, m, b]) => { const f = t => a.map((v, i) => v * (1 - t) * (1 - 2 * t) + m[i] * 4 * t * (1 - t) + b[i] * t * (2 * t - 1)); return [a, f(.25), m, f(.75), b]; });
+  if (w === 2 && cup) return out.map(([a, b], i) => { const p = out[Math.max(0, i - 1)], q = out[Math.min(out.length - 1, i + 1)], T = V(...q[0]).sub(V(...p[0])), S = V(...b).sub(V(...a)), N = S.clone().cross(T).normalize(); if (N.y < 0) N.negate(); const e = S.length() * cup, f = (t, d) => a.map((v, j) => v + (b[j] - v) * t - N.getComponent(j) * d); return [a, f(.25, e * .75), f(.5, e), f(.75, e * .75), b]; });
+  return out;
+}
+const REAL = Object.fromEntries(['leaf', 'blade', 'sprig', 'ivy', 'fern', 'trail'].map(n => [TILE[n], n])), TIPS = new THREE.Color('#7d4a32');
 export class Build {
   constructor(seed = 1) { this.p = []; this.c = []; this.f = []; this.l = []; this.n = []; this.col = []; this.w = 1; this.iw = []; this.R = rng(seed); }
   // geometry, colour, position, rotation, scale; sway = moves in the wind, glow = lights up when the camp wakes
@@ -31,29 +43,40 @@ export class Build {
     return this;
   }
   // greens are pulled towards sage and olive, the way real leaves look on a grey evening
-  tone(k) { const l = k.r * .3 + k.g * .59 + k.b * .11, m = OLIVE.r * .3 + OLIVE.g * .59 + OLIVE.b * .11; GREY.copy(OLIVE).multiplyScalar(l / m); return k.lerp(GREY, .38); }
+  tone(k) { const l = k.r * .3 + k.g * .59 + k.b * .11, m = OLIVE.r * .3 + OLIVE.g * .59 + OLIVE.b * .11; GREY.copy(OLIVE).multiplyScalar(l / m); return k.lerp(GREY, .1); }
   // a leaf painting on a bent strip. rows = [[left point, right point], ...] from stem to tip; n = the way it faces the light
   card(tile, rows, col, n = null, o = {}) {
+    if (!this.far && !o.stiff && rows.length > 2) rows = bend(rows, o.cup ?? 0);
+    const grow = !this.far && !o.stiff && GROW[REAL[tile]]; if (grow && rows.length > 1) { const c = new THREE.Color(col); if (!o.pure) this.tone(c); c.multiplyScalar(1 + (this.R() - .5) * (o.vary ?? .12) * 1.6); const a = this.p.length / 3; grow(this, sheet(rows), c, { sway: o.sway ?? .25, glow: o.glow, tip: tile === TILE.blade ? TIPS : null }); (this.swap = this.swap || []).push({ a, e: this.p.length / 3, tile, rows, c: c.clone(), n, o, m: this.m && this.m.clone(), shade: this.shade }); return this; }
     const k = new THREE.Color(col), sway = o.sway ?? .25, vary = o.vary ?? .12, N = rows.length - 1, M = rows[0].length - 1; if (!o.pure) this.tone(k); k.multiplyScalar(1 - vary + this.R() * vary * 2);
     const put = (i, s) => { const q = V(...rows[i][s]); if (this.m) q.applyMatrix4(this.m); const h = this.shade ? this.shade(q.y) : 1; this.p.push(q.x, q.y, q.z); this.c.push(k.r * h, k.g * h, k.b * h); this.f.push(sway, o.glow || 0); this.iw.push(0); this.l.push(s / M, o.v0 !== undefined ? o.v0 + (o.v1 - o.v0) * i / N : i / N, n ? 1 : 0, CARD + tile); if (n) { const m = V(...(typeof n === 'function' ? n(rows[i][s]) : n)); if (this.m) m.transformDirection(this.m); m.normalize(); this.n.push(m.x, m.y, m.z); } else this.n.push(0, 0, 0); };
+    if (n && !this.far && N > 2) { const base = n, wrap = rows; const face = rows.map((r, i) => r.map((p, s) => { const T = V(...wrap[Math.min(N, i + 1)][s]).sub(V(...wrap[Math.max(0, i - 1)][s])), S = V(...r[Math.min(M, s + 1)]).sub(V(...r[Math.max(0, s - 1)])), F = S.cross(T).normalize(), B = V(...(typeof base === 'function' ? base(p) : base)).normalize(); if (F.dot(B) < 0) F.negate(); return B.multiplyScalar(.55).addScaledVector(F, .6).toArray(); })); const key = new Map(); rows.forEach((r, i) => r.forEach((p, s) => key.set(p, face[i][s]))); n = p => key.get(p); }
     for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) for (const [a, s] of [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]) put(i + a, j + s);
     return this;
+  }
+  // this very plant, with every modelled leaf swapped for its painting: what stands in for it far away
+  lite() {
+    const b = new Build(5), N = this.p.length / 3, at = [], cut = (a, e) => { for (const [n, w] of [['p', 3], ['c', 3], ['f', 2], ['iw', 1], ['n', 3], ['l', 4]]) for (let i = a * w; i < e * w; i++) b[n].push(this[n][i]); }; let q = 0; b.far = true;
+    for (const s of this.swap || []) { cut(q, s.a); at.push([s.a, b.p.length / 3]); b.m = s.m; b.shade = s.shade; b.card(s.tile, s.rows.length > 4 ? s.rows.filter((_, i, R) => !(i % 2) || i === R.length - 1).map(r => [r[0], r[r.length - 1]]) : s.rows.map(r => [r[0], r[r.length - 1]]), s.c, s.n, { ...s.o, pure: 1, vary: 0 }); at.push([s.e, b.p.length / 3]); q = s.e; }
+    cut(q, N); const to = v => { let r = v; for (const [f, t] of at) { if (f > v) break; r = t + (v - f); } return r; }; b.groups = (this.groups || []).map(([a, e, ...r]) => [to(a), to(e), ...r]); return b;
   }
   // the same, from a middle line of points, the side it spreads to, and a width
   strip(tile, pts, side, w, col, n, o) { const s = V(...side).normalize(); return this.card(tile, pts.map((p, i) => { const h = (typeof w === 'function' ? w(i / (pts.length - 1)) : w) / 2; return [[p[0] - s.x * h, p[1] - s.y * h, p[2] - s.z * h], [p[0] + s.x * h, p[1] + s.y * h, p[2] + s.z * h]]; }), col, n, o); }
   box(w, h, d, col, x = 0, y = 0, z = 0, r = [0, 0, 0], o = {}) { return this.add(this.far ? new THREE.BoxGeometry(w, h, d) : chamfer(w, h, d), col, [x, y, z], r, [1, 1, 1], o.sway, o.glow, o.vary); }
-  cyl(rt, rb, h, col, x = 0, y = 0, z = 0, r = [0, 0, 0], o = {}) { return this.add(new THREE.CylinderGeometry(rt, rb, h, Math.max(this.far ? 6 : 9, o.seg || 7) , 1), col, [x, y, z], r, [1, 1, 1], o.sway, o.glow, o.vary); }
+  cyl(rt, rb, h, col, x = 0, y = 0, z = 0, r = [0, 0, 0], o = {}) { return this.add(new THREE.CylinderGeometry(rt, rb, h, this.far ? 7 : Math.max(sides(Math.max(rt, rb)), 9, o.seg || 7), 1), col, [x, y, z], r, [1, 1, 1], o.sway, o.glow, o.vary); }
   blob(rad, col, x, y, z, s = [1, 1, 1], o = {}) {
-    const g = new THREE.IcosahedronGeometry(rad, o.d ?? 1), a = g.attributes.position, m = new Map();
-    for (let i = 0; i < a.count; i++) { const k = [a.getX(i), a.getY(i), a.getZ(i)].map(v => v.toFixed(3)).join(); if (!m.has(k)) m.set(k, 1 + (this.R() - .5) * (o.rough ?? .35)); const q = m.get(k); a.setXYZ(i, a.getX(i) * q, a.getY(i) * q, a.getZ(i) * q); }
+    // lumps are soft swells now, not dented corners
+    const size = rad * Math.max(...s), d = this.far || o.plain ? (o.d ?? 1) : size > .5 ? 4 : size > .14 ? 3 : size > .05 ? 2 : 1, g = new THREE.IcosahedronGeometry(rad, d), a = g.attributes.position, h = this.R() * 40, e = (o.rough ?? .35) * .36;
+    for (let i = 0; i < a.count; i++) { const X = a.getX(i) / rad, Y = a.getY(i) / rad, Z = a.getZ(i) / rad, q = 1 + e * (Math.sin(X * 2.3 + h) * Math.sin(Y * 2.6 + h * 1.7) + Math.sin(Z * 2.9 + h * .6) * .7 + Math.sin(X * 5.1 - Z * 4.3 + h) * .28); a.setXYZ(i, a.getX(i) * q, a.getY(i) * q, a.getZ(i) * q); }
     return this.add(g, col, [x, y, z], [0, this.R() * 6, 0], s, o.sway, o.glow, o.vary ?? .14);
   }
   beam(a, b, r, col, o = {}) {
     a = V(...a); b = V(...b); const d = b.clone().sub(a), L = d.length();
-    const g = o.flat ? new THREE.BoxGeometry(r * 2, L, r) : new THREE.CylinderGeometry(o.r2 ?? r, r, L, r < .03 ? 4 : Math.max(o.seg || 5, this.far ? 5 : r > .12 ? 9 : 6), 1); own(g);
+    const g = o.flat ? new THREE.BoxGeometry(r * 2, L, r) : new THREE.CylinderGeometry(o.r2 ?? r, r, L, this.far ? (r < .03 ? 4 : 6) : Math.max(o.seg || 5, sides(Math.max(r, o.r2 ?? r))), 1); own(g);
     g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize()));
     return this.add(g, col, a.add(b).multiplyScalar(.5).toArray(), [0, 0, 0], [1, 1, 1], o.sway, o.glow, o.vary);
   }
+  tube(pts, r0, r1, col, o = {}) { return this.add(tube(pts, r0, r1, this.far ? 6 : Math.max(sides(Math.max(r0, r1)), 6), this.far ? 1 : o.per ?? 3), col, [0, 0, 0], [0, 0, 0], [1, 1, 1], o.sway, o.glow, o.vary ?? .04); }
   // colliders in local space: posts and boxes
   post(r, h, x = 0, z = 0) { this.col.push({ t: 0, x, z, r, y0: -2, y1: h }); return this; }
   solid(w, h, d, x = 0, y0 = -1, z = 0) { this.col.push({ t: 1, x, z, w: w / 2, d: d / 2, y0, y1: h }); return this; }
