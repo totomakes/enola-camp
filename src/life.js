@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { Build, S } from './models.js';
 import { TAU, raw, on, ink } from './kit.js';
 import { crown } from './buildings.js';
-import { U, wx, litMat, makeInk } from './world.js';
+import { U, wx, litMat } from './world.js';
+import { MT } from './look.js';
 
 const cl = (v, a, b) => Math.max(a, Math.min(b, v)), damp = (k, dt) => 1 - Math.exp(-k * dt), smooth = t => { t = cl(t, 0, 1); return t * t * (3 - 2 * t); }, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), rnd = (a, b) => a + Math.random() * (b - a);
 export const bob = (x, z, dx = 0, dz = 0) => { const o = U.time.value * .85 + x * .4 + z * .3; return Math.sin(o) * .045 + dx * Math.sin(o * .8 + 1) * .02 + dz * Math.cos(o * .7) * .02; };
@@ -20,11 +21,11 @@ const ROT = 'vec3 rx(vec3 p,float a){float c=cos(a),s=sin(a);return vec3(p.x,p.y
 const DEC = `attribute vec4 aA,aB;attribute vec2 part;${ROT}`;
 const UP = new THREE.Vector3(0, 1, 0), m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), eu = new THREE.Euler(0, 0, 0, 'YXZ'), v3 = new THREE.Vector3(), s3 = new THREE.Vector3();
 function herd(scene, seed, n, line, pose, sculpt) {
-  const b = new Build(seed), q = []; const part = (t, fn, v = 0) => { const s = b.p.length / 3; fn(); while (q.length / 2 < s) q.push(0, 0); for (let i = s; i < b.p.length / 3; i++) q.push(t, v); };
+  const b = new Build(seed), q = []; b.mt = MT.PLAIN; const part = (t, fn, v = 0) => { const s = b.p.length / 3; fn(); while (q.length / 2 < s) q.push(0, 0); for (let i = s; i < b.p.length / 3; i++) q.push(t, v); };
   sculpt(b, part); while (q.length < b.p.length / 3 * 2) q.push(0, 0);
   const g = b.finish(line), pa = new THREE.BufferAttribute(new Float32Array(q), 2), A = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4), B = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4), mod = { dec: DEC, pose };
   for (const x of [A, B]) x.setUsage(THREE.DynamicDrawUsage);
-  const M = [[g.geo, litMat(false, mod)], [g.ink, makeInk(mod)]].map(([h, mt]) => { h.setAttribute('part', pa); h.setAttribute('aA', A); h.setAttribute('aB', B); const m = new THREE.InstancedMesh(h, mt, n); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; scene.add(m); return m; });
+  const M = [[g.geo, litMat(false, mod)]].map(([h, mt]) => { h.setAttribute('part', pa); h.setAttribute('aA', A); h.setAttribute('aB', B); const m = new THREE.InstancedMesh(h, mt, n); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; scene.add(m); return m; });
   return { n, tris: b.p.length / 9 * n, set(i, x, y, z, yaw, pitch, roll, s, a, c) { eu.set(pitch, yaw, roll); m4.compose(v3.set(x, y, z), q4.setFromEuler(eu), s3.set(s, s, s)); for (const m of M) m.setMatrixAt(i, m4); A.array.set(a, i * 4); if (c) B.array.set(c, i * 4); }, flush() { A.needsUpdate = B.needsUpdate = true; for (const m of M) m.instanceMatrix.needsUpdate = true; } };
 }
 const WING = (root, y) => `if(part.x>4.5&&part.x<5.5){float s=sign(p.x),d=max(0.,abs(p.x)-${root});float a=mix(-1.42,aA.x*(1.+d*.25),aA.y);float l=d*mix(.34,1.,aA.y);p.y=${y}+(p.y-${y})*cos(a)+sin(a)*l;p.x=s*(${root}+cos(a)*l);}`;

@@ -14,13 +14,20 @@ import { makeSound } from './sound.js';
 import { makeKeepsakes } from './keepsakes.js';
 
 const $ = s => document.querySelector(s), V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2, damp = (k, dt) => 1 - Math.exp(-k * dt);
+// ---- loading: work in small bites, and say how far it is
+let bite = performance.now(), shown = 0; const LOADT = performance.now();
+const tick = async (f, what) => { shown = Math.max(shown, f); if (performance.now() - bite < 24) return; $('#prog i').style.transform = `scaleX(${shown})`; $('#prog').setAttribute('aria-valuenow', Math.round(shown * 100)); $('#begin').textContent = `Loading ${Math.round(shown * 100)}%`; $('#what').textContent = what; await new Promise(r => { const t = setTimeout(r, 80); requestAnimationFrame(() => { clearTimeout(t); setTimeout(r); }); }); bite = performance.now(); };
+const stuck = () => { if (document.body.classList.contains('ready')) return; $('#what').textContent = 'Something went wrong while loading.'; const b = $('#begin'); b.textContent = 'Try again'; b.disabled = false; b.onclick = () => location.reload(); }; addEventListener('error', stuck); addEventListener('unhandledrejection', stuck);
+await tick(.02, 'Opening the gate');
 const calmMotion = matchMedia('(prefers-reduced-motion: reduce)').matches, touch = matchMedia('(pointer: coarse)').matches;
 let renderer; try { renderer = new THREE.WebGLRenderer({ canvas: $('#view'), powerPreference: 'high-performance' }); } catch (e) { $('#nogl').hidden = false; throw e; }
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.25;
+renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.25;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(58, 1, .15, 900);
-const W = makeWorld(scene, D), snd = makeSound(touch);
+const W = await makeWorld(scene, D, tick); await tick(.8, 'Casting shadows'); W.bake(renderer); await tick(.84, 'Casting shadows'); const snd = makeSound(touch);
+// leaf edges carry see-through values; the finished picture never should
+const solidOut = () => { const o = new OutputPass(); o.material.fragmentShader = o.material.fragmentShader.replace(/}\s*$/, 'gl_FragColor.a = 1.; }'); return o; };
 const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }), comp = new EffectComposer(renderer, rt), bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .42, .5, .8);
-comp.addPass(new RenderPass(scene, cam)); comp.addPass(bloom); comp.addPass(new OutputPass());
+comp.addPass(new RenderPass(scene, cam)); comp.addPass(bloom); comp.addPass(solidOut());
 // phones: full sharpness, with the soft glow worked out at half size to pay for it
 if (touch) { const full = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => full(w / 2, h / 2); }
 const prMax = Math.min(devicePixelRatio || 1, touch ? 2 : 1.75), prMin = Math.min(prMax, touch ? 1.4 : 1); let pr = prMax, warmUp = 0;
@@ -55,18 +62,17 @@ const fire = new THREE.Group(); [[0, 0, .3, 1.15, 5, 1.7, .35], [.2, -.12, .19, 
 fire.position.set(bar.x + BAR_FIRE[0], bar.y + .85, bar.z + BAR_FIRE[2]); scene.add(fire);
 
 // ---- everything you can use has purple candles standing beside it. Nothing else in camp burns purple
-const VIOLET = new THREE.Color(.58, .2, 1), candles = [], waxB = new Build(610), WICKS = [[0, .62, 0], [.27, .42, .1], [.05, .3, .27]];
+const VIOLET = new THREE.Color(.58, .2, 1), candles = [], waxB = Object.assign(new Build(610), { mt: 1 }), WICKS = [[0, .62, 0], [.27, .42, .1], [.05, .3, .27]];
 for (const [x, y, z] of WICKS) { const r = .095 + y * .06; waxB.cyl(r, r * 1.12, y, '#7d45d8', x, y / 2, z, [0, 0, 0], { seg: 9, glow: .35 }); waxB.cyl(r * 1.45, r * 1.6, .05, '#5c2fa8', x, .025, z, [0, 0, 0], { seg: 9 }); waxB.blob(r * .5, '#9a68ea', x + r * .8, y * .72, z, [.7, 1.5, .7], { d: 1, glow: .35 }); }
 const wax = waxB.finish(.022), postB = new Build(611); postB.cyl(.42, .42, .12, '#8d7566', .1, -.06, .1, [0, 0, 0], { seg: 9 }); postB.cyl(.13, .17, 3, '#6f5a50', .1, -1.6, .1, [0, 0, 0], { seg: 7 }); const post = postB.finish(.03);
 const flameG = new THREE.SphereGeometry(1, 9, 8); { const a = flameG.attributes.position; for (let i = 0; i < a.count; i++) { const y = a.getY(i), k = y > 0 ? Math.pow(1 - y, .55) * (1 + y * .35) : 1; a.setXYZ(i, a.getX(i) * k, y > 0 ? y * 2.1 : y, a.getZ(i) * k); } }
 const flameO = basic(new THREE.Color(1.15, .42, 2.3)), flameI = basic(new THREE.Color(2.4, 1.9, 3));
-const ray = new THREE.Raycaster(), DOWN = V(0, -1, 0); let solid = null;
+
 // the first firm, level surface straight below a point; leaves do not count
-function floorAt(x, y, z) { ray.set(V(x, y, z), DOWN); ray.far = 9; for (const h of ray.intersectObjects(solid, false)) { const fx = h.object.geometry.attributes.fx; if (fx && Math.abs(fx.getX(h.face.a)) > .005) continue; if (h.face.normal.clone().transformDirection(h.object.matrixWorld).y < .93) return null; return h.point.y; } return null; }
+function floorAt(x, y, z) { const h = W.below(x, y, z); return h.level < .93 || y - h.y > 9 ? null : h.y; }
 function candle(p, on, dirs, y0 = p.y + .7) {
-  if (!solid) { scene.updateMatrixWorld(true); solid = []; scene.traverse(o => { if (o.isMesh && (o.material === W.lit || o.material === W.ground || (o.material.defines && 'GROUND' in o.material.defines))) solid.push(o); }); }
   let best = null; for (const d of dirs) { for (const [ang, k] of [[0, 1], [.5, 1], [-.5, 1], [1.1, 1.1], [-1.1, 1.1], [2, 1.2], [-2, 1.2], [3.1, 1.2]]) { const a = d[0] + ang, x = p.x + Math.sin(a) * d[1] * k, z = p.z + Math.cos(a) * d[1] * k, hs = [[0, 0], [.4, 0], [-.18, .3], [.1, -.2], [.05, .42]].map(q => floorAt(x + q[0], y0, z + q[1])); if (hs.every(h => h !== null && h > .1 && Math.abs(h - hs[0]) < .07)) { best = [x, Math.max(...hs) - .01, z, 0]; break; } if (!best && hs.every(h => h === null || h < .1) && !W.collide(V(x, .7, z), .45)) best = [x, .42, z, 1]; } if (best && !best[3]) break; }
-  if (!best) return; const g = new THREE.Group(); g.position.set(best[0], best[1], best[2]); g.add(new THREE.Mesh(wax.geo, W.lit), new THREE.Mesh(wax.ink, W.ink)); if (best[3]) g.add(new THREE.Mesh(post.geo, W.lit), new THREE.Mesh(post.ink, W.ink));
+  if (!best) return; const g = new THREE.Group(); g.position.set(best[0], best[1], best[2]); g.add(new THREE.Mesh(wax.geo, W.lit)); if (best[3]) g.add(new THREE.Mesh(post.geo, W.lit));
   const fl = WICKS.map(([x, y, z], i) => { const f = new THREE.Group(), a = new THREE.Mesh(flameG, flameO), b = new THREE.Mesh(flameG, flameI); a.scale.set(.06, .085, .06); b.scale.set(.03, .045, .03); b.position.y = -.01; b.renderOrder = 1; f.add(a, b); f.position.set(x, y + .09, z); g.add(f); return f; });
   scene.add(g); candles.push({ g, fl, p, on, at: V(best[0] + .1, best[1] + .85, best[2] + .1), post: best[3], k: 0, f: 0, o: Math.random() * 60 });
 }
@@ -131,7 +137,7 @@ const COST = 3, swarm = [], fly = [], loose = []; let hush = 0, freeing = 0, fre
 const addSwarm = p => swarm.push({ p: p.clone(), v: V(0, 0, 0), o: Math.random() * 99, r: .55 + Math.random() * .9 }); for (let i = 0; i < G.swarm; i++) addSwarm(me.p);
 
 // ---- cloth flags, and the animals
-const flags = makeFlags(scene, W);
+await tick(.87, 'Waking the animals'); const flags = makeFlags(scene, W); await tick(.9, 'Waking the animals');
 const flagAt = V(0, 4, -12), life = makeLife(scene, W, lamps); let jolt = 0;
 const far = d => clamp(1 - d / 26, 0, 1), herd = { me: me.p, yaw: 0, pace: 0, hunt: false, fierce: false, rage: 0, guard: null, on(what, g) {
   if (what === 'stalk') { snd.growl(far(Math.hypot(g.x - me.p.x, g.z - me.p.z))); once('stalk', touch ? 'Something is moving in the water. Fly higher, or tap Blink to dazzle it.' : 'Something is moving in the water. Fly higher, or press Q to dazzle it.', 6); }
@@ -142,7 +148,7 @@ const far = d => clamp(1 - d / 26, 0, 1), herd = { me: me.p, yaw: 0, pace: 0, hu
 
 // ---- games and night rounds
 const play = makePlay({ scene, W, snd, me, life, lamps, body, herd, touch, fire: fire.position, G: () => G, T: () => T, say: (...a) => say(...a), store: () => store(), hud: () => hud(), topP, cam, live: () => playing && !panel && !cine, calm: calmMotion, eye: () => cam.position, filming: () => !!cine, shot: c => { giving = null; cine = c; }, unspin: () => { if (cine && cine.spin) cine = { t: 2.6, d: 3.6, from: cam.position.clone(), look: V(0, 2, 0), hold: cam.position.clone() }; }, jolt: () => { jolt = 1; }, open: id => open(id), close: () => closePanel(), snap: () => { camP.copy((play && play.view() || camAt(me.p)).p); }, lockMouse: () => { if (touch) return; try { const q = cv.requestPointerLock && cv.requestPointerLock(); q && q.catch && q.catch(() => { }); } catch { } } });
-makeCandles();
+await tick(.93, 'Lighting the candles'); makeCandles(); await tick(.95, 'Lighting the candles');
 const white = new THREE.Color(1, 1, 1), tmpC = new THREE.Color(), tint = new THREE.Color(.15, .58, 1), mine = new THREE.Color(.42, .78, 1), skies = [['#3b2c4d', '#a583ac', '#f0a9b6'], ['#17404a', '#6fb3a8', '#ffd9a0'], ['#4a2b34', '#c08a86', '#ffc27a'], ['#1f2f5a', '#7f95cf', '#bcd0ff']].map(a => a.map(c => new THREE.Color(c))).map(a => [a[0].multiplyScalar(.62), a[1].multiplyScalar(.5), a[2].multiplyScalar(.52)]);
 const dusks = [[.3, .055, .16, .032, .028, .115], [.34, .2, .05, .012, .062, .085], [.46, .11, .03, .075, .022, .05], [.06, .13, .36, .014, .026, .13]].map(a => [new THREE.Color().setRGB(a[0] * .6, a[1] * .6, a[2] * .6), new THREE.Color().setRGB(a[3], a[4], a[5])]);
 const redTip = 'Something red is blinking at the top of the old tower.';
@@ -200,7 +206,7 @@ function arrive(f) {
   else { const l = f.lamp; G.lan[l.i]++; snd.note((G.lan[l.i] - 1) % 10, .08); if (isLit(l.i)) { snd.chord([0, 2, 4, 7], .08); giving = null; const n = litN(); if (n === 8) { G.wake = true; say(D.wake, 8); snd.chord([0, 2, 3, 5, 7, 9], .09, .17); cine = { t: 0, d: 8.5 }; later = { t: calmMotion ? 3.5 : 9.2, f: () => { G.told.call = 1; say('New power: your blink now calls every firefly near you. You can carry 50. Fly to the top of the antenna.', 10); } }; } else say(l.line, 7); } }
   store(); hud();
 }
-const tmp = V(0, 0, 0), t2 = V(0, 0, 0), warm = new THREE.Color('#ffae4d'), pink = new THREE.Color('#ff5fb0'), fogN = new THREE.Color('#0d2a31'), fogW = new THREE.Color('#3b2c4d').multiplyScalar(.62), skyN = new THREE.Color('#4f8a96'), skyW = new THREE.Color('#a583ac').multiplyScalar(.5), moN = new THREE.Color('#86c2cc'), moW = new THREE.Color('#f0a9b6').multiplyScalar(.52);
+const tmp = V(0, 0, 0), t2 = V(0, 0, 0), warm = new THREE.Color('#ffae4d'), pink = new THREE.Color('#ff5fb0'), fogN = new THREE.Color('#17242d'), fogW = new THREE.Color('#3b2c4d').multiplyScalar(.62), skyN = new THREE.Color('#6d8496'), skyW = new THREE.Color('#a583ac').multiplyScalar(.5), moN = new THREE.Color('#bccbd2'), moW = new THREE.Color('#f0a9b6').multiplyScalar(.52);
 const light = (i, p, r, c, k) => { U.L.value[i].set(p.x, p.y, p.z, r); U.C.value[i].copy(c).multiplyScalar(k); };
 
 const BL = { fog: new THREE.Color().setRGB(.075, .003, .004), sky: new THREE.Color().setRGB(.022, .004, .008), gnd: new THREE.Color().setRGB(.012, .001, .002), gnd0: U.gnd.value.clone(), moon: new THREE.Color().setRGB(1.25, .045, .035), dusk: new THREE.Color().setRGB(.42, .012, .01), zen: new THREE.Color().setRGB(.012, 0, .002) }; let topK = 0;
@@ -267,7 +273,7 @@ function step(dt) {
   else { U.near.value = 4.2; const c = play.view() || camAt(me.p); viewL.copy(c.l); camP.lerp(c.p, damp(11, dt)); if (camP.distanceTo(c.p) > 14) camP.copy(c.p); cam.position.copy(camP); cam.lookAt(c.l); }
   wisp.visible = body.visible;
   if (jolt > .01 && !calmMotion) { cam.position.x += Math.sin(T * 41) * jolt * .11; cam.position.y += Math.sin(T * 53) * jolt * .09; }
-  if (cine) camP.copy(cam.position); U.eye.value.copy(cam.position);
+  if (cine) camP.copy(cam.position); U.eye.value.copy(cam.position); U.wisp.value.copy(me.p);
   if (toastT > 0 && (toastT -= dt) <= 0) $('#say').classList.remove('on'); if (playing && (saveT += dt) > 5) { saveT = 0; store(); }
 }
 const camP = V(0, 9, 0), viewL = V(0, 0, 0); function camAt(p) { const d = innerWidth < innerHeight ? 7.6 : 6.4, cp = Math.cos(me.pitch), o = V(Math.sin(me.yaw) * cp, -Math.sin(me.pitch), Math.cos(me.yaw) * cp), l = p.clone().add(V(0, .75, 0)); let k = d; for (let i = 1; i <= 8; i++) { const q = l.clone().addScaledVector(o, d * i / 8), c = q.clone(); if (W.collide(c, .25) && c.distanceTo(q) > .2) { k = Math.max(1.6, d * (i - 1) / 8); break; } } const q = l.clone().addScaledVector(o, k); q.y = Math.max(q.y, Math.max(0, W.heightAt(q.x, q.z)) + .45); return { p: q, l: l.addScaledVector(o, -2) }; }
@@ -276,5 +282,5 @@ let last = 0, slowN = 0, acc = 0, cnt = 0; function frame(t) { requestAnimationF
 function intro() { say(touch ? 'Left thumb flies, right thumb looks. Go gently: rushing scares the fireflies.' : 'Fly with WASD and look with the mouse. Space goes up, C goes down. Hold Shift to go gently.', 9); }
 const playTip = touch ? 'There is more to do now. Tap Play for games and a new round every night.' : 'There is more to do now. Press P for games and a new round every night.';
 function begin() { playing = true; snd.start(); document.body.classList.add('play'); $('#title').inert = true; camP.copy(camAt(me.p).p); hud(); $('#begin').blur(); if (G.done) say(playTip, 8); else if (G.told.caught) say('Welcome back to Enola.', 4); else intro(); }
-$('#begin').onclick = begin; if (G.told.caught || litN()) $('#begin').textContent = 'Keep flying'; addEventListener('resize', size); size(); hud(); step(.016); for (let i = 0; i < 40; i++) step(.05); comp.render(); document.body.classList.add('ready'); requestAnimationFrame(t => { last = t; frame(t); });
-if (new URLSearchParams(location.search).has('debug')) window.ENOLA = { play, herd, flags, life, me, keeps, find, loose, setFree: v => freeing = v, get scout() { return scout; }, get viewing() { return viewing; }, get G() { return G; }, lamps, mems, candles, wild, swarm, topP, W, keys, step, render: () => comp.render(), get focus() { return focus; }, get cine() { return cine; }, act, blink, info: renderer.info, get pr() { return pr; }, cam, renderer, THREE, Build, KIND, U };
+addEventListener('resize', size); size(); hud(); step(.016); for (let i = 0; i < 40; i++) step(.05); await tick(.97, 'Almost there'); renderer.setRenderTarget(rt); await Promise.race([renderer.compileAsync(scene, cam).catch(() => {}), new Promise(r => setTimeout(r, 12000))]); renderer.setRenderTarget(null); comp.render(); bite = 0; await tick(1, 'Ready'); $('#begin').textContent = G.told.caught || litN() ? 'Keep flying' : 'Start flying'; $('#begin').disabled = false; $('#begin').onclick = begin; document.body.classList.add('ready'); const loadMs = Math.round(performance.now() - LOADT); requestAnimationFrame(t => { last = t; frame(t); });
+if (new URLSearchParams(location.search).has('debug')) window.ENOLA = { loadMs, scene, play, herd, flags, life, me, keeps, find, loose, setFree: v => freeing = v, get scout() { return scout; }, get viewing() { return viewing; }, get G() { return G; }, lamps, mems, candles, wild, swarm, topP, W, keys, step, render: () => comp.render(), get focus() { return focus; }, get cine() { return cine; }, act, blink, info: renderer.info, get pr() { return pr; }, cam, renderer, THREE, Build, KIND, U };

@@ -52,7 +52,7 @@ export function makeKeepsakes(scene, W, aniso) {
     const w = size[0] * k, hh = size[1] * k, dz = size[2] * k, x = wx(c), z = wx(r), base = sy === 'bar' ? W.items.find(o => o.k === 'blaze-bar').y + 1.82 : sy ?? Math.max(W.heightAt(x, z), -.4), b = new Build(300 + i); let lift = 0;
     if (stand === 'post') { lift = .95; for (const s of [-1, 1]) b.cyl(.08, .1, 1.3 + hh + 1, '#6f5a50', s * (w / 2 + .12), (1.3 + hh) / 2 - .35, -dz / 2 - .1, [0, 0, s * .02], { seg: 6 }); b.box(w + .5, .12, .3, '#8d7566', 0, .88, 0); b.box(w + .55, .14, .16, '#8d7566', 0, 1.12 + hh, -dz / 2 - .08); for (let j = 0; j < 4; j++) b.box(w + .16, hh / 4 * .94, .06, j % 2 ? '#6f5a50' : '#7d675a', 0, .98 + hh * (j + .5) / 4, -dz / 2 - .07); }
     if (stand === 'box') { lift = .8; b.box(w * .8 + .4, .7, dz * .8 + .4, '#8d7566', 0, .35, 0); for (const y of [.06, .72]) b.box(w * .8 + .5, .13, dz * .8 + .5, '#6f5a50', 0, y, 0); }
-    if (stand !== 'none') { const f = b.finish(.03); g.add(new THREE.Mesh(f.geo, W.lit), new THREE.Mesh(f.ink, W.ink)); }
+    if (stand !== 'none') { const f = b.finish(.03); g.add(new THREE.Mesh(f.geo, W.lit)); }
     holder.position.y = lift; g.add(holder); g.position.set(x, base, z); g.rotation.y = deg * Math.PI / 180; scene.add(g);
     const mid = new THREE.Vector3(x, base + lift + hh / 2, z), face = new THREE.Vector3(Math.sin(g.rotation.y), 0, Math.cos(g.rotation.y));
     return { i, id, g, n: name, l: lines, p: mid, face, h: Math.max(hh, w * .8), mats, globe: id.startsWith('sg-') ? { r: w * .33, y: base + lift + hh * .55 } : null, spin: stand !== 'post' ? holder : null };
