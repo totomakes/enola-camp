@@ -1,6 +1,6 @@
 // The overgrowth: agaves, spear leaves, moss, dark trailers and flowers too big to be true, growing on whatever stands still.
 import * as THREE from 'three';
-import { TAU, V, rr, pick, made, fuzz } from './kit.js';
+import { TAU, V, rr, pick, made, fuzz, mark, flower5 } from './kit.js';
 import { TILE, MT } from './look.js';
 import { limb } from './plants.js';
 
@@ -30,7 +30,35 @@ vec3 at=vec3(0.);
 #endif
 float k=smoothstep(9.,2.6,distance(at,wisp));k=mix(.16+.05*sin(time*.7+at.x),1.,k*k*(3.-2.*k));vec3 h=vec3(${HEAD.map(v => v.toFixed(3)).join()}),x=vec3(${FACE.toArray().map(v => v.toFixed(4)).join()}),o=p-h;float a=dot(o,x);vec3 r=o-x*a;float l=length(r);if(l<.001)return p;float t=(1.-k)*1.22*smoothstep(0.,.35,l),c=cos(t),s=sin(t);return h+(r/l)*(l*c-a*s*.4)*mix(.82,1.,k)+x*(a*c+l*s);}`, dec: 'attribute vec4 lc;uniform vec3 wisp;' };
 
+// ---- the rest of what notices you. ctr = the middle and size of each flower, axs = the way it points
+const WHO = `attribute vec4 ctr;attribute vec3 axs;uniform vec3 wisp;float near4(vec3 c,float a,float b){
+#ifdef USE_INSTANCING
+c=(modelMatrix*instanceMatrix*vec4(c,1.)).xyz;
+#endif
+float k=smoothstep(a,b,distance(c,wisp));return k*k*(3.-2.*k);}`;
+// petals close towards their own axis, and open as you come
+export const OPEN = { dec: WHO, pose: `vec3 pose(vec3 p){if(ctr.w<=0.)return p;float k=mix(.2+.05*sin(time*.8+ctr.x*3.+ctr.z*5.),1.,near4(ctr.xyz,7.5,2.));vec3 o=p-ctr.xyz;float a=dot(o,axs);vec3 r=o-axs*a;float l=length(r);if(l<.0005)return p;float t=(1.-k)*1.2*smoothstep(0.,.55*ctr.w,l),c=cos(t),s=sin(t);return ctr.xyz+(r/l)*(l*c-max(a,0.)*s*.5)*mix(.72,1.,k)+axs*(a*c+l*s);}` };
+// mushroom caps: shut like a bell, then they swell and lift
+export const SHROOM = { gust: '.3', dec: WHO, pose: `vec3 pose(vec3 p){if(ctr.w<=0.)return p;float k=near4(ctr.xyz,6.5,1.8);vec3 o=p-ctr.xyz;float b=.03*sin(time*2.2+ctr.x*9.)*k;o.xz*=mix(.58,1.14,k)+b;o.y*=mix(1.5,.82,k)-b;return ctr.xyz+o+vec3(0.,.04*k,0.);}` };
+// fiddleheads: each frond is drawn straight, then rolled up from its tip. axs = the way it leans, ctr.w = its length
+export const FIDDLE = { gust: '.4', dec: WHO, pose: `vec3 pose(vec3 p){if(ctr.w<=0.)return p;float L=ctr.w,k=near4(ctr.xyz,8.,2.2);vec2 A=axs.xz,W=vec2(-A.y,A.x),d=p.xz-ctr.xz;float s=p.y,u=dot(d,A),v=dot(d,W)*mix(.34,1.,k),s0=L*mix(.4,1.04,k),e=max(0.,s-s0),R=.15*L,r=R*max(.12,1.-1.25*e/L),f=e/(.105*L)*(1.+.02*sin(time*1.3+ctr.x*4.)),q=min(s,s0)/L;
+vec2 o=vec2(R-r*cos(f),min(s,s0)+r*sin(f))+vec2(cos(f),-sin(f))*u;if(e<=0.)o=vec2(u,s);o.x+=L*q*q*mix(.12,.62,k);o.y-=L*q*q*q*.2*k;return vec3(ctr.x+A.x*o.x+W.x*v,o.y,ctr.z+A.y*o.x+W.y*v);}` };
+// hats on posts nod out of your way
+export const NOD = { dec: 'attribute vec4 ctr;', world: 'if(ctr.w>0.){vec3 c=(m*vec4(ctr.xyz,1.)).xyz,o=w.xyz-c;vec2 d=c.xz-puff.xz;float f=exp(-(dot(d,d)+(c.y-puff.y)*(c.y-puff.y))*.22)*puff.w,a=f*(.2+.1*sin(time*8.+ctr.x*3.));vec2 n=d/(length(d)+.3);o.y-=dot(n,o.xz)*a;o.xz+=n*a*(o.y+.35);w.xyz=c+o;}' };
+// hands every corner the flower it belongs to
+export const tellMarks = (geo, marks, flip) => { const n = geo.attributes.position.count, C = new Float32Array(n * 4), A = new Float32Array(n * 3); for (const [s, e, [x, y, z, w], [a, b, c]] of marks) for (let i = s; i < e; i++) { C.set(flip ? [z, y, x, w] : [x, y, z, w], i * 4); A.set(flip ? [c, b, a] : [a, b, c], i * 3); } geo.setAttribute('ctr', new THREE.BufferAttribute(C, 4)); geo.setAttribute('axs', new THREE.BufferAttribute(A, 3)); };
+// a carpet of small moonflowers: they open one after another, so a wave of them follows you
+const stars = b => { for (let i = 0; i < 11; i++) { const a = i * 2.39996, r = .16 + Math.sqrt(i / 11) * 1.0, x = Math.cos(a) * r, z = Math.sin(a) * r, h = rr(b, .14, .42), t = [x + rr(b, -.06, .06), h, z + rr(b, -.06, .06)]; limb(b, [[x, -.08, z], [x, h * .5, z], t], .014, .009, '#66784c', 5); flower5(b, ...t, rr(b, .15, .24), pick(b, ['#a49be0', '#8f7dd6', '#c2b8ea']), [rr(b, -.3, .3), 1, rr(b, -.3, .3)], { sway: .1, glow: .035, heart: '#ffe9a8' }); for (let k = 0; k < 2; k++) { const q = a + 1 + k * 2.6, l = rr(b, .16, .26); b.strip(TILE.leaf, [[x, .01, z], [x + Math.cos(q) * l * .5, .1, z + Math.sin(q) * l * .5], [x + Math.cos(q) * l, .05, z + Math.sin(q) * l]], [-Math.sin(q), 0, Math.cos(q)], l * .8, '#58733f', [0, 1, 0], { sway: .1 }); } } };
+// caps on thin stalks, dark until your light touches them
+export const CAPS = [[0, .52, 0, .2], [.24, .34, .1, .15], [-.2, .4, .16, .16], [-.06, .24, -.25, .13], [.2, .2, -.2, .1], [-.32, .18, -.1, .1]];
+const shrooms = (c, c2) => b => { for (const [x, h, z, r] of CAPS) { const lx = x * .72, lz = z * .72; made(b, MT.PLAIN, () => { limb(b, [[lx, -.08, lz], [lx + (x - lx) * .3, h * .5, lz + (z - lz) * .3], [x, h, z]], r * .2, r * .13, '#cfc4d8', 8); mark(b, [x, h, z, r], [0, 1, 0], () => { const P = [[0, .62], [.25, .59], [.5, .5], [.72, .35], [.9, .15], [1, -.06], [.97, -.12], [.86, -.06], [.6, .1], [.3, .17], [.1, .18]].map(p => new THREE.Vector2(p[0] * r, p[1] * r)); b.add(new THREE.LatheGeometry(P, 26), c, [x, h, z], [0, 0, 0], [1, 1, 1], 0, .75, .04); for (let i = 0; i < 9; i++) { const a = i * 2.4, q = .25 + .55 * (i / 9), y = .62 * Math.sqrt(1 - q * q * .86); b.blob(r * (.1 - i * .005), c2, x + Math.cos(a) * q * r, h + y * r * .97, z + Math.sin(a) * q * r, [1, .5, 1], { rough: 0, glow: 1 }); } }); }); } };
+const fiddles = b => { for (let i = 0; i < 6; i++) { const a = i * 1.05 + rr(b, -.2, .2), A = [Math.cos(a), 0, Math.sin(a)], W = [-A[2], 0, A[0]], L = rr(b, 1.0, 1.55), x = A[0] * .1, z = A[2] * .1; mark(b, [x, 0, z, L], A, () => { limb(b, Array.from({ length: 12 }, (_, k) => [x, -.05 + (L + .05) * k / 11, z]), .026, .007, '#7d7a45', 6); for (let k = 0; k < 15; k++) { const t = .2 + k / 15 * .79, y = t * L, l = L * .3 * Math.sin(Math.min(1, (t - .1) * 1.7) * Math.PI * .5) * Math.pow(1.06 - t, .7); for (const s of [-1, 1]) b.strip(TILE.leaf, [[x, y, z], [x + W[0] * s * l * .5 + A[0] * .02, y + l * .16, z + W[2] * s * l * .5 + A[2] * .02], [x + W[0] * s * l, y + l * .2, z + W[2] * s * l]], [0, 1, 0], L * .062, k % 3 ? '#7f9a4a' : '#93ab58', A, { sway: 0, vary: .1 }); } }); } };
+// seed clocks; the balls themselves live in wonder.js, because they can be blown away
+export const CLOCKS = [[0, .92, 0, .17], [.34, .68, .16, .145], [-.26, .76, .24, .15], [-.1, .54, -.32, .125]];
+const clocks = b => { for (const [x, h, z] of CLOCKS) limb(b, [[x * .3, -.08, z * .3], [x * .7, h * .5, z * .7], [x, h, z]], .017, .011, '#8a8f58', 6); for (let i = 0; i < 9; i++) { const a = i * .7, l = rr(b, .35, .55), C = Math.cos(a), S = Math.sin(a); b.strip(TILE.blade, [[0, .01, 0], [C * l * .5, .16, S * l * .5], [C * l, .05, S * l]], [-S, 0, C], .11, i % 3 ? '#64803f' : '#7a8f47', [0, 1, 0], { sway: .1 }); } };
+
 export const FLORA = {
+  'flora-star': stars, 'flora-shroom': shrooms('#9a6fe0', '#e7d4ff'), 'flora-shroom-teal': shrooms('#4fb3a6', '#d2fff2'), 'flora-fiddle': fiddles, 'flora-clock': clocks,
   'flora-agave-teal': agave(30, 1.35, '#6f9c92', '#8aa895'), 'flora-agave-olive': agave(24, 1.2, '#8f8d5c', '#a5905f'), 'flora-spear': spears(8, 2.3, ['#5f8a55', '#4f7c56', '#7f9a58']), 'flora-moss': mossy(.55, ['#6d7422', '#959a2c', '#7f8628'], 46), 'flora-moss-dark': mossy(.42, ['#4a5a28', '#64762f', '#566a2b'], 36),
   'flora-trail': trailer(1.7, ['#3d2b37', '#4b3342', '#33262f', '#574049']), 'flora-trail-green': trailer(1.5, ['#5c7040', '#6f8248', '#4a5d39']), 'flora-wire': wire(1.7, ['#4a3944', '#3a2d36', '#5b4650']), 'flora-stem': alternate, 'flora-bloom': bloom('#e2a49c', '#d8948f', .62), 'flora-bloom-pale': bloom('#e6cdbb', '#dfbda9', .52),
   'flora-grass': b => { for (let i = 0; i < 5; i++) { const a = i * 1.26 + b.R(), c = Math.cos(a), s = Math.sin(a), l = rr(b, .42, .75), x = (b.R() - .5) * .5, z = (b.R() - .5) * .5; b.strip(TILE.grass, [[x, -.05, z], [x + c * .12, l, z + s * .12]], [-s, 0, c], l * 1.15, pick(b, ['#71803f', '#5f6f3c', '#8a8a4c']), [c * .2, 1, s * .2], { sway: .5, vary: .2 }); } },

@@ -22,13 +22,32 @@ The 18 keepsakes are 3D models from Fort Gotten, reduced in size for the web and
 ## What you can do
 
 - **Wake the camp.** Gather fireflies, light the eight lanterns, then light the antenna.
-- **Find things.** Read the memories and find the 18 keepsakes.
+- **Find things.** Read the memories and find the 18 keepsakes. One memory opens Enola's stash, a room overflowing with bottle caps.
+- **Keep the campfires burning.** The two fires burn down over time. Feed them, because a cold fire draws the mist, and the mist draws Kid 46.
 - **Play again.** Once the camp is awake:
   - **Night rounds:** three small jobs, different each night
   - **Light Run:** a race through rings, on three courses
   - **Echo Bells:** repeat a tune by tapping the bells
   - **Gator Dare:** thirty seconds, twelve crystals, angry gators
-- **Look for the red button.** It is at the top of the old tower.
+- **Look for the red button.** It is at the top of the old tower, and it starts 46 Breakdown. Blink scares Kid 46 away for a moment.
+
+## The camp notices you
+
+Fly slowly and close, and most living things answer. Blink, and they answer again.
+
+| | When you come near | When you Blink |
+|---|---|---|
+| Owls | Open their eyes and follow you with their heads | Blink back |
+| Turtles | Stop, stretch their necks and look | Shut into their shells |
+| Ducklings | Leave their mother to follow your light | Hop, then regroup |
+| Frogs | Turn to face you | Leap away |
+| Herons | Watch you | Flare their wings, and fly off if you are close |
+| Snakes | Raise their heads and sway | Dart away |
+| Small fish | Gather under your light | Jump out of the water |
+| Dragonflies, moths | Come and circle you | Scatter |
+| Gators, when they are calm | Turn and watch | Dive |
+
+Plants answer too. Moonflowers, water lilies and hanging baskets open as you pass, fiddlehead ferns uncurl, and mushrooms swell and puff spores. Seed heads blow away and grow back later. Chimes ring when you brush them, and the three helmets on their posts nod out of your way.
 
 ## Controls
 
@@ -61,9 +80,14 @@ This writes `index.html`, one file with everything inside it. Open it with a dou
 |---|---|
 | `src/main.js` | The rules, flight, camera and drawing loop |
 | `src/world.js` | Ground, water, sky, light and collisions |
+| `src/look.js` | Surface grain, leaf shapes and soft shadows, painted in code when the page opens |
 | `src/buildings.js`, `props.js`, `plants.js`, `van.js`, `flag.js` | Everything that stands in the camp |
-| `src/kit.js`, `models.js` | The sculpting tools the camp is made with |
-| `src/life.js` | Gators, frogs, dragonflies and other animals |
+| `src/flora.js` | The overgrowth, and the plants that open, uncurl and swell as you pass |
+| `src/fire.js` | Flames, lantern glass and the campfires |
+| `src/stash.js`, `heap.js`, `caps.json` | Enola's stash and its pile of bottle caps |
+| `src/kit.js`, `models.js`, `sculpt.js` | The sculpting tools the camp is made with |
+| `src/life.js` | Gators, owls, frogs, ducks and other animals, and how they react to you |
+| `src/wonder.js` | Seed heads, spores, chimes and other small surprises |
 | `src/play.js`, `forty.js` | The games, night rounds and 46 Breakdown |
 | `src/sound.js` | All sound, made live in the browser |
 | `src/page.html` | The page, its text and its style |

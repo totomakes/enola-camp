@@ -1,7 +1,7 @@
 // The place: ground, water, sky, forest and every object, drawn with one inked-light shader.
 import * as THREE from 'three';
 import { PLANTS } from './plants.js';
-import { BLOOM, FLORA } from './flora.js';
+import { OPEN, SHROOM, FIDDLE, NOD, tellMarks, BLOOM, FLORA } from './flora.js';
 import { LOOK, SHADE, MT, CARD, TILE, small as weak, bakeShadows } from './look.js';
 import { S, KIND, Build, ON_WATER, LONG, rng } from './models.js';
 export const NL = 17, HALF = 18;
@@ -41,6 +41,7 @@ const COMMON = `precision highp float;uniform float time,wake,fogD;uniform vec4 
 // mod: joints and drift for things that move. dec = extra declarations, pose = vec3 pose(vec3), world = nudges w
 const POSED = mod => mod && mod.pose ? 'vec3 P=pose(position),Q=normalize(pose(position+normal*.03)-P);' : 'vec3 P=position,Q=normal;';
 const BOB = { world: `{vec2 pq=m[3].xz-puff.xz;float pf=exp(-dot(pq,pq)*.2)*smoothstep(3.8,.9,puff.y)*puff.w;w.y+=pf*(-.05+clamp(dot(w.xz-m[3].xz,pq/(length(pq)+.4)),-1.,1.)*.13+sin(time*4.5-length(pq)*2.)*.035);}float bo=time*.85+m[3].x*.4+m[3].z*.3;w.xyz+=vec3(0.,sin(bo)*.045+(w.x-m[3].x)*sin(bo*.8+1.)*.02+(w.z-m[3].z)*cos(bo*.7)*.02,0.);` };
+const STAR = { gust: '.4', ...OPEN };
 export const litMat = (ground = false, mod = null) => new THREE.ShaderMaterial({
   uniforms: mod?.map ? { ...U, map: { value: mod.map } } : mod?.uni ? { ...U, ...mod.uni } : U, defines: ground ? { GROUND: 1 } : {}, side: ground ? THREE.FrontSide : THREE.DoubleSide, alphaToCoverage: !ground,
   vertexShader: `${mod?.lod ? 'varying float vF;' : ''}uniform float time;attribute vec3 color;attribute vec2 fx;varying vec3 vC,vW,vN;varying float vG,vS;varying vec4 vL;${mod?.map ? 'varying vec2 vU;' : ''}${SWAY}${mod?.dec?.includes('attribute vec4 lc') ? '' : 'attribute vec4 lc;'}${mod?.dec || ''}${mod?.pose || ''}
@@ -185,6 +186,9 @@ export async function makeWorld(scene, D, tick = () => {}) {
   for (let i = 0; i < 3400; i++) { const x = wx(R() * N), z = wx(R() * N), h = heightAt(x, z); if (h < .2 || !free(x, z, .8) || !clearOf(x, z, 2.6)) continue; const q = ns(x * .13 + 70, z * .13 + 20); if (q < .66) continue; const t = R(), k = t < .22 ? 'flora-moss' : t < .38 ? 'flora-moss-dark' : t < .5 ? 'flora-agave-teal' : t < .58 ? 'flora-agave-olive' : t < .71 ? 'flora-bloom' : t < .78 ? 'flora-bloom-pale' : t < .87 ? 'flora-wire' : t < .94 ? 'flora-spear' : 'flora-stem', d = /moss/.test(k) ? .8 : 1.7; if (grown.some(o => !/grass|clover/.test(o.k) && Math.hypot(o.x - x, o.z - z) < d) || items.some(o => Math.hypot(o.x - x, o.z - z) < (/lily|walk/.test(o.k) ? .3 : 1.3))) continue; grow(k, x, h - .06, z, .7 + R() * .6); }
   for (const key in by) if (!made[key]) { make(key); await tick(.6, 'Growing the plants'); }
   // nothing grows through a crate, a barrel or a wall: small plants beside one step aside, or are not there at all
+  // plants that notice you grow in drifts, a little way off the paths
+  for (const [k, n, gap, room] of [['flora-star', 52, 2.6, 1.2], ['flora-shroom', 17, 5, .9], ['flora-shroom-teal', 13, 5, .9], ['flora-fiddle', 30, 3.4, 1.1], ['flora-clock', 22, 4, .8]]) { const mine = []; for (let i = 0, t = 0; i < n && t < 2600; t++) { const o = mine.length && k === 'flora-star' && R() < .62 ? mine[Math.floor(R() * mine.length)] : null, x = o ? o.x + (R() - .5) * 7 : wx(R() * N), z = o ? o.z + (R() - .5) * 7 : wx(R() * N), h = heightAt(x, z); if (h < .22 || Math.abs(x) > 50 || Math.abs(z) > 50 || !free(x, z, .7) || !clearOf(x, z, 1.6) || mine.some(q => Math.hypot(q.x - x, q.z - z) < gap * (o ? .7 : 1)) || grown.some(q => !/grass|clover|star/.test(q.k) && Math.hypot(q.x - x, q.z - z) < room) || items.some(q => Math.hypot(q.x - x, q.z - z) < room + .4)) continue; const q = { x, z }; mine.push(q); grow(k, x, h - .02, z, .85 + R() * .35); i++; } }
+  for (const key in by) if (!made[key]) { make(key); await tick(.61, 'Growing the plants'); }
   { const soft = k => /^flora|fern|reeds|cattails|flowers|elephant/.test(k), box = []; for (const key in by) { const { k, flip, b } = made[key]; if (soft(k) || PLANTS[k] || ON_WATER.test(k)) continue; for (const o of by[key]) for (const c of b.col) { const y0 = o.y + c.y0, y1 = o.y + c.y1; box.push(c.t ? { x: o.x + (flip ? c.z : c.x), z: o.z + (flip ? c.x : c.z), w: flip ? c.d : c.w, d: flip ? c.w : c.d, y0, y1 } : { x: o.x + (flip ? c.z : c.x) * o.s, z: o.z + (flip ? c.x : c.z) * o.s, w: c.r * o.s * .9, d: c.r * o.s * .9, y0, y1 }); } }
     const gone = new Set(), tight = (x, y, z, r) => box.find(q => y < q.y1 - .3 && y > q.y0 - .6 && Math.hypot(Math.max(0, Math.abs(x - q.x) - q.w), Math.max(0, Math.abs(z - q.z) - q.d)) < r); let moved = 0;
     for (const key in by) { const { k, g } = made[key]; if (!soft(k) || key.endsWith('^')) continue; const a = g.geo.attributes.position.array, d = []; for (let i = 0; i < a.length; i += 9) d.push(Math.hypot(a[i], a[i + 2])); d.sort((p, q) => p - q); const reach = d[Math.floor(d.length * .8)] || .2;
@@ -203,8 +207,9 @@ export async function makeWorld(scene, D, tick = () => {}) {
   for (const key in by) { await tick(.62 + .1 * done++ / all, 'Planting the trees');
     const { k, flip, b, small, g, n, foot } = made[key];
     if (!ON_WATER.test(k) && !/^(car|boat)/.test(k)) for (const o of by[key]) if (o.afloat) o.y = -.12; else if (!o.pad && !o.deck) { o.y = Math.max(heightAt(o.x, o.z), -.3); const c = Math.cos(o.a), t = Math.sin(o.a); let gap = 0; for (const [x, y, z] of foot) gap = Math.max(gap, o.y + y * o.s - Math.max(0, heightAt(o.x + (x * c + z * t) * o.s, o.z + (z * c - x * t) * o.s))); o.y -= Math.min(.5, gap); }
-    const mod = /^(lily|hyac|rowboat|log-float)/.test(k) ? BOB : /^flora-bloom/.test(k) ? BLOOM : PLANTS[k] || FLORA[k] ? LEAFY : /^(laundry|bunting|paper|chime|tarp|lean)/.test(k) ? { gust: '1.8' } : null;
-    if (mod === LEAFY) { const [p, c] = hinges(g.geo, /flora/.test(k) ? (/agave|moss/.test(k) ? .12 : .6) : /pine|spruce|oak|birch|sapling|cypress|mangrove|willow|snag|bush|dead/.test(k) ? .7 : .4, b.groups); g.geo.setAttribute('piv', p); g.geo.setAttribute('cen', c); }
+    const base = /^(lily|hyac|rowboat|log-float)/.test(k) ? BOB : /^flora-bloom/.test(k) ? BLOOM : /^flora-shroom/.test(k) ? SHROOM : k === 'flora-fiddle' ? FIDDLE : k === 'flora-star' ? STAR : k === 'flora-clock' ? { gust: '0.' } : k === 'fort-helmets-enola' ? NOD : PLANTS[k] || FLORA[k] ? LEAFY : /^(laundry|bunting|paper|chime|tarp|lean)/.test(k) ? { gust: '1.8' } : null;
+    if (b.marks) tellMarks(g.geo, b.marks, flip); const mod = b.marks && !(base && base.dec && base !== LEAFY) ? { ...base, dec: (base?.dec || '') + OPEN.dec, pose: OPEN.pose } : base;
+    if (base === LEAFY) { const [p, c] = hinges(g.geo, /flora/.test(k) ? (/agave|moss/.test(k) ? .12 : .6) : /pine|spruce|oak|birch|sapling|cypress|mangrove|willow|snag|bush|dead/.test(k) ? .7 : .4, b.groups); g.geo.setAttribute('piv', p); g.geo.setAttribute('cen', c); }
     // big groups are cut into patches of land, so whatever is behind you isn't drawn
     const tri = b.p.length / 9, cut = tri * n > 12000 ? 26 : 0, patch = new Map(), look = mod ? (mats[JSON.stringify(mod)] ||= litMat(false, mod)) : lit;
     by[key].forEach((o, i) => { const q = cut ? Math.floor(o.x / cut) + ',' + Math.floor(o.z / cut) : 0; (patch.get(q) || patch.set(q, []).get(q)).push(i); });
@@ -268,5 +273,5 @@ export async function makeWorld(scene, D, tick = () => {}) {
   // the highest firm thing below a point: { y, level }, or the ground
   const shelves = []; for (const key in by) { const { k, g } = made[key]; if (PLANTS[k] || FLORA[k] || /^(lily|hyac|rowboat|log-float|laundry|bunting|paper|chime|tarp|lean)/.test(k)) continue; for (const o of by[key]) shelves.push([o, key]); }
   const hit = [0, 0], cache = {}; function below(x, y, z) { let h = heightAt(x, z), lv = 1; for (const [o, key] of shelves) { const dx = x - o.x, dz = z - o.z; if (dx * dx + dz * dz > 400) continue; const q = cache[key] ||= shelf(made[key].g.geo); if (Math.hypot(dx, dz) > q.r * o.s) continue; const c = Math.cos(o.a), t = Math.sin(o.a); q.under((dx * c - dz * t) / o.s, (dz * c + dx * t) / o.s, (y - o.y) / o.s, hit); if (hit[0] > -90 && o.y + hit[0] * o.s > h) { h = o.y + hit[0] * o.s; lv = hit[1]; } } return { y: h, level: lv }; }
-  return { below, heightAt, collide, items, made, lit, tris, weight, grown, bake: r => bakeShadows(r, still, U.moonD.value), groundColor: (c, r) => GC[cell(c, r)] };
+  return { below, heightAt, collide, items, made, lit, tris, weight, grown, by, bake: r => bakeShadows(r, still, U.moonD.value), groundColor: (c, r) => GC[cell(c, r)] };
 }
