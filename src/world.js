@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { PLANTS } from './plants.js';
 import { BLOOM, FLORA } from './flora.js';
-import { LOOK, SHADE, MT, CARD, small as weak, bakeShadows } from './look.js';
+import { LOOK, SHADE, MT, CARD, TILE, small as weak, bakeShadows } from './look.js';
 import { S, KIND, Build, ON_WATER, LONG, rng } from './models.js';
 export const NL = 17, HALF = 18;
 export const wx = c => (c - HALF) * S;
@@ -12,15 +12,17 @@ const GC = { g: '#5a6d3c', f: '#667a40', m: '#4f6a3b', l: '#6b4b33', n: '#7a4530
 export const U = {
   time: { value: 0 }, L: { value: Array.from({ length: NL }, () => new THREE.Vector4(0, -99, 0, 1)) }, C: { value: Array.from({ length: NL }, () => new THREE.Color(0, 0, 0)) },
   wake: { value: 0 }, blood: { value: 0 }, dusk: { value: new THREE.Color().setRGB(.3, .055, .16) }, zen: { value: new THREE.Color().setRGB(.032, .028, .115) }, fogC: { value: new THREE.Color('#12333a') }, fogD: { value: .021 }, sky: { value: new THREE.Color('#4f8a96') }, gnd: { value: new THREE.Color('#33302e') }, moonC: { value: new THREE.Color('#6fa8b8') }, moonD: { value: new THREE.Vector3(-.55, .62, -.45).normalize() },
-  ...LOOK, wisp: { value: new THREE.Vector3(0, -99, 0) }, eye: { value: new THREE.Vector3() }, near: { value: 4.2 }, me: { value: new THREE.Vector3() }
+  ...LOOK, wisp: { value: new THREE.Vector3(0, -99, 0) }, puff: { value: new THREE.Vector4(0, -99, 0, 0) }, eye: { value: new THREE.Vector3() }, near: { value: 4.2 }, me: { value: new THREE.Vector3() }
 };
-const SWAY = `vec3 sway(vec3 w,float k){float a=time*.9+w.x*.21+w.z*.17;w.x+=sin(a)*k*.16+sin(a*1.9+w.y*.4)*k*.03;w.z+=cos(a*.8)*k*.13;return w;}`;
+// puff: the air you push aside, a little behind you. Whatever hangs or grows leans away from it, then settles
+const SWAY = `uniform vec4 puff;vec3 sway(vec3 w,float k){if(k>0.){vec3 d=w-puff.xyz;w.xz+=d.xz/(length(d.xz)+.6)*exp(-dot(d,d)*.4)*puff.w*k*(.75+.25*sin(time*6.+w.y*1.5));}float a=time*.9+w.x*.21+w.z*.17;w.x+=sin(a)*k*.16+sin(a*1.9+w.y*.4)*k*.03;w.z+=cos(a*.8)*k*.13;return w;}`;
 const CUT = `float dith(vec2 p){return fract(52.9829*fract(dot(floor(p),vec2(.06711,.00584))));}
-uniform float near;float cut(vec3 w){float o=1.;vec3 e=me-eye;float L=length(e);vec3 d=e/L;vec3 a=w-eye;float t=dot(a,d);if(t<L-.7){float r=length(a-d*t);o=smoothstep(1.2,1.32,r+max(0.,t-L+2.)*.6);}o*=smoothstep(0.,.1,length(a)-min(near,1.4));if(o<.04)discard;return o;}`;
+uniform float near;float cut(vec3 w){float o=1.;vec3 e=me-eye;float L=length(e);vec3 d=e/L;vec3 a=w-eye;float t=dot(a,d);if(t<L-.7){float r=length(a-d*t);o=smoothstep(.62,.72,r+max(0.,t-L+1.8)*.45);}o*=smoothstep(0.,.1,length(a)-min(near,1.4));if(o<.04)discard;return o;}`;
 // foliage: every leaf hinges at its own stem, and folds away whole when it would block the view. No leaf is ever sliced.
 const FADE = weak ? [13, 22] : [24, 36];
 const LEAFY = { leafy: 1, gust: '0.', dec: 'attribute vec4 piv,cen;uniform vec3 eye,me;uniform float near;', world: `if(fx.x>.0){vec3 c=(m*vec4(piv.xyz,1.)).xyz,e=(m*vec4(cen.xyz,1.)).xyz,o=w.xyz-c;float R=abs(cen.w)*length(m[0].xyz),h=fract(sin(dot(c,vec3(12.9,37.7,78.2)))*437.585)*6.283,l=min(length(o),1.4)*piv.w,gu=.75+.45*sin(time*.6-c.x*.11-c.z*.07);
 o+=vec3(sin(time*1.15+h*.35-c.x*.15)*.075+.03,sin(time*1.7+h)*.035,cos(time*.95+h*.35)*.06)*l*gu;
+{vec3 pd=c-puff.xyz;float ph=c.y-m[3].y,pf=exp(-dot(pd,pd)*.36)*puff.w,lo=min(length(o),1.1)*(piv.w>0.?1.:.3);vec2 pn=pd.xz/(length(pd.xz)+.25);o.xz+=pn*pf*lo*(.7+.22*sin(time*6.5+h));o.y-=pf*lo*.28;c.xz+=pn*pf*min(max(ph,0.),1.4)*.2*(1.-smoothstep(2.2,4.2,ph));}
 vec3 q=me-eye,a=e-eye;float L=max(length(q),.01),t=dot(a,q)/L,r=length(a-q/L*t)-R*.8,g=smoothstep(.2,min(near*.4,1.2)+.25,length(a)-R);if(t<L-.4)g=min(g,smoothstep(.1,1.,r+max(0.,t-L+2.)*.7));w.xyz=cen.w<0.?e+(c+o-e)*g:c+o*g;if(g<OUT)w.xyz=vec3(0.,-500.,0.);}` };
 // find each leaf (triangles joined edge to edge), where it is attached, and its size
 function hinges(g, wave, groups = []) {
@@ -34,11 +36,11 @@ function hinges(g, wave, groups = []) {
   return [new THREE.BufferAttribute(pv, 4), new THREE.BufferAttribute(cn, 4)];
 }
 const FOG = `vec3 fogged(vec3 c,vec3 w){float d=length(w-eye);float f=1.-exp(-pow(d*fogD,1.6));f=max(f,(1.-exp(-d*.012))*smoothstep(7.,-1.,w.y)*.55);return mix(c,fogC,clamp(f,0.,1.));}`;
-const COMMON = `precision highp float;uniform float time,wake,fogD;uniform vec4 L[${NL}];uniform vec3 C[${NL}];uniform vec3 fogC,sky,gnd,moonC,moonD,eye,me,dusk,zen;uniform float blood;`;
+const COMMON = `precision highp float;uniform float time,wake,fogD;uniform vec4 L[${NL}];uniform vec3 C[${NL}];uniform vec3 fogC,sky,gnd,moonC,moonD,eye,me,dusk,zen,wisp;uniform vec4 puff;uniform float blood;`;
 
 // mod: joints and drift for things that move. dec = extra declarations, pose = vec3 pose(vec3), world = nudges w
 const POSED = mod => mod && mod.pose ? 'vec3 P=pose(position),Q=normalize(pose(position+normal*.03)-P);' : 'vec3 P=position,Q=normal;';
-const BOB = { world: `float bo=time*.85+m[3].x*.4+m[3].z*.3;w.xyz+=vec3(0.,sin(bo)*.045+(w.x-m[3].x)*sin(bo*.8+1.)*.02+(w.z-m[3].z)*cos(bo*.7)*.02,0.);` };
+const BOB = { world: `{vec2 pq=m[3].xz-puff.xz;float pf=exp(-dot(pq,pq)*.2)*smoothstep(3.8,.9,puff.y)*puff.w;w.y+=pf*(-.05+clamp(dot(w.xz-m[3].xz,pq/(length(pq)+.4)),-1.,1.)*.13+sin(time*4.5-length(pq)*2.)*.035);}float bo=time*.85+m[3].x*.4+m[3].z*.3;w.xyz+=vec3(0.,sin(bo)*.045+(w.x-m[3].x)*sin(bo*.8+1.)*.02+(w.z-m[3].z)*cos(bo*.7)*.02,0.);` };
 export const litMat = (ground = false, mod = null) => new THREE.ShaderMaterial({
   uniforms: mod?.map ? { ...U, map: { value: mod.map } } : mod?.uni ? { ...U, ...mod.uni } : U, defines: ground ? { GROUND: 1 } : {}, side: ground ? THREE.FrontSide : THREE.DoubleSide, alphaToCoverage: !ground,
   vertexShader: `${mod?.lod ? 'varying float vF;' : ''}uniform float time;attribute vec3 color;attribute vec2 fx;varying vec3 vC,vW,vN;varying float vG,vS;varying vec4 vL;${mod?.map ? 'varying vec2 vU;' : ''}${SWAY}${mod?.dec?.includes('attribute vec4 lc') ? '' : 'attribute vec4 lc;'}${mod?.dec || ''}${mod?.pose || ''}
@@ -112,7 +114,7 @@ export const litMat = (ground = false, mod = null) => new THREE.ShaderMaterial({
   float sp=1.-rough,ex=mix(6.,90.,sp*sp);vec3 h=normalize(V+moonD);vec3 hi=moonC*pow(max(dot(n,h),0.),ex)*sp*1.5*sh*step(0.,md);hi+=sky*pow(1.-nv,4.)*(.08+sp*.5)*op;
   for(int i=0;i<${NL};i++){vec3 d=L[i].xyz-vW;float l=length(d);float a=clamp(1.-l/L[i].w,0.,1.);if(a<=0.)continue;d/=max(l,.001);float q=a*a*(.55+.9/(1.+l*l*.12));float nd=dot(n,d);float f=max(mix(nd,nd*.6+.4,.25+thin*.6),0.);f+=thin*.25*max(-nd,0.);li+=C[i]*q*f*mix(.75,1.,op);hi+=C[i]*q*sp*pow(max(dot(n,normalize(V+d)),0.),ex)*.7*step(0.,nd);}
   {float l=max(li.r,max(li.g,li.b));li/=1.+max(l-1.5,0.)*.4;}
-  vec3 c=b*li+hi*.55;c+=b*vG*(.10+wake*.6);gl_FragColor=vec4(fogged(c,vW),alpha);}`
+  vec3 c=b*li+hi*.55;float cl=exp(-dot(vW-wisp,vW-wisp)*.13);c+=b*(vG*(.10+wake*.6)+min(vG,1.)*cl*.9);if(abs(mt-${(CARD + TILE.petal).toFixed(1)})<.4)c+=b*cl*.85;gl_FragColor=vec4(fogged(c,vW),alpha);}`
 });
 
 
@@ -120,6 +122,7 @@ export const litMat = (ground = false, mod = null) => new THREE.ShaderMaterial({
 export function shelf(geo) { const P = geo.attributes.position.array, F = geo.attributes.fx.array, C = .5, cells = new Map(); let r = 0; for (let i = 0; i < P.length; i += 9) { if (Math.abs(F[i / 3 * 2]) > .005) continue; const x0 = Math.min(P[i], P[i + 3], P[i + 6]), x1 = Math.max(P[i], P[i + 3], P[i + 6]), z0 = Math.min(P[i + 2], P[i + 5], P[i + 8]), z1 = Math.max(P[i + 2], P[i + 5], P[i + 8]); r = Math.max(r, Math.abs(x0), Math.abs(x1), Math.abs(z0), Math.abs(z1)); for (let a = Math.floor(x0 / C); a <= Math.floor(x1 / C); a++) for (let b = Math.floor(z0 / C); b <= Math.floor(z1 / C); b++) { const k = a * 4096 + b, L = cells.get(k); if (L) L.push(i); else cells.set(k, [i]); } }
   // highest surface under y, and how level it is
   return { r: r * 1.42, under(x, z, y, out) { const L = cells.get(Math.floor(x / C) * 4096 + Math.floor(z / C)); out[0] = -99; if (L) for (const i of L) { const ax = P[i], az = P[i + 2], bx = P[i + 3], bz = P[i + 5], cx = P[i + 6], cz = P[i + 8], d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz); if (Math.abs(d) < 1e-9) continue; const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d, v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d; if (u < 0 || v < 0 || u + v > 1) continue; const h = u * P[i + 1] + v * P[i + 4] + (1 - u - v) * P[i + 7]; if (h > y || h <= out[0]) continue; const ux = bx - ax, uy = P[i + 4] - P[i + 1], uz = bz - az, vx = cx - ax, vy = P[i + 7] - P[i + 1], vz = cz - az, ny = uz * vx - ux * vz; out[0] = h; out[1] = Math.abs(ny) / Math.hypot(uy * vz - uz * vy, ny, ux * vy - uy * vx); } return out; } }; }
+export const W0 = {};
 export async function makeWorld(scene, D, tick = () => {}) {
   const R = rng(41), rows = D.rows, N = rows.length, cl = (v, a, b) => Math.max(a, Math.min(b, v));
   const mats = {}, lit = litMat(), grd = litMat(true);
@@ -138,7 +141,7 @@ export async function makeWorld(scene, D, tick = () => {}) {
   // ---- objects, and the soft dark each one leaves on the ground
   // spots where flat paintings could overlap but solid things cannot: [kind, from, to]
   const MOVE = [["walk-broken", 8.62, 22.38, 8.1, 22.38], ["crate", 29.4, 15.0, 29.95, 16.05], ["crate", 29.3, 14.6, 30.35, 15.65], ["e-rock", 12.4, 15.0, 12.4, 14.45], ["snag-moss", 18.9, 33.2, 19.75, 33.5], ["block-sunk", 10.3, 7.3, 10.95, 7.75], ["walk-rail-wet", 8.96, 8.04, 8.96, 8.9], ["wall-low", 16.5, 18.5, 17.35, 18.4], ["walk-broken", 20.62, 11.38, 20.62, 11.72], ["willow-lean", 31.1, 18.9, 31.7, 19.55], ["slab-tilt", 18.3, 20.3, 18.3, 19.75], ["tent-teal", 32.1, 21.3, 32.1, 20.75], ["basket-post", 15.3, 12.2, 15.4, 12.9], ["cypress-green", 21.0, 12.2, 21.45, 12.65], ["pine-a", 35.0, 32.0, 35.25, 31.75]];
-  const items = D.objects.map(([k, c, r, f, lift]) => { for (const m of MOVE) if (m[0] === k && Math.abs(m[1] - c) < .06 && Math.abs(m[2] - r) < .06) { c = m[3]; r = m[4]; break; } const x = wx(c), z = wx(r), h = heightAt(x, z), long = LONG.test(k); const y = (ON_WATER.test(k) ? Math.max(0, /^lily|hyac/.test(k) ? 0 : 0) : k === 'car-sunk' ? -.4 : k === 'boat-sunk' ? -.15 : Math.max(h, -.3)); return { k, lift, x, y, z, f: long && f ? 1 : 0, a: long ? 0 : R() * 6.28, s: long ? 1 : .86 + R() * .3 }; })
+  const items = [...D.objects, ['campfire', HALF - 30.5 / S, HALF + 3.5 / S, 0]].map(([k, c, r, f, lift]) => { for (const m of MOVE) if (m[0] === k && Math.abs(m[1] - c) < .06 && Math.abs(m[2] - r) < .06) { c = m[3]; r = m[4]; break; } const x = wx(c), z = wx(r), h = heightAt(x, z), long = LONG.test(k); const y = (ON_WATER.test(k) ? Math.max(0, /^lily|hyac/.test(k) ? 0 : 0) : k === 'car-sunk' ? -.4 : k === 'boat-sunk' ? -.15 : Math.max(h, -.3)); return { k, lift, x, y, z, f: long && f ? 1 : 0, a: long ? 0 : R() * 6.28, s: long ? 1 : .86 + R() * .3 }; })
     .filter(o => !(/^lily|hyac/.test(o.k) && heightAt(o.x, o.z) > .05));
   const M = 14, far = [];
   for (let c = -M; c < N + M; c += 1.45) for (let r = -M; r < N + M; r += 1.45) {
@@ -169,7 +172,7 @@ export async function makeWorld(scene, D, tick = () => {}) {
   const grown = [], grow = (k, x, y, z, s, a = R() * 6.28) => { const o = { k, x, y, z, a, s, f: 0, deck: 1 }; grown.push(o); (by[k] = by[k] || []).push(o); };
   // on things: find where a roof or wall top lies flat, and which side falls away
   const topOf = (P, x, z) => { let y = -9, ny = 0; for (let i = 0; i < P.length; i += 9) { const ax = P[i], az = P[i + 2], bx = P[i + 3], bz = P[i + 5], cx = P[i + 6], cz = P[i + 8]; if ((x < ax && x < bx && x < cx) || (x > ax && x > bx && x > cx) || (z < az && z < bz && z < cz) || (z > az && z > bz && z > cz)) continue; const d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz); if (Math.abs(d) < 1e-7) continue; const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d, v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d; if (u < 0 || v < 0 || u + v > 1) continue; const h = u * P[i + 1] + v * P[i + 4] + (1 - u - v) * P[i + 7]; if (h > y) { y = h; ny = Math.abs(d); } } return y; };
-  const HOST = [[/^garden-ruin/, 7, 7], [/^old-tower/, 4, 8], [/^stash-bunker/, 3, 4], [/^stilt-shack/, 4, 4], [/^(wall-ruin|arch-ruin|balcony)/, 2, 4], [/^(wall-low|slab-tilt|pillar-ruin|block-sunk|steps-ruin)/, 2, 2], [/^photo-wall/, 1, 3], [/^(e-rock|rock-moss)/, 1, 0], [/^(crates|cart-weeds|pipe-ruin)/, 1, 1], [/^stilt-(deck|tower)/, 1, 2]];
+  const HOST = [[/^garden-ruin/, 7, 7], [/^old-tower/, 4, 8], [/^stash-bunker/, 0, 3], [/^stilt-shack/, 4, 4], [/^(wall-ruin|arch-ruin|balcony)/, 2, 4], [/^(wall-low|slab-tilt|pillar-ruin|block-sunk|steps-ruin)/, 2, 2], [/^photo-wall/, 1, 3], [/^(e-rock|rock-moss)/, 1, 0], [/^(cart-weeds|pipe-ruin)/, 1, 1], [/^stilt-(deck|tower)/, 1, 2]];
   const lamp = D.lanterns.concat(D.memories).map(l => [wx(l.c), wx(l.r)]), clearOf = (x, z, r) => lamp.every(([a, b]) => Math.hypot(a - x, b - z) > r);
   for (const key of Object.keys(by)) { const h = HOST.find(q => q[0].test(key)); if (!h || key.endsWith('^')) continue; await tick(.57, 'Growing the plants'); const m = made[key], P = m.g.geo.attributes.position.array, F = m.g.geo.attributes.lc.array; const S = []; for (let i = 0; i < P.length; i += 9) if (F[i / 3 * 4 + 3] < 9.5) for (let j = 0; j < 9; j++) S.push(P[i + j]); let lo = [9e9, 9e9], hi = [-9e9, -9e9]; for (let i = 0; i < S.length; i += 3) { lo[0] = Math.min(lo[0], S[i]); hi[0] = Math.max(hi[0], S[i]); lo[1] = Math.min(lo[1], S[i + 2]); hi[1] = Math.max(hi[1], S[i + 2]); }
     const flat = [], edge = []; for (let t = 0; t < 130 && (flat.length < h[1] * 5 || edge.length < h[2] * 4); t++) { const x = lo[0] + R() * (hi[0] - lo[0]), z = lo[1] + R() * (hi[1] - lo[1]), y = topOf(S, x, z); if (y < .75 || (/^stash/.test(key) && (z > -.95 || y > 3.6))) continue; const q = [[.3, 0], [0, .3], [-.3, 0], [0, -.3]].map(([a, c]) => topOf(S, x + a, z + c)), low = q.findIndex((v, i) => v < y - 1.1 && q.every((w, j) => j === i || w > y - 1.1 && w < y + .25)); if (q.every(v => Math.abs(v - y) < .14)) flat.push([x, y, z]); else if (low >= 0) edge.push([x, y, z, -low * Math.PI / 2]); }
@@ -181,6 +184,13 @@ export async function makeWorld(scene, D, tick = () => {}) {
   for (let i = 0; i < 9500 * dens; i++) { const x = wx(-3 + R() * (N + 6)), z = wx(-3 + R() * (N + 6)), h = heightAt(x, z); if (h < .16 || !free(x, z, -.2)) continue; const q = ns(x * .22 + 5, z * .22 + 9); if (R() > .25 + q * 1.1) continue; grow(ns(x * .3 + 31, z * .3) > .6 ? 'flora-clover' : 'flora-grass', x, h - .02, z, .7 + R() * .8); }
   for (let i = 0; i < 3400; i++) { const x = wx(R() * N), z = wx(R() * N), h = heightAt(x, z); if (h < .2 || !free(x, z, .8) || !clearOf(x, z, 2.6)) continue; const q = ns(x * .13 + 70, z * .13 + 20); if (q < .66) continue; const t = R(), k = t < .22 ? 'flora-moss' : t < .38 ? 'flora-moss-dark' : t < .5 ? 'flora-agave-teal' : t < .58 ? 'flora-agave-olive' : t < .71 ? 'flora-bloom' : t < .78 ? 'flora-bloom-pale' : t < .87 ? 'flora-wire' : t < .94 ? 'flora-spear' : 'flora-stem', d = /moss/.test(k) ? .8 : 1.7; if (grown.some(o => !/grass|clover/.test(o.k) && Math.hypot(o.x - x, o.z - z) < d) || items.some(o => Math.hypot(o.x - x, o.z - z) < (/lily|walk/.test(o.k) ? .3 : 1.3))) continue; grow(k, x, h - .06, z, .7 + R() * .6); }
   for (const key in by) if (!made[key]) { make(key); await tick(.6, 'Growing the plants'); }
+  // nothing grows through a crate, a barrel or a wall: small plants beside one step aside, or are not there at all
+  { const soft = k => /^flora|fern|reeds|cattails|flowers|elephant/.test(k), box = []; for (const key in by) { const { k, flip, b } = made[key]; if (soft(k) || PLANTS[k] || ON_WATER.test(k)) continue; for (const o of by[key]) for (const c of b.col) { const y0 = o.y + c.y0, y1 = o.y + c.y1; box.push(c.t ? { x: o.x + (flip ? c.z : c.x), z: o.z + (flip ? c.x : c.z), w: flip ? c.d : c.w, d: flip ? c.w : c.d, y0, y1 } : { x: o.x + (flip ? c.z : c.x) * o.s, z: o.z + (flip ? c.x : c.z) * o.s, w: c.r * o.s * .9, d: c.r * o.s * .9, y0, y1 }); } }
+    const gone = new Set(), tight = (x, y, z, r) => box.find(q => y < q.y1 - .3 && y > q.y0 - .6 && Math.hypot(Math.max(0, Math.abs(x - q.x) - q.w), Math.max(0, Math.abs(z - q.z) - q.d)) < r); let moved = 0;
+    for (const key in by) { const { k, g } = made[key]; if (!soft(k) || key.endsWith('^')) continue; const a = g.geo.attributes.position.array, d = []; for (let i = 0; i < a.length; i += 9) d.push(Math.hypot(a[i], a[i + 2])); d.sort((p, q) => p - q); const reach = d[Math.floor(d.length * .8)] || .2;
+      for (const o of by[key]) { const r = reach * o.s * .8; if (!tight(o.x, o.y, o.z, r)) continue; let ok = false; if (!/^flora/.test(k)) for (let n = 1; n <= 5 && !ok; n++) for (let q = 0; q < 12 && !ok; q++) { const x = o.x + Math.cos(q * .5236) * n * .35, z = o.z + Math.sin(q * .5236) * n * .35; if (Math.abs(heightAt(x, z) - heightAt(o.x, o.z)) < .3 && !tight(x, o.y, z, r)) { o.x = x; o.z = z; ok = true; moved++; } } if (!ok) gone.add(o); }
+      by[key] = by[key].filter(o => !gone.has(o)); if (!by[key].length) delete by[key]; else made[key].n = by[key].length; }
+    for (const L of [items, grown]) for (let i = L.length - 1; i >= 0; i--) if (gone.has(L[i])) L.splice(i, 1); W0.cleared = [moved, gone.size]; }
   // near plants have real leaves, far ones painted leaves in the very same places; one melts into the other, plant by plant
   const lods = [], thin = {}, light = (key, tri, n, mod) => { const { k, flip, b } = made[key]; if (key.endsWith('^') || mod !== LEAFY || tri < 2300 || n < 4 || !b.swap) return null; if (key in thin) return thin[key]; const t = b.lite(); if (t.p.length / 9 > tri * .75) return thin[key] = null; const g = t.finish(); if (flip) mirror(g.geo); const [p, c] = hinges(g.geo, /flora/.test(k) ? (/agave|moss/.test(k) ? .12 : .6) : .7, t.groups); g.geo.setAttribute('piv', p); g.geo.setAttribute('cen', c); return thin[key] = g.geo; };
   const nearM = litMat(false, { ...LEAFY, lod: 1 }), farM = litMat(false, { ...LEAFY, lod: -1 });
@@ -225,7 +235,7 @@ export async function makeWorld(scene, D, tick = () => {}) {
     float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+1.),f.x),f.y);}
     float wv(vec2 p){return ns(p*.7+vec2(time*.16,time*.1))+ns(p*1.7-vec2(time*.13,-time*.2))*.5;}
     vec3 env(vec3 r){float y=max(r.y,.004);vec2 a=normalize(r.xz+1e-4)*7.;float t=.17+.13*ns(a)+.07*ns(a*3.7)+.035*ns(a*11.);vec3 tr=mix(vec3(.006,.022,.02),fogC*.5,.55),sk=mix(fogC*1.1+sky*.1,sky*.42,smoothstep(.1,.8,y));return mix(tr,sk,smoothstep(t-.05,t+.05,y));}
-    void main(){float d=-(texture2D(ht,vW.xz/span+.5).r*3.-2.2);vec2 p=vW.xz;float D=length(eye-vW),am=.3/(1.+D*.035),e=.25,w0=wv(p);vec2 rp=(texture2D(relief,p*.09+vec2(time*.006,time*.004)).zw+texture2D(relief,p*.23-vec2(time*.009,-time*.012)).zw-1.004)*1.3+vec2(w0-wv(p+vec2(e,0.)),w0-wv(p+vec2(0.,e)))*.5;vec3 n=normalize(vec3(rp.x*am,1.,rp.y*am));
+    void main(){float d=-(texture2D(ht,vW.xz/span+.5).r*3.-2.2);vec2 p=vW.xz;float D=length(eye-vW),am=.3/(1.+D*.035),e=.25,w0=wv(p);vec2 rp=(texture2D(relief,p*.09+vec2(time*.006,time*.004)).zw+texture2D(relief,p*.23-vec2(time*.009,-time*.012)).zw-1.004)*1.3+vec2(w0-wv(p+vec2(e,0.)),w0-wv(p+vec2(0.,e)))*.5;{vec2 q=p-puff.xz;float l=length(q);rp+=q/max(l,.08)*(cos(l*5.2-time*6.)+.5*cos(l*9.-time*8.5))*exp(-l*.5)*smoothstep(4.2,.6,puff.y)*puff.w*1.5;}vec3 n=normalize(vec3(rp.x*am,1.,rp.y*am));
     vec3 v=normalize(eye-vW),r=reflect(-v,n);r.y=abs(r.y);float nv=max(dot(n,v),0.),fr=.035+.8*pow(1.-nv,4.2);
     vec3 c=mix(vec3(.062,.068,.03),vec3(.008,.026,.026),smoothstep(.05,1.5,d));c*=.75+.5*texture2D(surf,p*.045).b;c=mix(c,env(r),fr);
     c+=moonC*(pow(max(dot(r,moonD),0.),260.)*1.6+pow(max(dot(r,moonD),0.),30.)*.1);

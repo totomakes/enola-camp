@@ -2,9 +2,9 @@
 // Paintings are seen from the south-east: a left-hand face is +z here, a right-hand face is +x.
 import { Ring, Tin, Tip } from './look.js';
 import * as THREE from 'three';
-import { heap } from './heap.js';
+import { heap, BURST } from './heap.js';
 import { ell, cap, body, both, sculpt, hue, blend, sm, fleck } from './sculpt.js';
-import { MT } from './look.js';
+import { MT, own } from './look.js';
 import { clump } from './plants.js';
 import { made, TAU, V, WOODS, WETS, CON, CON2, DARK, MOSS, MOSS2, IVY, IVY2, ROPE, TRUNK, INK, pick, rr, on, ink, slab, raw, plate, jag, paint, crack, blot, drips, wall, rebar, tuftOf, moss, leafCloud, ivy, vineOn, cloth, patch, rope, wrap, coil, board, planks, post, ladder, tire, crateBox, pail, stormLamp, stumpSeat, bottle, frondFern, letters } from './kit.js';
 const R90 = Math.PI / 2;
@@ -125,25 +125,28 @@ const plate3 = (b, w, h, col) => { const s = w / 2, c = .25; on(b, [0, h, 0], [R
 function stashBunker(b) {
   const X = 2, Z = 1.8, H = 3.1, C = '#b5ada2', C2 = '#97908d';
 
-  b.w = 1; const t = .24; for (const s of [-1, 1]) { chunk(b, t, H + .6, Z * 2, C, s * (X - t / 2), (H - .6) / 2, 0, [0, 0, 0], .015); chunk(b, X * 2, H + .6, t, C, 0, (H - .6) / 2, s * (Z - t / 2), [0, 0, 0], .015); }
-  // most of the roof gave way under the pile; what is left hangs on at the back
-  on(b, [0, H + .02, 0], [R90, 0, 0], () => plate(b, [[-X - .06, -Z - .06], [X + .06, -Z - .06], [X + .06, -.62], [1.35, -.86], [.95, -.72], [.5, -1.02], [.1, -.84], [-.45, -1.0], [-.85, -.7], [-1.3, -.82], [-1.6, -.55], [-X - .06, -.4]], 0, .2, C2, { bevel: .03, vary: .03 }));
-  for (const [x, z, w, r] of [[1.86, -.35, .34, .3], [1.9, 1.62, .3, .9], [-1.88, 1.6, .32, 1.7], [-1.9, .1, .26, 2.2], [.6, 1.72, .24, .5]]) chunk(b, w, .16, w * .8, C, x, H + .04, z, [.1, r, .12], .25);
+  b.w = 1; // one solid block, packed to the brim: the walls are a single ring with a broken lip, so no two faces ever share a place
+  made(b, MT.STONE, () => { const T = H - .1, g = new THREE.BoxGeometry(X * 2, T + .6, Z * 2, 14, 12, 12); own(g); b.add(g, C, [0, (T - .6) / 2, 0], [0, 0, 0], [1, 1, 1], 0, 0, .04);
+    const n = 88, w = .12, P = [], at = i => { const u = ((i % n) + n) % n / n * 4, k = Math.floor(u), t = u - k, c = [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]]; return [c[k][0] + (c[k + 1][0] - c[k][0]) * t, c[k][1] + (c[k + 1][1] - c[k][1]) * t]; }, lip = Array.from({ length: n }, (_, i) => { const [x, z] = at(i), bite = Math.exp(-((x - .4) ** 2 + (z - 1) ** 2) * 1.6) * .3 + Math.exp(-((x - 1) ** 2 * 3 + (z - .4) ** 2 * 4)) * .3; return Math.max(T + .02, H + .13 - bite - b.R() * .07 - (b.R() < .1 ? .1 : 0)); }), quad = (a, c, d, e) => P.push(...a, ...c, ...d, ...a, ...d, ...e);
+    for (let i = 0; i < n; i++) { const p = at(i), q = at(i + 1), h = lip[i], k = lip[(i + 1) % n], O = (v, y) => [v[0] * X, y, v[1] * Z], I = (v, y) => [v[0] * (X - w), y, v[1] * (Z - w)]; quad(O(p, h), O(q, k), O(q, T), O(p, T)); quad(I(q, k), I(p, h), I(p, T), I(q, T)); quad(O(q, k), O(p, h), I(p, h), I(q, k)); } raw(b, P, C2, { vary: .05 }); });
+  for (const [x, y, z, w, r] of [[2.35, .1, 1.95, .5, .9], [-1.75, .08, 2.25, .42, 1.7], [2.6, .08, -.55, .36, 2.2]]) made(b, MT.STONE, () => chunk(b, w, .26, w * .8, C, x, y, z, [.2, r, .15], .1));
   // the heart of the pile, dark, under the loose caps
-  { const n = 46, S = 6.6 / n, P = [], h = (x, z) => { const v = heap(x, z); return v > -.5 ? v - .035 : null; }; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = -2.6 + i * S, z = -1.5 + j * S, q = [[x, z], [x, z + S], [x + S, z + S], [x + S, z]].map(([a, c]) => [a, h(a, c), c]); if (q.some(p => p[1] === null)) continue; const v = q.map(p => p[1]); if (Math.max(...v) - Math.min(...v) > .5) continue; for (const k of [0, 1, 2, 0, 2, 3]) P.push(...q[k]); } made(b, MT.METAL, () => raw(b, P, '#5a3a2c', { vary: .5 })); }
+  { const n = 100, S = 6.8 / n, P = [], h = (x, z) => { const v = heap(x, z); return v > -.5 ? v - .035 : null; }; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = -2.4 + i * S, z = -2.0 + j * S, q = [[x, z], [x, z + S], [x + S, z + S], [x + S, z]].map(([a, c]) => [a, h(a, c), c]); if (q.some(p => p[1] === null)) continue; const v = q.map(p => p[1]); if (Math.max(...v) - Math.min(...v) > .5) continue; for (const k of [0, 1, 2, 0, 2, 3]) P.push(...q[k]); } made(b, MT.METAL, () => raw(b, P, '#5a3a2c', { vary: .5 })); }
+  // the side wall burst: caps are jammed in the hole, see stash.js
+  on(b, [X, 0, 0], R90, () => ink(b, 0, () => { plate(b, BURST.map(([u, v]) => [u * 1.07, .95 + (v - .95) * 1.06]), .021, .034, C2); plate(b, BURST, .03, .04, '#1c1512', { vary: 0 }); }));
   on(b, [X, 0, 0], R90, () => { ink(b, 0, () => plate(b, [[-Z * .95, -.6], [Z * .95, -.6], [Z * .95, H - .3], [-Z * .95, H - .2]], .0, .02, C2)); for (let i = 0; i < 6; i++) blot(b, rr(b, -1.4, 1.4), rr(b, .4, 2.6), rr(b, .2, .6), rr(b, .2, .4), pick(b, ['#a29a96', '#8b8582']), .025); crack(b, .5, 2.9, 2.4, -1.4, .03); crack(b, -.9, 2.7, 1.3, -1.2, .03); crack(b, 1.2, 1.8, 1.6, -2.2, .03);
     // tags
     const S = (p, r, c, z) => ink(b, 0, () => paint(b, p, r, c, z)); S([[-1.25, 1.35], [-.7, 1.75], [-.2, 2.1], [.05, 1.6], [-.55, 1.05], [-1.0, .85], [-.5, 1.5], [.1, 1.85], [.5, 2.0]], .075, '#3f7f9e', .035); S([[-1.35, 1.8], [-.85, 1.25], [-.35, 1.0], [.35, 1.35], [-.1, 1.0], [.6, 1.6]], .06, '#3f7f9e', .036); S([[-1.15, .75], [-.95, 1.05], [-.5, 1.0], [-.3, 1.55], [-.7, 1.75], [-.95, 1.35], [-.45, 1.3], [-.1, 1.8], [.2, 1.55], [-.15, 1.1]], .05, '#e3a23f', .045); S([[.65, 1.95], [.95, 2.25], [1.1, 1.75]], .045, '#e3a23f', .045); S([[1.05, 2.3], [1.35, 2.3], [1.25, 1.95], [1.55, 2.4]], .045, '#e3a23f', .045); drips(b, -1.1, .4, 1.1, .4, 5, '#3f7f9e', .035); });
   // back and left keep a few marks too
   for (const y of [Math.PI, -R90]) on(b, [0, 0, 0], y, () => on(b, [0, 0, y > 0 ? Z : X], 0, () => { crack(b, .3, 2.7, 2, -1.5, .02); crack(b, -.8, 1.9, 1.4, -1, .02); drips(b, -1.4, 1.4, 2.9, 1.2, 8, '#8b8570', .02); for (let i = 0; i < 4; i++) blot(b, rr(b, -1.2, 1.2), rr(b, .4, 2.6), .5, .35, '#a49c91', .015); }));
   on(b, [0, 0, Z], 0, () => {
-    crack(b, -1.2, 2.95, .9, -.4, .02); crack(b, 1.35, 3.0, 2.6, -1.5, .02); blot(b, -1.65, 1.3, .16, .4, '#7fa9b0', .02); blot(b, 1.55, .75, .22, .3, '#6d9fae', .02); ink(b, 0, () => { paint(b, [[1.2, 2.35], [1.25, 1.9], [1.45, 2.2], [1.6, 1.7]], .05, '#e3a23f', .025); }); drips(b, -1.9, 1.9, 2.9, .7, 9, '#8b8570', .015);
+    crack(b, -1.55, 2.9, .9, -1.4, .02); crack(b, 1.35, 3.0, 2.6, -1.5, .02); blot(b, -1.65, 1.3, .16, .4, '#7fa9b0', .02); blot(b, 1.55, .75, .22, .3, '#6d9fae', .02); ink(b, 0, () => { paint(b, [[1.2, 2.35], [1.25, 1.9], [1.45, 2.2], [1.6, 1.7]], .05, '#e3a23f', .025); }); drips(b, -1.9, 1.9, 2.9, .7, 9, '#8b8570', .015);
     // door frame, dark cell, bars, lock
     const x0 = -1.35, x1 = .95; slab(b, x0, x1, -.5, 2.4, -.02, .03, DARK, { vary: 0 }); for (const [a, c, d, e] of [[x0 - .1, x0 + .32, -.5, 2.55], [x1 - .3, x1 + .14, -.5, 2.55], [x0 - .1, x1 + .14, 2.1, 2.55]]) slab(b, a, c, d, e, -.05, .3, '#a69f94'); crack(b, x1 - .1, 1.7, 1, -1.5, .31);
     ink(b, .4, () => { for (let i = 0; i < 6; i++) b.cyl(.055, .055, 2.25, '#6b6863', x0 + .46 + i * .25, .97, .15, [0, 0, 0], { seg: 6 }); for (const y of [.25, .95, 1.65, 2.0]) slab(b, x0 + .32, x1 - .3, y, y + .09, .1, .22, '#5c5955'); slab(b, x0 + .32, x0 + .42, -.4, 2.1, .1, .22, '#5c5955'); slab(b, x1 - .4, x1 - .3, -.4, 2.1, .1, .22, '#5c5955'); slab(b, x1 - .62, x1 - .3, .85, 1.2, .16, .3, '#8a8781'); b.add(new Ring(.09, .03, 5, 10), '#9c9993', [x1 - .46, .8, .33]); slab(b, x1 - .58, x1 - .34, .5, .78, .26, .42, '#a9a59d', { glow: .3 }); b.box(.04, .1, .04, INK, x1 - .46, .63, .43); });
     moss(b, -.55, 2.6, .18, .35, .16, .35, { a: R90 }); moss(b, .45, 2.58, .18, .28, .15, .5, { a: R90 }); });
-  for (const [x, z, rx, rz, l] of [[-.6, -1.2, 1.1, .5, 0], [.4, -1.35, .9, .4, 0], [1.45, -1.0, .5, .75, .7], [1.6, .1, .3, .5, .6], [-1.7, 1.2, .3, .5, .7]].filter(q => q[1] < -.9 || Math.abs(q[0]) > 1.55)) moss(b, x, H + .14, z, rx, z < -.9 ? rz * .8 : rz, l);
-  for (let i = 0; i < 9; i++) tuftOf(b, rr(b, -1.8, 2), 0, i % 2 ? Z + .15 : rr(b, -1.5, 1.7), 6, .45); b.solid(4.05, H + .85, 3.65); b.post(1.15, .8, -.2, 2.3); b.post(.95, .8, 2.3, .8);
+  for (const [x, z, rx, rz, l] of [[-.6, -1.2, 1.1, .5, 0], [.4, -1.35, .9, .4, 0], [1.45, -1.0, .5, .75, .7], [1.6, .1, .3, .5, .6], [-1.7, 1.2, .3, .5, .7]].filter(q => q[1] < -.9 || Math.abs(q[0]) > 1.55)) moss(b, Math.abs(x) > 1.4 ? Math.sign(x) * 1.92 : x, H + .16, z < -.9 ? -1.72 : z, Math.min(rx, .5), Math.min(rz, .2), l);
+  for (let i = 0; i < 9; i++) tuftOf(b, rr(b, -1.8, 2), 0, i % 2 ? Z + .15 : rr(b, -1.5, 1.7), 6, .45); b.solid(4.05, H + .9, 3.65); b.post(1.15, .8, -.2, 2.3); b.post(.95, .8, 2.3, .8);
 }
 
 // ---- the painted wall: four faces, a blank square waiting, the pink pennant
