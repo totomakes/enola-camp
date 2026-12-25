@@ -2,7 +2,9 @@
 import * as THREE from 'three';
 import { U } from './world.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), TAU = Math.PI * 2, damp = (k, dt) => 1 - Math.exp(-k * dt), cl = (v, a, b) => Math.max(a, Math.min(b, v)), smooth = t => { t = cl(t, 0, 1); return t * t * (3 - 2 * t); };
-export const NEED = 8, HOLD = 2;
+export const NEED = 8, HOLD = 2, LIVES = 3, RECHARGE = 5;
+// how hard the shadows are: flight speed (you fly 12.5) and what each delivered spark adds, seconds between lunges, lunge speed, how far they see you, how far ahead they aim
+export const HARD = { speed: 9.2, more: .35, wait: 4, dash: 18, see: 20, lead: .7, safe: 4 };
 
 // he is only ever a shadow: one flat dark shape that turns to the camera, smoke from the knees down, and two red eyes
 const ghost = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { k: { value: 0 }, eye: { value: 0 }, run: { value: 0 }, dir: { value: 1 }, time: U.time, blood: U.blood },
@@ -31,7 +33,7 @@ function makeKid(scene) { const g = new THREE.PlaneGeometry(3.6, 3.5); g.transla
 
 // thick mist: big soft cards, black with a little red where the moon catches them
 function makeMist(scene) {
-  const N = 104, SH = 28, g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); const at = new Float32Array(N * 4), sd = new Float32Array(N * 2);
+  const N = 118, SH = 42, g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); const at = new Float32Array(N * 4), sd = new Float32Array(N * 2);
   for (let i = 0; i < N - SH; i++) { at.set([(Math.random() * 2 - 1) * 54, .5 + Math.random() * 2.2 + (i % 4 ? 0 : 4.5), (Math.random() * 2 - 1) * 54, 6 + Math.random() * 7], i * 4); sd.set([Math.random() * 99, .88], i * 2); } for (let i = N - SH; i < N; i++) sd.set([Math.random() * 99, 0], i * 2);
   const A = new THREE.InstancedBufferAttribute(at, 4), D = new THREE.InstancedBufferAttribute(sd, 2); A.setUsage(THREE.DynamicDrawUsage); D.setUsage(THREE.DynamicDrawUsage); g.setAttribute('at', A); g.setAttribute('sd', D); g.instanceCount = N;
   const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { k: { value: 0 }, time: U.time }, vertexShader: `attribute vec4 at;attribute vec2 sd;uniform float time,k;varying vec2 q;varying float s,a;void main(){vec3 w=at.xyz;float sh=step(1.5,sd.y);w.x+=sin(time*.09+sd.x)*5.*(1.-sh);w.z+=cos(time*.07+sd.x*2.)*5.*(1.-sh);if(sh<.5)w.xz=cameraPosition.xz+mod(w.xz-cameraPosition.xz+27.,54.)-27.;vec4 v=viewMatrix*vec4(w,1.);float d=-v.z;q=position.xy;s=sd.x;a=k*(sh>.5?sd.y-2.:sd.y)*smoothstep(1.5,sh>.5?3.:8.,d)*(sh>.5?1.:1.-smoothstep(20.,27.,length(w.xz-cameraPosition.xz)));v.xy+=position.xy*at.w*vec2(1.,sh>.5?1.:.42);gl_Position=projectionMatrix*v;}`, fragmentShader: `varying vec2 q;varying float s,a;uniform float time;float h(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}void main(){float l=length(q);float f=n(q*1.7+s+time*.12)*.6+n(q*3.9-s-time*.17)*.4;float al=smoothstep(1.,.15,l+(f-.5)*.7)*a;if(al<.004)discard;vec3 c=mix(vec3(.004,.0,.001),vec3(.2,.006,.007),smoothstep(.5,.8,f)*smoothstep(-.5,.9,q.y));gl_FragColor=vec4(c,min(al,.93));}` });
@@ -39,15 +41,15 @@ function makeMist(scene) {
 }
 
 export function makeForty(X) {
-  const { scene, W, snd, me, lamps, say, topP } = X, kid = makeKid(scene), mist = makeMist(scene), home = V(0, 0, 0), tmp = V(0, 0, 0);
+  const { scene, W, snd, me, lamps, say, topP } = X, kid = makeKid(scene), mist = makeMist(scene), home0 = V(0, 0, 0), tmp = V(0, 0, 0);
   let dark = 0, was = false, wait = 60, g = null; // g: the glimpse on screen now
   // he shows up near the edge of the view, on open ground, never in the middle
   const peek = () => { const cam = X.cam, half = Math.atan(Math.tan(cam.fov * Math.PI / 360) * cam.aspect), e = cam.position; for (let n = 0; n < 40; n++) { const side = n % 2 ? 1 : -1, a = me.yaw + side * half * (.55 + Math.random() * .3), d = 17 + Math.random() * 12, x = e.x - Math.sin(a) * d, z = e.z - Math.cos(a) * d, h = W.heightAt(x, z); if (h < .06 || Math.abs(x) > 52 || Math.abs(z) > 52 || W.collide(V(x, h + 1.2, z), .5)) continue; let clear = true; for (let u = .15; u < .95 && clear; u += .07) if (W.collide(tmp.set(e.x + (x - e.x) * u, e.y + (h + 1.6 - e.y) * u, e.z + (z - e.z) * u), .12)) clear = false; if (!clear) continue; show(V(x, h, z), V(-Math.cos(a) * -side, 0, Math.sin(a) * -side), 1 + Math.random() * .5); return true; } return false; };
   const show = (p, away, stay) => { g = { p, from: p.clone(), away, t: 0, stay, run: 0, yaw: Math.atan2(X.cam.position.x - p.x, X.cam.position.z - p.z) }; };
-  const shades = [0, 1, 2, 3].map(i => ({ i, p: V(0, 3, 0), v: V(0, 0, 0), stun: 0, o: i * 2.3, a: 0 })), LINES = { 1: 'A whisper: Hey. Put that back.', 4: 'A whisper: The mist keeps this camp hidden. Leave it.', 6: 'A whisper: Too slow. You will never catch me.' };
-  const start = r => { r.blk = 0; r.carry = 0; r.gave = 0; r.live = 0; r.drop = 0; r.intro = 0; const near = lamps.map((l, i) => i).sort(() => Math.random() - .5).slice(0, NEED); r.embers = near.map(i => ({ l: lamps[i], s: 0 })); shades.forEach((s, i) => { const a = i / 4 * TAU + .6; s.p.set(Math.cos(a) * 24, 3.4, Math.sin(a) * 24); s.v.set(0, 0, 0); s.stun = 2; s.a = 0; }); say('Something is wrong with the lights.', 3); snd.growl(1); g = null; r.up = 0; X.shot({ t: 0, d: 8, ant: 1 }); };
+  const shades = [0, 1, 2, 3, 4, 5].map(i => ({ i, p: V(0, 3, 0), v: V(0, 0, 0), dir: V(0, 0, 0), stun: 0, o: i * 2.3, a: 0, mode: '', t: 0, cd: 0, on: 0, hot: 0 })), LINES = { 1: 'A whisper: Hey. Put that back.', 4: 'A whisper: The mist keeps this camp hidden. Leave it.', 6: 'A whisper: Too slow. You will never catch me.' };
+  const start = r => { r.blk = 0; r.carry = 0; r.gave = 0; r.live = 0; r.drop = 0; r.intro = 0; r.lives = LIVES; r.cool = 0; r.lost = 0; r.hide = 0; const near = lamps.map((l, i) => i).sort(() => Math.random() - .5).slice(0, NEED); r.embers = near.map(i => ({ l: lamps[i], s: 0 })); shades.forEach((s, i) => { const a = i / 4 * TAU + .6; s.p.set(Math.cos(a) * 24, 3.4, Math.sin(a) * 24); s.v.set(0, 0, 0); s.stun = 2; s.a = 0; s.mode = ''; s.t = s.hot = 0; s.cd = 1 + i * .4; s.on = i < 4 ? 1 : 0; }); say('Something is wrong with the lights.', 3); snd.growl(1); g = null; r.up = 0; X.shot({ t: 0, d: 8, ant: 1 }); };
   const end = () => { for (const l of lamps) l.out = 0; };
-  return { get dark() { return dark; }, get glimpse() { return g; }, peek, shades, start, end, kid,
+  return { get dark() { return dark; }, get glimpse() { return g; }, peek, shades, start, end, kid, hard: HARD,
     // runs all the time, even while the camera is showing him
     tick(dt, r, beaten) {
       const on = r && r.kind === 'forty', T = X.T(), cam = X.cam;
@@ -60,16 +62,36 @@ export function makeForty(X) {
       mist.mesh.visible = dark > .01; mist.m.uniforms.k.value = dark; if (mist.mesh.visible) { let j = mist.from; for (const s of shades) for (let i = 0; i < 7; i++, j++) { const a = T * (.8 + i * .13) + i * 1.7 + s.o, R = i ? .75 : 0; mist.at.set([s.p.x + Math.cos(a) * R, s.p.y + Math.sin(a * 1.3) * R * .8 - (i > 4 ? .9 : 0), s.p.z + Math.sin(a) * R, (i ? 1.25 : 1.8) * (s.stun > 0 ? .7 : 1)], j * 4); mist.sd[j * 2 + 1] = 2 + s.a * (s.stun > 0 ? .35 : .95); } mist.A.needsUpdate = mist.D.needsUpdate = true; }
     },
     play(dt, r) {
-      if (!r.live) { r.live = 1; r.t = 0; r.live = 1; say(`Every lantern still holds one spark. Carry them to the top of the antenna, ${HOLD} at a time. ${X.touch ? 'Tap Call' : 'Press Q'} to push the shadows back.`, 8); }
+      if (!r.live) { r.live = 1; r.t = 0; r.live = 1; say(`Every lantern still holds one spark. Carry them to the top of the antenna, ${HOLD} at a time. The shadows lunge when their eyes flare: swerve, or ${X.touch ? 'tap Blink' : 'press Q'} to stun them.`, 8); }
       const T = X.T(), left = r.embers.filter(q => !q.s); r.safe = Math.max(0, (r.safe || 0) - dt);
       for (const q of left) if (r.carry < HOLD && q.l.p.distanceTo(me.p) < 2.7) { q.s = 1; r.carry++; snd.note(r.carry * 2, .09); }
       if (r.carry && topP.distanceTo(me.p) < 3.4) { r.drop -= dt; if (r.drop <= 0) { r.drop = .32; r.carry--; r.gave++; r.embers.find(q => q.s === 1).s = 2; snd.note(r.gave + 2, .12, 2); if (LINES[r.gave]) say(LINES[r.gave], 4.5); if (r.gave >= NEED) { r.won = 1; for (const l of lamps) l.out = 0; snd.chord([0, 2, 4, 5, 7, 9], .11, .16); X.shot({ t: 0, d: 8.5, ant: 1 }); say('A whisper: ...Okay. It does look better with the lights on. 46, out.', 7); return true; } } }
-      const mad = 8.6 + r.gave * .4; for (const s of shades) { s.a += (1 - s.a) * damp(1.2, dt); s.stun = Math.max(0, s.stun - dt); tmp.copy(me.p).sub(s.p); const d = tmp.length(), hunts = d < 19 && !s.stun && !r.safe && topP.distanceTo(me.p) > 5; if (hunts) tmp.multiplyScalar(mad / Math.max(d, .1)); else if (s.stun > 0 || r.safe) tmp.multiplyScalar(-4.5 / Math.max(d, 1)).setY(.2); else { const a = T * .12 + s.i * TAU / 4; const c = s.i % 2 ? topP : r.goal || topP, R = 6 + s.i * 2.5; tmp.set(c.x + Math.cos(a * 3) * R - s.p.x, 4 + s.i * 1.5 + Math.sin(T * .5 + s.o) - s.p.y, c.z + Math.sin(a * 3) * R - s.p.z).clampLength(0, 6.5); }
-        s.v.lerp(tmp, damp(hunts ? 2.4 : 1.5, dt)); s.p.addScaledVector(s.v, dt); s.p.y = Math.max(s.p.y, Math.max(0, W.heightAt(s.p.x, s.p.z)) + 1.1); if (hunts && d < 1.7) { me.v.addScaledVector(s.v, 1.6); r.safe = 3; X.jolt(); snd.snap(.7); if (r.carry) { const q = r.embers.find(q => q.s === 1); q.s = 0; r.carry--; say('A shadow took one of your sparks back to its lantern.', 3.5); } else say('The shadows found you. Keep moving.', 2.5); } }
-      const nx = left.sort((a, b) => a.l.p.distanceTo(me.p) - b.l.p.distanceTo(me.p))[0]; r.goal = r.carry >= HOLD || !nx ? topP : nx.l.p; r.line = `${r.gave} of ${NEED} sparks at the top${r.carry ? `, ${r.carry} with you` : ''}`; return false;
+      // they fly to where you are going, take turns to lunge, and two more join in as the antenna fills
+      r.cool = Math.max(0, r.cool - dt); r.hide = r.safe ? 0 : r.hide + dt; /* hiding does not work for long */ const count = 4 + (r.gave >= 3) + (r.gave >= 6), mad = HARD.speed + r.gave * HARD.more, home = topP.distanceTo(me.p) < 3.4; let busy = 0; for (const s of shades) if (s.mode === 'wind' || s.mode === 'dash') busy++;
+      for (const s of shades) {
+        if (!s.on) { if (s.i >= count) continue; s.on = 1; const a = Math.atan2(me.p.z, me.p.x) + Math.PI + s.i; s.p.set(Math.cos(a) * 26, 6, Math.sin(a) * 26); s.v.set(0, 0, 0); s.cd = 2; snd.growl(.8); say('Another shadow has joined the hunt.', 3); }
+        s.a += (1 - s.a) * damp(1.2, dt); s.stun = Math.max(0, s.stun - dt); s.cd = Math.max(0, s.cd - dt); s.t = Math.max(0, s.t - dt); s.hot += ((s.mode === 'wind' || s.mode === 'dash' ? 1 : 0) - s.hot) * damp(9, dt);
+        tmp.copy(me.p).sub(s.p); const d = tmp.length(), free = !s.stun && !r.safe && !home, hunts = free && d < HARD.see * (r.carry ? 1.5 : 1) + r.hide * 3; let k = 2.8;
+        if (!free) s.mode = '';
+        if (s.mode === 'wind' && !s.t) { s.mode = 'dash'; s.t = .6; s.dir.copy(me.p).addScaledVector(me.v, Math.min(.5, d / 24)).sub(s.p).normalize(); snd.flap(.3); }
+        else if (s.mode === 'dash' && !s.t) { s.mode = 'rest'; s.t = .8; s.cd = HARD.wait - r.gave * .15; }
+        else if (s.mode === 'rest' && !s.t) s.mode = '';
+        else if (!s.mode && hunts && d < 9 && !s.cd && busy < (r.gave >= 4 ? 2 : 1)) { s.mode = 'wind'; s.t = .5; busy++; r.hide = 0; snd.growl(.55); }
+        if (s.mode === 'wind') { tmp.multiplyScalar(-1.5 / Math.max(d, .1)); k = 6; }
+        else if (s.mode === 'dash') { tmp.copy(s.dir).multiplyScalar(HARD.dash + r.gave * .5); k = 14; }
+        else if (s.mode === 'rest') { tmp.multiplyScalar(3 / Math.max(d, .1)); k = 3; }
+        else if (hunts) { const lead = Math.min(HARD.lead, d / 13), side = (s.i % 3 - 1) * Math.min(5, d * .3); tmp.addScaledVector(me.v, lead); tmp.x += -me.v.z / 12.5 * side; tmp.z += me.v.x / 12.5 * side; tmp.multiplyScalar(mad / Math.max(tmp.length(), .1)); }
+        else if (s.stun > 0 || r.safe) tmp.multiplyScalar(-4.5 / Math.max(d, 1)).setY(.2);
+        else { const a = T * .16 + s.i * TAU / count, c = s.i % 2 ? topP : home0, R = (s.i % 2 ? 10 : 14) + s.i * 2; tmp.set(c.x + Math.cos(a * 3) * R - s.p.x, (c === topP ? topP.y : 4 + s.i) + Math.sin(T * .5 + s.o) - s.p.y, c.z + Math.sin(a * 3) * R - s.p.z).clampLength(0, 7.5); }
+        for (const q of shades) if (q !== s && q.on) { const e = q.p.distanceTo(s.p); if (e < 3.5 && e > .01) tmp.addScaledVector(V(s.p.x - q.p.x, s.p.y - q.p.y, s.p.z - q.p.z), (3.5 - e) * 1.2 / e); }
+        s.v.lerp(tmp, damp(k, dt)); s.p.addScaledVector(s.v, dt); s.p.y = Math.max(s.p.y, Math.max(0, W.heightAt(s.p.x, s.p.z)) + 1.1);
+        if (free && !r.safe && s.p.distanceTo(me.p) < 1.6) { me.v.addScaledVector(s.v, 1.1); r.safe = HARD.safe; s.mode = ''; s.cd = 3; X.jolt(); snd.snap(1); snd.growl(1); const had = r.carry; for (const q of r.embers) if (q.s === 1) q.s = 0; r.carry = 0; r.lives--;
+          if (r.lives <= 0) { r.lost = 1; say('A whisper: Told you. Lights out.', 4); return false; } say(`Caught! ${r.lives} ${r.lives === 1 ? 'life' : 'lives'} left.${had ? ` The ${had === 1 ? 'spark' : 'sparks'} went back to the lanterns.` : ''}`, 3.5); }
+      }
+      const nx = left.sort((a, b) => a.l.p.distanceTo(me.p) - b.l.p.distanceTo(me.p))[0]; r.goal = r.carry >= HOLD || !nx ? topP : nx.l.p; r.line = `${r.gave} of ${NEED} sparks${r.carry || r.cool ? '' : ' at the top'}${r.carry ? `, ${r.carry} with you` : ''}${r.cool ? `, blink in ${Math.ceil(r.cool)}` : ''}`; return false;
     },
-    blink() { let n = 0; for (const s of shades) if (s.p.distanceTo(me.p) < 9.5) { s.stun = 3.6; n++; } if (n) snd.scatter(); },
-    draw(dot, r) { if (g && g.run) for (let i = 1; i < 9; i++) { const u = Math.max(0, Math.min(1, g.run) - i * .05), e = u * u * (3 - 2 * u) * u; tmp.copy(g.from).addScaledVector(g.away, e * 13); tmp.y += .5 + (i * .37 % 1) * 2; dot(tmp, .8, 1, .08, .06, .4 * (1 - i / 9)); } if (!r || r.won || dark < .05) return; const T = X.T(); for (const s of shades) { const d = tmp.copy(X.eye()).sub(s.p).normalize(), rx = -d.z, rz = d.x; for (const e of [-1, 1]) dot(V(s.p.x + d.x * 1.3 + rx * e * .32, s.p.y + .3 + d.y * 1.3, s.p.z + d.z * 1.3 + rz * e * .32), .62, 1, .06, .03, dark * s.a * (s.stun > 0 ? .25 : 1.5)); }
+    blink(r) { if (!r.live) return true; if (r.cool > 0) { snd.no(); return false; } r.cool = RECHARGE; let n = 0; for (const s of shades) if (s.on && s.p.distanceTo(me.p) < 8) { s.stun = 2.2; s.mode = ''; n++; } if (n) snd.scatter(); return true; },
+    draw(dot, r) { if (g && g.run) for (let i = 1; i < 9; i++) { const u = Math.max(0, Math.min(1, g.run) - i * .05), e = u * u * (3 - 2 * u) * u; tmp.copy(g.from).addScaledVector(g.away, e * 13); tmp.y += .5 + (i * .37 % 1) * 2; dot(tmp, .8, 1, .08, .06, .4 * (1 - i / 9)); } if (!r || r.won || dark < .05) return; const T = X.T(); for (const s of shades) { if (!s.on) continue; if (s.mode === 'dash') for (let i = 1; i < 5; i++) dot(V(s.p.x - s.v.x * i * .035, s.p.y + .2 - s.v.y * i * .035, s.p.z - s.v.z * i * .035), .8, 1, .07, .04, dark * .4 * (1 - i / 5)); const d = tmp.copy(X.eye()).sub(s.p).normalize(), rx = -d.z, rz = d.x; for (const e of [-1, 1]) dot(V(s.p.x + d.x * 1.3 + rx * e * .32, s.p.y + .3 + d.y * 1.3, s.p.z + d.z * 1.3 + rz * e * .32), .62 + s.hot * .75, 1, .06 + s.hot * .22, .03, dark * s.a * (s.stun > 0 ? .25 : 1.5)); }
       for (const q of r.embers) if (!q.s) { dot(q.l.p, 2.4 + Math.sin(T * 4 + q.l.i) * .3, 1, .55, .14, dark); for (let i = 0; i < 14; i++) { tmp.copy(q.l.p); tmp.y += 1.4 + i * .8 + (T * .8 % .8); dot(tmp, .55, 1, .5, .14, dark * .7 * (1 - i / 14)); } }
       for (let i = 0; i < r.carry; i++) { const a = T * 2.6 + i * TAU / HOLD; tmp.set(me.p.x + Math.cos(a) * .85, me.p.y + .15 + Math.sin(T * 3 + i) * .15, me.p.z + Math.sin(a) * .85); dot(tmp, 1.15, 1, .6, .16, 1.2); } dot(topP, 3 + r.gave * .8, 1, .3, .3, dark * (.35 + r.gave * .12)); } };
 }

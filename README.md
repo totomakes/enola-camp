@@ -64,7 +64,7 @@ This writes `index.html`, one file with everything inside it. Open it with a dou
 | `src/buildings.js`, `props.js`, `plants.js`, `van.js`, `flag.js` | Everything that stands in the camp |
 | `src/kit.js`, `models.js` | The sculpting tools the camp is made with |
 | `src/life.js` | Gators, frogs, dragonflies and other animals |
-| `src/play.js`, `forty.js` | The games, night rounds and Blood Moon |
+| `src/play.js`, `forty.js` | The games, night rounds and 46 Breakdown |
 | `src/sound.js` | All sound, made live in the browser |
 | `src/page.html` | The page, its text and its style |
 | `convert-models.mjs` | Packs the original 3D models; they are not included, only the packed result |

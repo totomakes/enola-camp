@@ -28,7 +28,7 @@ function size() { const w = innerWidth, h = innerHeight; cam.aspect = w / h; cam
 
 // ---- what the player has done (kept in this browser)
 const KEY = 'enola3d-v1', fresh = () => ({ lan: D.lanterns.map(() => 0), ant: 0, read: [], swarm: 0, wake: false, done: false, pos: null, told: {}, got: 0, kept: [], nights: 0, best: {}, ghost: {}, glow: 'warm' });
-let G = fresh(); try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && Array.isArray(o.lan) && o.lan.length === D.lanterns.length) G = { ...fresh(), ...o }; if (!G.told.dare30) { G.told.dare30 = 1; delete G.best.dare; } } catch { }
+let G = fresh(); try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && Array.isArray(o.lan) && o.lan.length === D.lanterns.length) G = { ...fresh(), ...o }; if (!G.told.dare30) { G.told.dare30 = 1; delete G.best.dare; } if (!G.told.hard46) { G.told.hard46 = 1; if (G.best.forty !== undefined) { G.told.k46 = 1; delete G.best.forty; } } } catch { }
 const store = () => { try { G.pos = me.p.toArray(); localStorage.setItem(KEY, JSON.stringify(G)); } catch { } };
 const ANT = 35, limit = () => G.wake ? 50 : 15, litN = () => G.lan.filter((v, i) => v >= D.lanterns[i].cost).length, isLit = i => G.lan[i] >= D.lanterns[i].cost;
 
