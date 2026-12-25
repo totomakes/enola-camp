@@ -1,0 +1,8 @@
+{
+  "name": "enola-camp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Camp Enola from Fort Gotten, as a 3D game that runs in the browser",
+  "scripts": { "build": "./build.sh" },
+  "devDependencies": { "esbuild": "0.28.2", "three": "0.188.0" }
+}
