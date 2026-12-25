@@ -53,7 +53,7 @@ npm install
 npm run build
 ```
 
-This writes `index.html`, one file with everything inside it. Open it with a double click; it needs no server and no connection. A copy goes to `web/`, the folder that is put online.
+This writes `index.html`, one file with everything inside it. Open it with a double click; it needs no server and no connection. (The online copy counts visits by country with Vercel Web Analytics, without cookies. The offline file sends nothing.) A copy goes to `web/`, the folder that is put online.
 
 ## What is in here
 
