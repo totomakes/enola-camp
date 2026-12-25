@@ -1,31 +1,33 @@
 // Kid 46: he put the mist machines on the antennas. One night he switches the camp off, and you switch it back on.
 import * as THREE from 'three';
-import { Build } from './models.js';
 import { U } from './world.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), TAU = Math.PI * 2, damp = (k, dt) => 1 - Math.exp(-k * dt), cl = (v, a, b) => Math.max(a, Math.min(b, v)), smooth = t => { t = cl(t, 0, 1); return t * t * (3 - 2 * t); };
 export const NEED = 8, HOLD = 2;
 
-const ghost = new THREE.ShaderMaterial({ transparent: true, depthWrite: true, uniforms: { k: { value: 0 }, time: U.time, blood: U.blood }, vertexShader: `attribute vec3 color;varying vec3 n,v,c;varying float y;void main(){c=color;n=normalize(normalMatrix*normal);vec4 p=modelViewMatrix*vec4(position,1.);v=normalize(-p.xyz);y=(modelMatrix*vec4(position,1.)).y;gl_Position=projectionMatrix*p;}`, fragmentShader: `uniform float k,time,blood;varying vec3 n,v,c;varying float y;void main(){float r=pow(1.-abs(dot(normalize(n),v)),3.6);vec3 rim=mix(vec3(.5,.62,1.),vec3(1.5,.07,.05),max(blood,.35));gl_FragColor=vec4(c*.03+vec3(.003,.001,.002)+rim*r*.32,k*(.9+.05*sin(y*4.-time*5.)));}` });
-function makeKid(W, scene) {
-  const SK = '#754628', SK2 = '#8a5634', HAIR = '#1b1310', RED = '#c22531', RED2 = '#9c1a27', BLK = '#1c1b20', WHT = '#f3ead6', all = new THREE.Group(), o0 = { seg: 12, vary: .02 }, sm = { d: 2, rough: 0, vary: .02 };
-  const part = (f, x, y, z, par = all, ink = .035) => { const b = new Build(4600); f(b); const m = b.finish(ink), g = new THREE.Group(); const q = new THREE.Mesh(m.geo, ghost); q.renderOrder = 6; g.add(q); g.traverse(o => o.frustumCulled = false); g.position.set(x, y, z); par.add(g); return g; };
-  const digits = (b, z, y, k, flip) => { const s = flip ? -1 : 1, q = (x, yy, w, h) => b.box(w * k, h * k, .05, WHT, s * x * k, y + yy * k, z, [0, 0, 0], { vary: .01 }); q(-.3, .12, .1, .36); q(-.17, 0, .36, .1); q(-.06, 0, .1, .6); q(.14, 0, .1, .6); q(.26, .25, .32, .1); q(.26, -.01, .32, .1); q(.26, -.25, .32, .1); q(.38, -.13, .1, .3); };
-  // legs, shorts, big sneakers
-  part(b => { for (const s of [-1, 1]) { b.cyl(.13, .12, .5, SK, s * .22, .5, 0, [0, 0, 0], o0); b.cyl(.145, .14, .2, WHT, s * .22, .33, 0, [0, 0, 0], o0); b.cyl(.147, .147, .04, RED, s * .22, .37, 0, [0, 0, 0], o0); b.cyl(.21, .25, .42, BLK, s * .21, .82, 0, [0, 0, s * -.04], o0); b.box(.02, .36, .1, RED, s * .44, .82, 0, [0, 0, s * -.04], { vary: .01 });
-    b.box(.34, .1, .62, WHT, s * .24, .06, .1, [0, s * .12, 0], { vary: .02 }); b.blob(.2, RED, s * .24, .19, .02, [.86, .72, 1.1], sm); b.blob(.17, WHT, s * .26, .15, .3, [.95, .62, .9], sm); for (let i = 0; i < 3; i++) b.box(.2, .03, .04, WHT, s * .25, .3 - i * .035, .1 + i * .07, [.5, 0, 0], { vary: .01 }); } b.blob(.34, BLK, 0, 1.0, 0, [1.12, .62, .86], sm); }, 0, 0, 0);
-  // puffy jacket with his number front and back
-  const torso = part(b => { for (const [y, r] of [[.02, .43], [.2, .48], [.39, .48], [.57, .42]]) b.blob(r, y === .2 || y === .57 ? RED2 : RED, 0, y, 0, [1, .36, .82], sm); b.cyl(.36, .4, .6, RED, 0, .3, 0, [0, 0, 0], o0); b.cyl(.27, .3, .16, BLK, 0, .72, 0, [0, 0, 0], o0); b.box(.035, .62, .04, BLK, 0, .3, .385, [0, 0, 0], { vary: 0 }); b.box(.62, .42, .05, RED, 0, .3, -.375, [0, 0, 0], { vary: .01 }); digits(b, -.41, .3, .62, true); b.box(.27, .2, .05, BLK, .2, .42, .385, [0, .18, 0], { vary: .01 }); b.m = new THREE.Matrix4().makeTranslation(.2, .42, .415).multiply(new THREE.Matrix4().makeRotationY(.18)); digits(b, 0, 0, .24); b.m = null; }, 0, 1.05, 0);
-  // head: big and round, twists, headphones, and a fox mask pushed up
-  const head = part(b => { b.cyl(.13, .15, .2, SK, 0, -.02, 0, [0, 0, 0], o0); b.blob(.56, SK, 0, .5, 0, [1.04, .95, .96], { ...sm, d: 3 }); b.blob(.2, SK2, 0, .36, .44, [1.25, .75, .5], sm); b.blob(.085, SK2, 0, .43, .55, [1.15, .8, .8], sm);
-    for (const s of [-1, 1]) { b.blob(.13, SK, s * .57, .46, 0, [.55, 1, .8], sm); b.blob(.125, WHT, s * .2, .55, .455, [.95, 1.05, .5], sm); b.blob(.068, '#17100e', s * .19, .545, .51, [1, 1.15, .5], sm); b.blob(.022, '#ffffff', s * .19 + .025, .575, .545, [1, 1, .6], { ...sm, d: 1 }); b.beam([s * .1, .705, .5], [s * .31, .75, .42], .028, HAIR, { seg: 5, vary: 0 }); b.cyl(.17, .17, .13, BLK, s * .62, .47, -.02, [0, 0, Math.PI / 2], o0); b.cyl(.12, .12, .15, RED, s * .635, .47, -.02, [0, 0, Math.PI / 2], o0); }
-    b.beam([-.09, .29, .515], [.02, .265, .53], .018, '#3a1a14', { seg: 5, vary: 0 }); b.beam([.02, .265, .53], [.13, .31, .5], .018, '#3a1a14', { seg: 5, vary: 0 });
-    b.blob(.555, HAIR, 0, .62, -.09, [1.03, .88, .96], { d: 2, rough: .05, vary: .06 }); for (let i = 0; i < 46; i++) { const u = 1 - i / 46 * .92, a = i * 2.4, r = Math.sqrt(1 - u * u), n = V(Math.cos(a) * r, u, Math.sin(a) * r - .12).normalize(); if (n.z > .62 && n.y < .62) continue; const p = [n.x * .54, .63 + n.y * .47, -.08 + n.z * .52], l = .12 + b.R() * .08, e = [p[0] + n.x * l, p[1] + n.y * l - .02, p[2] + n.z * l]; b.beam(p, e, .062, i % 3 ? HAIR : '#2a1c17', { seg: 6, vary: .05 }); b.blob(.056, i % 5 ? HAIR : RED, ...e, [1, 1, 1], { d: 1, rough: .1 }); }
-    const N = 12; for (let i = 0; i < N; i++) { const a = i / N * Math.PI, c = (i + 1) / N * Math.PI, q = t => [Math.cos(t) * .64, .47 + Math.sin(t) * .72, -.02]; b.beam(q(a), q(c), .045, BLK, { seg: 7, vary: 0 }); }
-    b.m = new THREE.Matrix4().makeTranslation(.27, 1.0, .33).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-.75, .25, -.28))); b.blob(.3, WHT, 0, 0, 0, [1, .9, .36], sm); b.blob(.15, WHT, 0, -.17, .1, [.85, .7, .8], sm); b.blob(.05, BLK, 0, -.15, .23, [1, .8, .7], sm); for (const s of [-1, 1]) { b.beam([s * .19, .16, 0], [s * .29, .46, -.02], .11, RED, { r2: .01, seg: 4 }); b.beam([s * .07, .01, .115], [s * .2, .075, .07], .036, BLK, { seg: 5, vary: 0 }); b.beam([s * .14, -.12, .1], [s * .25, -.07, .03], .02, RED, { seg: 4, vary: 0 }); } b.m = null; }, 0, 1.78, 0);
-  const arm = (s, f) => part(b => { b.blob(.17, RED, 0, 0, 0, [1, 1, 1], sm); b.beam([0, 0, 0], [s * .1, -.3, .03], .15, RED, { seg: 10, r2: .14, vary: .02 }); b.blob(.155, RED2, s * .1, -.3, .03, [1, .8, 1], sm); b.beam([s * .1, -.3, .03], [s * .07, -.56, .16], .13, RED, { seg: 10, r2: .12, vary: .02 }); b.cyl(.125, .125, .07, BLK, s * .067, -.58, .17, [.4, 0, 0], o0); b.blob(.12, SK, s * .065, -.68, .22, [.95, 1.05, .9], sm); b.blob(.05, SK, s * -.03, -.65, .29, [1, 1.3, 1], sm); f && f(b); }, s * .46, 1.6, 0);
-  const left = arm(-1), right = arm(1, b => { b.box(.24, .36, .13, BLK, .06, -.68, .37, [.3, 0, 0], { vary: .02 }); b.box(.17, .11, .03, '#ff4a3a', .06, -.6, .465, [.3, 0, 0], { glow: 1, vary: 0 }); b.blob(.045, '#ffd05a', .02, -.76, .425, [1, 1, 1], { ...sm, glow: 1 }); b.beam([.14, -.5, .34], [.2, -.05, .5], .016, '#cfc9bd', { seg: 5 }); b.blob(.04, RED, .2, -.03, .505, [1, 1, 1], sm); });
-  all.visible = false; scene.add(all); return { g: all, torso, head, left, right };
-}
+// he is only ever a shadow: one flat dark shape that turns to the camera, smoke from the knees down, and two red eyes
+const ghost = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { k: { value: 0 }, eye: { value: 0 }, run: { value: 0 }, dir: { value: 1 }, time: U.time, blood: U.blood },
+  vertexShader: `varying vec2 q;void main(){q=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader: `uniform float k,eye,run,dir,time,blood;varying vec2 q;
+  float h(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+  float cap(vec2 p,vec2 a,vec2 b,float r,float s){vec2 u=p-a,v=b-a;float t=clamp(dot(u,v)/dot(v,v),0.,1.);return length(u-v*t)-mix(r,s,t);}
+  float un(float a,float b,float r){float t=clamp(.5+.5*(b-a)/r,0.,1.);return mix(b,a,t)-r*t*(1.-t);}
+  void main(){vec2 p=q;float low=1.-smoothstep(.1,1.15,p.y),sm=n(p*vec2(3.2,2.2)+vec2(0.,-time*.9)),s2=n(p*vec2(7.,5.)+vec2(3.,-time*1.5));
+    p.x+=(sm-.5)*(.04+.3*low)+dir*run*(.25+.5*sm)*(1.3-.35*p.y);
+    vec2 c=p-vec2(.03,1.98);float t=.1;c=mat2(cos(t),sin(t),-sin(t),cos(t))*c;float a=atan(c.x,c.y+.06);
+    float hw=1.-smoothstep(1.35,1.9,abs(a)),tw=a*3.6+.5,hair=hw*(.05+(.05+.06*h(vec2(floor(tw),7.)))*pow(abs(sin(tw*3.1416)),.55));
+    float d=length(c*vec2(1.,1.05))-.4-hair;
+    d=un(d,cap(p,vec2(0.,1.62),vec2(0.,1.4),.14,.24),.1);
+    d=un(d,cap(p,vec2(0.,1.2),vec2(0.,.9),.31,.29),.14);
+    for(float i=-1.;i<2.;i+=2.){d=un(d,cap(p,vec2(i*.24,1.33),vec2(i*.42,1.0),.15,.115),.1);d=un(d,cap(p,vec2(i*.42,1.0),vec2(i*.43,.7),.115,.09),.06);d=un(d,cap(p,vec2(i*.16,.86),vec2(i*.19,.16),.155,.12),.06);d=un(d,cap(p,vec2(i*.2,.1),vec2(i*.33,.08),.12,.1),.05);}
+    float soft=.022+.14*low+.3*run,b=1.-smoothstep(-soft,soft,d+(s2-.5)*(.02+.16*low+.3*run));
+    b*=mix(.95,.12+.5*sm,low*.95);
+    float mist=exp(-max(d,0.)*5.5)*(1.-b)*(.22+.2*sm);
+    vec3 col=mix(vec3(.004,.004,.009),vec3(.012,.001,.002),blood);float hz=exp(-max(d,0.)*2.4)*(1.-b)*blood*(.45+.35*sm)*(1.-smoothstep(.45,1.,length((q-vec2(0.,1.45))/vec2(1.75,1.7))));float al=max(b,mist);col=mix(col,vec3(.34,.014,.012),hz/(hz+b+mist*.35+.001));al=max(al,hz);
+    vec2 e=vec2(abs(c.x)-.155,c.y+.03);e.y-=e.x*.3;float bl=1.-smoothstep(.965,.985,sin(time*1.1)*.5+.5);float ed=length(e*vec2(1.,1.75/max(.08,bl)));
+    float core=1.-smoothstep(.05,.082,ed),gl=exp(-max(0.,length(e)-.05)*13.)*.6*bl;
+    float ea=eye*clamp(core+gl,0.,1.);col=mix(col,vec3(2.6,.1,.06)*(.75+.7*core),ea);
+    al=max(al*k,ea);if(al<.004)discard;gl_FragColor=vec4(col,al);}` });
+function makeKid(scene) { const g = new THREE.PlaneGeometry(3.6, 3.5); g.translate(0, 1.45, 0); const m = new THREE.Mesh(g, ghost); m.renderOrder = 6; m.frustumCulled = false; m.visible = false; scene.add(m); return { g: m }; }
 
 // thick mist: big soft cards, black with a little red where the moon catches them
 function makeMist(scene) {
@@ -37,7 +39,7 @@ function makeMist(scene) {
 }
 
 export function makeForty(X) {
-  const { scene, W, snd, me, lamps, say, topP } = X, kid = makeKid(W, scene), mist = makeMist(scene), home = V(0, 0, 0), tmp = V(0, 0, 0);
+  const { scene, W, snd, me, lamps, say, topP } = X, kid = makeKid(scene), mist = makeMist(scene), home = V(0, 0, 0), tmp = V(0, 0, 0);
   let dark = 0, was = false, wait = 60, g = null; // g: the glimpse on screen now
   // he shows up near the edge of the view, on open ground, never in the middle
   const peek = () => { const cam = X.cam, half = Math.atan(Math.tan(cam.fov * Math.PI / 360) * cam.aspect), e = cam.position; for (let n = 0; n < 40; n++) { const side = n % 2 ? 1 : -1, a = me.yaw + side * half * (.55 + Math.random() * .3), d = 17 + Math.random() * 12, x = e.x - Math.sin(a) * d, z = e.z - Math.cos(a) * d, h = W.heightAt(x, z); if (h < .06 || Math.abs(x) > 52 || Math.abs(z) > 52 || W.collide(V(x, h + 1.2, z), .5)) continue; let clear = true; for (let u = .15; u < .95 && clear; u += .07) if (W.collide(tmp.set(e.x + (x - e.x) * u, e.y + (h + 1.6 - e.y) * u, e.z + (z - e.z) * u), .12)) clear = false; if (!clear) continue; show(V(x, h, z), V(-Math.cos(a) * -side, 0, Math.sin(a) * -side), 1 + Math.random() * .5); return true; } return false; };
@@ -49,12 +51,12 @@ export function makeForty(X) {
     // runs all the time, even while the camera is showing him
     tick(dt, r, beaten) {
       const on = r && r.kind === 'forty', T = X.T(), cam = X.cam;
-      if (on && !r.over && !r.won) { r.intro += dt; const t0 = X.calm ? .5 : 2; if (!r.up && r.intro > t0) { r.up = 1; show(topP.clone().setY(topP.y + .35), V(Math.cos(me.yaw), -.1, -Math.sin(me.yaw)), 1.5); } if (!r.blk && r.intro > t0 + 1.5) { r.blk = 1; wait = 9; for (const l of lamps) l.out = 1; snd.snap(1); snd.growl(1); say('A whisper: Lights out, Enola.', 5); } }
+      if (on && !r.over && !r.won) { r.intro += dt; const t0 = X.calm ? .5 : 2; if (!r.up && r.intro > t0) { r.up = 1; show(topP.clone().setY(topP.y + .7), V(Math.cos(me.yaw), -.1, -Math.sin(me.yaw)), 1.5); } if (!r.blk && r.intro > t0 + 1.5) { r.blk = 1; wait = 9; for (const l of lamps) l.out = 1; snd.snap(1); snd.growl(1); say('A whisper: Lights out, Enola.', 5); } }
       dark += ((on && r.blk && !r.won ? 1 : 0) - dark) * damp(on && r.blk ? 1.5 : .9, dt); if (dark < .002 && !on) dark = 0;
       // a glimpse: there, then gone. Looking straight at him or coming close makes him bolt
       if (!on && was) wait = 60; was = on; if (!g && X.live() && ((on && r.blk && !r.won) || (!r && beaten))) { wait -= dt; if (wait <= 0) wait = peek() ? (on ? 7 + Math.random() * 7 : 70 + Math.random() * 60) : 1; }
       kid.g.visible = !!g; if (g) { g.t += dt; tmp.copy(g.from).setY(g.from.y + 1.6).sub(cam.position); const d = tmp.length(), c = tmp.dot(X.cam.getWorldDirection(V(0, 0, 0))) / d; g.look = c > .975 && !X.filming() ? (g.look || 0) + dt : 0; if (!g.run && (g.t > g.stay || g.look > .16 || (d < 8 && !X.filming()))) { g.run = .001; snd.flap(.35); }
-        if (g.run) g.run += dt / .42; const u = Math.min(1, g.run), e = u * u * (3 - 2 * u) * u; g.p.copy(g.from).addScaledVector(g.away, e * 13); kid.g.position.copy(g.p); const lean = smooth(u * 3); kid.g.rotation.set(0, g.yaw + (Math.atan2(g.away.x, g.away.z) - g.yaw) * lean, 0); kid.g.scale.set(1.15 * (1 - lean * .25), 1.15 * (1 - lean * .12), 1.15 * (1 + lean * 1.3)); ghost.uniforms.k.value = smooth(g.t / .22) * (1 - smooth((u - .25) / .75)); kid.head.rotation.set(0, 0, Math.sin(T * 2) * .06 + .12); kid.torso.rotation.x = lean * .3; const w = Math.sin(T * 26) * lean; kid.left.rotation.set(w, 0, -.12); kid.right.rotation.set(-w, 0, .12); if (u >= 1) g = null; }
+        if (g.run) g.run += dt / .42; const u = Math.min(1, g.run), e = u * u * (3 - 2 * u) * u; g.p.copy(g.from).addScaledVector(g.away, e * 13); kid.g.position.copy(g.p); const lean = smooth(u * 3), cx = cam.position.x - g.p.x, cz = cam.position.z - g.p.z, cy = Math.atan2(cx, cz); kid.g.rotation.y = cy; kid.g.scale.set(1.15 * (1 + lean * .35), 1.15 * (1 - lean * .1), 1); const out = 1 - smooth((u - .25) / .75), q = ghost.uniforms; q.k.value = smooth(g.t / .3) * out; q.eye.value = smooth(g.t / .14) * (1 - smooth((u - .5) / .5)); q.run.value = lean; q.dir.value = g.away.x * Math.cos(cy) - g.away.z * Math.sin(cy) >= 0 ? 1 : -1; if (u >= 1) g = null; }
       mist.mesh.visible = dark > .01; mist.m.uniforms.k.value = dark; if (mist.mesh.visible) { let j = mist.from; for (const s of shades) for (let i = 0; i < 7; i++, j++) { const a = T * (.8 + i * .13) + i * 1.7 + s.o, R = i ? .75 : 0; mist.at.set([s.p.x + Math.cos(a) * R, s.p.y + Math.sin(a * 1.3) * R * .8 - (i > 4 ? .9 : 0), s.p.z + Math.sin(a) * R, (i ? 1.25 : 1.8) * (s.stun > 0 ? .7 : 1)], j * 4); mist.sd[j * 2 + 1] = 2 + s.a * (s.stun > 0 ? .35 : .95); } mist.A.needsUpdate = mist.D.needsUpdate = true; }
     },
     play(dt, r) {
