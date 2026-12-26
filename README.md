@@ -75,7 +75,11 @@ npm install
 npm run build
 ```
 
-This writes `index.html`, one file with everything inside it. Open it with a double click; it needs no server and no connection. (The online copy counts visits by country with Vercel Web Analytics, without cookies. The offline file sends nothing.) A copy goes to `web/`, the folder that is put online.
+This writes `index.html`, one file with everything inside it. Open it with a double click; it needs no server and no connection. (The online copy counts visits by country with Vercel Web Analytics, without cookies. The offline file sends nothing.)
+
+The online copy also keeps a small record of how far each player gets: lanterns, memories, scores, place on the map, time played, country, and how well the game runs. It sits under a random ID that the browser remembers, with no name, account or address. That is `src/tell.js` and `web/api/spark.js`; the second needs a Postgres `DATABASE_URL`.
+
+A copy goes to `web/`, the folder that is put online.
 
 ## What is in here
 
@@ -83,6 +87,8 @@ This writes `index.html`, one file with everything inside it. Open it with a dou
 |---|---|
 | `src/main.js` | The rules, flight, camera and drawing loop |
 | `src/world.js` | Ground, water, sky, light and collisions |
+| `src/pace.js` | Starts light, times the graphics chip, and only draws as much as the computer keeps up with |
+| `src/tell.js`, `web/api/spark.js` | The online record of how far players get |
 | `src/look.js` | Surface grain, leaf shapes and soft shadows, painted in code when the page opens |
 | `src/buildings.js`, `props.js`, `plants.js`, `van.js`, `flag.js` | Everything that stands in the camp |
 | `src/flora.js` | The overgrowth, and the plants that open, uncurl and swell as you pass |

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { PLANTS } from './plants.js';
 import { OPEN, SHROOM, FIDDLE, NOD, tellMarks, BLOOM, FLORA } from './flora.js';
+import { Q } from './pace.js';
 import { LOOK, SHADE, MT, CARD, TILE, small as weak, bakeShadows } from './look.js';
 import { S, KIND, Build, ON_WATER, LONG, rng } from './models.js';
 import { fortHeight, fortGround, outside, THINGS, EDGE, scar, FIRE, TOWER, POLES, HEAD, neck } from './fortmap.js';
@@ -10,8 +11,9 @@ export const wx = c => (c - HALF) * S;
 const H = { W: -2, M: -1.05, D: -.65, '~': -1, B: .1, U: .2, E: .32, u: .2 };
 const GC = { g: '#5a6d3c', f: '#667a40', m: '#4f6a3b', l: '#6b4b33', n: '#7a4530', d: '#66503c', p: '#777066', k: '#6e6353', v: '#77705f', u: '#4b3f33', s: '#94845c', t: '#80694c', '~': '#1f3d3a', W: '#16302f', M: '#23413a', D: '#2f4d38', B: '#4b5a34', U: '#4d4231', E: '#5f6d3b' };
 
+const FADE = weak ? [13, 22] : [24, 36];
 export const U = {
-  time: { value: 0 }, L: { value: Array.from({ length: NL }, () => new THREE.Vector4(0, -99, 0, 1)) }, C: { value: Array.from({ length: NL }, () => new THREE.Color(0, 0, 0)) },
+  time: { value: 0 }, fade: { value: new THREE.Vector2(...FADE) }, L: { value: Array.from({ length: NL }, () => new THREE.Vector4(0, -99, 0, 1)) }, C: { value: Array.from({ length: NL }, () => new THREE.Color(0, 0, 0)) },
   wake: { value: 0 }, blood: { value: 0 }, dusk: { value: new THREE.Color().setRGB(.3, .055, .16) }, zen: { value: new THREE.Color().setRGB(.032, .028, .115) }, fogC: { value: new THREE.Color('#12333a') }, fogD: { value: .021 }, sky: { value: new THREE.Color('#4f8a96') }, gnd: { value: new THREE.Color('#33302e') }, moonC: { value: new THREE.Color('#6fa8b8') }, moonD: { value: new THREE.Vector3(-.55, .62, -.45).normalize() },
   ...LOOK, wisp: { value: new THREE.Vector3(0, -99, 0) }, puff: { value: new THREE.Vector4(0, -99, 0, 0) }, eye: { value: new THREE.Vector3() }, near: { value: 4.2 }, me: { value: new THREE.Vector3() }
 };
@@ -20,7 +22,6 @@ export const SWAY = `uniform vec4 puff;vec3 sway(vec3 w,float k){if(k>0.){vec3 d
 const CUT = `float dith(vec2 p){return fract(52.9829*fract(dot(floor(p),vec2(.06711,.00584))));}
 uniform float near;float cut(vec3 w){float o=1.;vec3 e=me-eye;float L=length(e);vec3 d=e/L;vec3 a=w-eye;float t=dot(a,d);if(t<L-.7){float r=length(a-d*t);o=smoothstep(.62,.72,r+max(0.,t-L+1.8)*.45);}o*=smoothstep(0.,.1,length(a)-min(near,1.4));if(o<.04)discard;return o;}`;
 // foliage: every leaf hinges at its own stem, and folds away whole when it would block the view. No leaf is ever sliced.
-const FADE = weak ? [13, 22] : [24, 36];
 const LEAFY = { leafy: 1, gust: '0.', dec: 'attribute vec4 piv,cen;uniform vec3 eye,me;uniform float near;', world: `if(fx.x>.0){vec3 c=(m*vec4(piv.xyz,1.)).xyz,e=(m*vec4(cen.xyz,1.)).xyz,o=w.xyz-c;float R=abs(cen.w)*length(m[0].xyz),h=fract(sin(dot(c,vec3(12.9,37.7,78.2)))*437.585)*6.283,l=min(length(o),1.4)*piv.w,gu=.75+.45*sin(time*.6-c.x*.11-c.z*.07);
 o+=vec3(sin(time*1.15+h*.35-c.x*.15)*.075+.03,sin(time*1.7+h)*.035,cos(time*.95+h*.35)*.06)*l*gu;
 {vec3 pd=c-puff.xyz;float ph=c.y-m[3].y,pf=exp(-dot(pd,pd)*.36)*puff.w,lo=min(length(o),1.1)*(piv.w>0.?1.:.3);vec2 pn=pd.xz/(length(pd.xz)+.25);o.xz+=pn*pf*lo*(.7+.22*sin(time*6.5+h));o.y-=pf*lo*.28;c.xz+=pn*pf*min(max(ph,0.),1.4)*.2*(1.-smoothstep(2.2,4.2,ph));}
@@ -45,12 +46,12 @@ const BOB = { world: `{vec2 pq=m[3].xz-puff.xz;float pf=exp(-dot(pq,pq)*.2)*smoo
 const STAR = { gust: '.4', ...OPEN };
 export const litMat = (ground = false, mod = null) => new THREE.ShaderMaterial({
   uniforms: mod?.map ? { ...U, map: { value: mod.map } } : mod?.uni ? { ...U, ...mod.uni } : U, defines: ground ? { GROUND: 1 } : {}, side: ground ? THREE.FrontSide : THREE.DoubleSide, alphaToCoverage: !ground,
-  vertexShader: `${mod?.lod ? 'varying float vF;' : ''}uniform float time;attribute vec3 color;attribute vec2 fx;varying vec3 vC,vW,vN;varying float vG,vS;varying vec4 vL;${mod?.map ? 'varying vec2 vU;' : ''}${SWAY}${mod?.dec?.includes('attribute vec4 lc') ? '' : 'attribute vec4 lc;'}${mod?.dec || ''}${mod?.pose || ''}
+  vertexShader: `${mod?.lod ? 'varying float vF;uniform vec2 fade;' : ''}uniform float time;attribute vec3 color;attribute vec2 fx;varying vec3 vC,vW,vN;varying float vG,vS;varying vec4 vL;${mod?.map ? 'varying vec2 vU;' : ''}${SWAY}${mod?.dec?.includes('attribute vec4 lc') ? '' : 'attribute vec4 lc;'}${mod?.dec || ''}${mod?.pose || ''}
   void main(){mat4 m=modelMatrix;
   #ifdef USE_INSTANCING
   m=m*instanceMatrix;
   #endif
-  ${POSED(mod)}vec4 w=m*vec4(P,1.);${(mod?.world || '').replace('OUT', '.06')}w.xyz=sway(w.xyz,fx.x*${mod?.gust || '1.'});vW=w.xyz;vN=normalize(mat3(m)*Q);${mod?.map ? 'vU=uv;' : ''}vC=color;vG=fx.y;vS=fx.x;vL=lc;gl_Position=projectionMatrix*viewMatrix*w;${mod?.lod ? `vF=smoothstep(${FADE[0].toFixed(1)},${FADE[1].toFixed(1)},distance(eye.xz,m[3].xz));if(${mod.lod > 0 ? 'vF>=1.' : 'vF<=0.'})gl_Position=vec4(2.,2.,2.,1.);` : ''}}`,
+  ${POSED(mod)}vec4 w=m*vec4(P,1.);${(mod?.world || '').replace('OUT', '.06')}w.xyz=sway(w.xyz,fx.x*${mod?.gust || '1.'});vW=w.xyz;vN=normalize(mat3(m)*Q);${mod?.map ? 'vU=uv;' : ''}vC=color;vG=fx.y;vS=fx.x;vL=lc;gl_Position=projectionMatrix*viewMatrix*w;${mod?.lod ? `vF=smoothstep(fade.x,fade.y,distance(eye.xz,m[3].xz));if(${mod.lod > 0 ? 'vF>=1.' : 'vF<=0.'})gl_Position=vec4(2.,2.,2.,1.);` : ''}}`,
   fragmentShader: `${COMMON}${mod?.fdec || ''}${mod?.lod ? 'varying float vF;' : ''}uniform sampler2D leaves,surf,relief;varying vec3 vC,vW,vN;varying float vG,vS;varying vec4 vL;${mod?.map ? 'varying vec2 vU;uniform sampler2D map;' : ''}${CUT}${FOG}${SHADE}
   const mat3 TW=mat3(.76,.41,-.5,-.56,.81,-.18,.33,.42,.85);
   // grain wrapped round a thing from its three sides
@@ -213,8 +214,8 @@ export async function makeWorld(scene, D, tick = () => {}) {
   const nearM = litMat(false, { ...LEAFY, lod: 1 }), farM = litMat(false, { ...LEAFY, lod: -1 });
   // each frame: only plants in view, each as its near self, its far self, or both while it melts across
   const fru = new THREE.Frustum(), fm = new THREE.Matrix4(), ball = new THREE.Sphere();
-  scene.onBeforeRender = (r, sc, cam) => { fru.setFromProjectionMatrix(fm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const e = cam.position;
-    for (const { a, f, P } of lods) { let n = 0, m = 0; for (const p of P) { ball.center.set(p.x, p.y, p.z); ball.radius = p.r; if (!fru.intersectsSphere(ball)) continue; const d = Math.hypot(e.x - p.ox, e.z - p.oz); if (d < FADE[1]) p.m.toArray(a.instanceMatrix.array, n++ * 16); if (d > FADE[0]) p.m.toArray(f.instanceMatrix.array, m++ * 16); }
+  scene.onBeforeRender = (r, sc, cam) => { fru.setFromProjectionMatrix(fm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const e = cam.position; if (Q.all) return; U.fade.value.set(FADE[0] * Q.fade, FADE[1] * Q.fade); const [f0, f1] = U.fade.value.toArray();
+    for (const { a, f, P } of lods) { let n = 0, m = 0; for (const p of P) { ball.center.set(p.x, p.y, p.z); ball.radius = p.r; if (!fru.intersectsSphere(ball)) continue; if (Q.far < 900 && Math.hypot(e.x - p.ox, e.z - p.oz) > Q.far * 1.7) continue; const d = Math.hypot(e.x - p.ox, e.z - p.oz); if (d < f1) p.m.toArray(a.instanceMatrix.array, n++ * 16); if (d > f0) p.m.toArray(f.instanceMatrix.array, m++ * 16); }
       a.count = n; f.count = m; a.visible = n > 0; f.visible = m > 0; for (const [q, c] of [[a, n], [f, m]]) if (c) { q.instanceMatrix.clearUpdateRanges(); q.instanceMatrix.addUpdateRange(0, c * 16); q.instanceMatrix.needsUpdate = true; } } };
   const still = []; let done = 0; const all = Object.keys(by).length;
   for (const key in by) { await tick(.62 + .1 * done++ / all, 'Planting the trees');
@@ -235,7 +236,7 @@ export async function makeWorld(scene, D, tick = () => {}) {
       if (!small) dark.push([o.x, o.z, /pine|spruce|oak|cypress|mangrove|willow/.test(k) ? 2.6 : /tower|garden|van|bar|bunker/.test(k) ? 4.4 : 1.5]); });
     const lt = light(key, tri, n, mod); if (lt) { const mk = (geo, mat) => { const q = new THREE.InstancedMesh(geo, mat, n); all1.forEach((m, i) => q.setMatrixAt(i, m)); q.instanceMatrix.setUsage(THREE.DynamicDrawUsage); q.frustumCulled = false; scene.add(q); return q; }, a = mk(g.geo, nearM), f = mk(lt, farM); g.geo.computeBoundingSphere(); const S = g.geo.boundingSphere, v = new THREE.Vector3();
       lods.push({ a, f, P: by[key].map((o, i) => { v.copy(S.center).applyMatrix4(all1[i]); return { m: all1[i], x: v.x, y: v.y, z: v.z, r: S.radius * o.s + 1.2, ox: o.x, oz: o.z }; }) }); if (!/^(flora-(grass|clover))/.test(k)) still.push(a); patch.clear(); }
-    for (const list of patch.values()) { const a = new THREE.InstancedMesh(g.geo, look, list.length); list.forEach((q, i) => a.setMatrixAt(i, all1[q])); a.computeBoundingSphere(); a.boundingSphere.radius += 1.5; scene.add(a); if (!/^(flora-(grass|clover))/.test(k)) still.push(a); } tris += b.p.length / 9 * n; (weight[k] = weight[k] || [b.p.length / 9, 0])[1] += n;
+    for (const list of patch.values()) { const a = new THREE.InstancedMesh(g.geo, look, list.length); list.forEach((q, i) => a.setMatrixAt(i, all1[q])); a.computeBoundingSphere(); a.boundingSphere.radius += 1.5; a.userData.plant = !key.endsWith('^') && (base === LEAFY || /^flora/.test(k)); scene.add(a); if (!/^(flora-(grass|clover))/.test(k)) still.push(a); } tris += b.p.length / 9 * n; (weight[k] = weight[k] || [b.p.length / 9, 0])[1] += n;
   }
   // ---- ground
   await tick(.73, 'Filling the swamp');
@@ -245,6 +246,8 @@ export async function makeWorld(scene, D, tick = () => {}) {
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, heightAt(x, z)); const a = x / S + HALF + (ns(x * .5, z * .5) - .5) * 1.4, b = z / S + HALF + (ns(x * .5 + 7, z * .5 + 3) - .5) * 1.4; t1.copy(pal[cell(Math.floor(a), Math.floor(b))]); t2.copy(pal[cell(Math.floor(a + .4), Math.floor(b + .4))]); t1.lerp(t2, .5).multiplyScalar(Math.max(.34, sh[i])); cA.set([t1.r, t1.g, t1.b], i * 3); }
   g.setAttribute('color', new THREE.BufferAttribute(cA, 3)); g.setAttribute('fx', new THREE.BufferAttribute(new Float32Array(p.count * 2), 2)); g.computeVertexNormals();
   const gm = new THREE.Mesh(g, grd); scene.add(gm);
+  // a plainer ground for slower computers: the same points, every second one
+  const fine = g.index, few = new Uint32Array(seg * seg / 4 * 6); for (let j = 0, k = 0; j < seg; j += 2) for (let i = 0; i < seg; i += 2) { const a = j * (seg + 1) + i, b = a + 2 * (seg + 1), c = b + 2, d = a + 2; few.set([a, b, d, b, c, d], k); k += 6; } const rough = new THREE.BufferAttribute(few, 1), land = plain => g.setIndex(plain ? rough : fine);
   await tick(.78, 'Filling the swamp');
   // ---- water: reads the ground's depth for its shoreline and mirrors every light
   const T = 512, hd = new Uint8Array(T * T * 4); for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) { const h = heightAt(((i + .5) / T - .5) * span + MID, ((j + .5) / T - .5) * span); const v = cl((h + 2.2) / 3 * 255, 0, 255); hd.set([v, v, v, 255], (j * T + i) * 4); }
@@ -289,5 +292,5 @@ export async function makeWorld(scene, D, tick = () => {}) {
   // the highest firm thing below a point: { y, level }, or the ground
   const shelves = []; for (const key in by) { const { k, g } = made[key]; if (PLANTS[k] || FLORA[k] || /^(lily|hyac|rowboat|log-float|laundry|bunting|paper|chime|tarp|lean)/.test(k)) continue; for (const o of by[key]) shelves.push([o, key]); }
   const hit = [0, 0], cache = {}; function below(x, y, z) { let h = heightAt(x, z), lv = 1; for (const [o, key] of shelves) { const dx = x - o.x, dz = z - o.z; if (dx * dx + dz * dz > 400) continue; const q = cache[key] ||= shelf(made[key].g.geo); if (Math.hypot(dx, dz) > q.r * o.s) continue; const c = Math.cos(o.a), t = Math.sin(o.a); q.under((dx * c - dz * t) / o.s, (dz * c + dx * t) / o.s, (y - o.y) / o.s, hit); if (hit[0] > -90 && o.y + hit[0] * o.s > h) { h = o.y + hit[0] * o.s; lv = hit[1]; } } return { y: h, level: lv }; }
-  return { below, heightAt, collide, addCol, still, ns, items, made, lit, tris, weight, grown, by, bake: r => bakeShadows(r, still, U.moonD.value), groundColor: (c, r) => GC[cell(c, r)] };
+  return { land, below, heightAt, collide, addCol, still, ns, items, made, lit, tris, weight, grown, by, bake: (r, tell) => bakeShadows(r, still, U.moonD.value, tell), groundColor: (c, r) => GC[cell(c, r)] };
 }

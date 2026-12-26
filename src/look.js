@@ -1,5 +1,6 @@
 // How things are drawn: leaf shapes and surface grain painted in code when the page opens, soft baked shadows, and the light.
 import * as THREE from 'three';
+import { Q, drawn, helpings } from './pace.js';
 export const small = matchMedia('(pointer: coarse)').matches;
 // what a thing is made of (stored per corner in lc.w); from CARD up it is a leaf painting: lc.xy = place in the picture
 export const MT = { PLAIN: 1, WOOD: 2, STONE: 3, METAL: 4, CLOTH: 5, LEAF: 6, PAINT: 7, BARK: 8, MOSS: 9 }, CARD = 10;
@@ -89,16 +90,19 @@ function reliefMap(t) {
 const depthMap = n => { const d = new THREE.DepthTexture(n, n, THREE.UnsignedIntType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; const t = new THREE.WebGLRenderTarget(n, n, { depthTexture: d, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false }); return t; };
 export const SH = { moonT: depthMap(small ? 2688 : 4096), topT: depthMap(small ? 672 : 1344), moonP: new THREE.Matrix4(), topP: new THREE.Matrix4(), half: 97, mid: new THREE.Vector3(27, 0, 4) };
 export const LOOK = { leaves: { value: leafAtlas() }, ...(() => { const surf = surfaceMap(); return { surf: { value: surf }, relief: { value: reliefMap(surf) } }; })(), moonS: { value: SH.moonT.depthTexture }, topS: { value: SH.topT.depthTexture }, moonP: { value: SH.moonP }, topP: { value: SH.topP }, shOn: { value: 0 } };
-export function bakeShadows(renderer, meshes, moonDir) {
+export async function bakeShadows(renderer, meshes, moonDir, tell) {
   const mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { leaves: LOOK.leaves }, vertexShader: `attribute vec4 lc;varying vec4 q;void main(){q=lc;mat4 m=modelMatrix;
   #ifdef USE_INSTANCING
   m=m*instanceMatrix;
   #endif
   gl_Position=projectionMatrix*viewMatrix*m*vec4(position,1.);}`, fragmentShader: `uniform sampler2D leaves;varying vec4 q;void main(){if(q.w>9.5){float t=floor(q.w-9.5);vec2 u=clamp(q.xy,.01,.99);if(texture2D(leaves,(vec2(mod(t,4.),floor(t/4.))+vec2(u.x,1.-u.y))/4.).a<.35)discard;}gl_FragColor=vec4(1.);}` });
-  const sc = new THREE.Scene(), home = meshes.map(m => m.parent), old = renderer.getRenderTarget(); sc.overrideMaterial = mat; for (const m of meshes) sc.add(m);
+  const sc = new THREE.Scene(), home = meshes.map(m => m.parent), old = renderer.getRenderTarget(), auto = renderer.autoClear, tris = m => (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3 * (m.isInstancedMesh ? m.count : 1), order = meshes.slice().sort((a, b) => tris(a) - tris(b)); sc.overrideMaterial = mat;
+  // the smallest first, into a tiny picture: a slow graphics chip shows itself here, and gets smaller shadow maps
+  { const c = new THREE.OrthographicCamera(-97, 97, 97, -97, 1, 300), t = new THREE.WebGLRenderTarget(64, 64); c.position.set(27, 150, 4); c.lookAt(27, 0, 4); let best = 1e9; for (let i = 0; i < 5 && best > 60; i++) { sc.children = order.slice(0, 12); renderer.setRenderTarget(t); renderer.render(sc, c); renderer.setRenderTarget(old); const ms = await drawn(renderer); if (i) best = Math.min(best, ms); } Q.slow = best > 60; t.dispose(); }
+  if (Q.slow) { SH.moonT.setSize(1536, 1536); SH.topT.setSize(672, 672); }
   const H = SH.half, bias = new THREE.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1);
-  for (const [rt, dir, up, P] of [[SH.moonT, moonDir, [0, 1, 0], SH.moonP], [SH.topT, new THREE.Vector3(0, 1, 0), [0, 0, 1], SH.topP]]) { const c = new THREE.OrthographicCamera(-H, H, H, -H, 1, 300); c.up.set(...up); c.position.copy(dir).multiplyScalar(150).add(SH.mid); c.lookAt(SH.mid); c.updateMatrixWorld(); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(sc, c); P.copy(bias).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse); }
-  renderer.setRenderTarget(old); meshes.forEach((m, i) => home[i].add(m)); mat.dispose(); LOOK.shOn.value = 1;
+  for (const [rt, dir, up, P] of [[SH.moonT, moonDir, [0, 1, 0], SH.moonP], [SH.topT, new THREE.Vector3(0, 1, 0), [0, 0, 1], SH.topP]]) { const c = new THREE.OrthographicCamera(-H, H, H, -H, 1, 300); c.up.set(...up); c.position.copy(dir).multiplyScalar(150).add(SH.mid); c.lookAt(SH.mid); c.updateMatrixWorld(); renderer.setRenderTarget(rt); renderer.clear(); renderer.autoClear = false; await helpings(renderer, meshes, tris, part => { sc.children = part; renderer.setRenderTarget(rt); renderer.render(sc, c); renderer.setRenderTarget(old); }, 12000, tell); renderer.autoClear = auto; P.copy(bias).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse); }
+  sc.children = []; renderer.setRenderTarget(old); meshes.forEach((m, i) => home[i].add(m)); mat.dispose(); LOOK.shOn.value = 1;
 }
 export const SHADE = `uniform highp sampler2DShadow moonS,topS;uniform mat4 moonP,topP;uniform float shOn;
 float moonShade(vec3 w,vec3 n,float r,bool lo){if(shOn<.5)return 1.;vec3 q=(moonP*vec4(w+n*.07+moonD*.05,1.)).xyz;if(any(lessThan(q.xy,vec2(.002)))||any(greaterThan(q.xy,vec2(.998))))return 1.;q.z-=.0004;if(lo)return texture(moonS,q);float a=.7;vec2 e=vec2(cos(a),sin(a))*r;vec2 f=vec2(-e.y,e.x);

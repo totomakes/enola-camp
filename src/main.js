@@ -17,6 +17,8 @@ import { makeKeepsakes } from './keepsakes.js';
 import { makeStash } from './stash.js';
 import { makeFort, CARD_FORT, NEEDS } from './fort.js';
 import { fence, outside, RING, HEAD } from './fortmap.js';
+import { Q, STEPS, after, helpings, climb, keeper, distances } from './pace.js';
+import { makeTell } from './tell.js';
 import { makeFires, lantern, lampStand, lampGlass, waxCandle, flame, CANDLE, PURPLE } from './fire.js';
 
 const $ = s => document.querySelector(s), V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2, damp = (k, dt) => 1 - Math.exp(-k * dt);
@@ -29,15 +31,19 @@ const calmMotion = matchMedia('(prefers-reduced-motion: reduce)').matches, touch
 let renderer; try { renderer = new THREE.WebGLRenderer({ canvas: $('#view'), powerPreference: 'high-performance' }); } catch (e) { $('#nogl').hidden = false; throw e; }
 renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.25;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(58, 1, .15, 900);
-const W = await makeWorld(scene, D, tick), fort = await makeFort({ scene, W, small: touch, tick }); await tick(.8, 'Casting shadows'); W.bake(renderer); await tick(.84, 'Casting shadows'); const snd = makeSound(touch);
+const W = await makeWorld(scene, D, tick), fort = await makeFort({ scene, W, small: touch, tick }); await tick(.8, 'Casting shadows'); await W.bake(renderer, () => tick(.82, 'Casting shadows')); await tick(.84, 'Casting shadows'); const snd = makeSound(touch);
 // leaf edges carry see-through values; the finished picture never should
 const RICH = { value: 1.45 }, solidOut = () => { const o = new OutputPass(); o.uniforms.rich = o.material.uniforms.rich = RICH; o.material.fragmentShader = o.material.fragmentShader.replace('void main()', 'uniform float rich;\n\t\tvoid main()').replace(/}\s*$/, '{vec3 c = gl_FragColor.rgb; float l = dot(c, vec3(.299, .587, .114)), m = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)); c = mix(vec3(l), c, rich * (1. + .25 * (1. - m))); c = mix(c, c * c * (3. - 2. * c), .3); gl_FragColor = vec4(clamp(c, 0., 1.), 1.); } }'); return o; };
 const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }), comp = new EffectComposer(renderer, rt), bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .42, .5, .8);
 comp.addPass(new RenderPass(scene, cam)); comp.addPass(bloom); comp.addPass(solidOut());
 // phones: full sharpness, with the soft glow worked out at half size to pay for it
 if (touch) { const full = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => full(w / 2, h / 2); }
-const prMax = Math.min(devicePixelRatio || 1, touch ? 2 : 1.75), prMin = Math.min(prMax, touch ? 1.4 : 1); let pr = prMax, warmUp = 0;
+const prMax = Math.min(devicePixelRatio || 1, touch ? 2 : 1.75), prMin = Math.min(prMax, touch ? 1 : .75); let pr = prMin;
 function size() { const w = innerWidth, h = innerHeight; cam.aspect = w / h; cam.fov = w < h ? 72 : 58; cam.updateProjectionMatrix(); renderer.setPixelRatio(pr); renderer.setSize(w, h, false); comp.setPixelRatio(pr); comp.setSize(w, h); PM.uniforms.px.value = h * pr / Math.tan(cam.fov * Math.PI / 360) * .5; }
+
+// one step plainer or richer: see pace.js. How far you see and how near leaves are real glide to their new places in the drawing loop
+let farTo = STEPS[0].far, fadeTo = STEPS[0].fade;
+function richness(n, now) { const q = STEPS[n]; Q.level = n; const p = prMin + (prMax - prMin) * q.sharp; if (Math.abs(p - pr) > .01 || now) { pr = p; size(); } if (rt.samples !== q.edges) for (const t of new Set([comp.renderTarget1, comp.renderTarget2, rt])) { t.samples = q.edges; t.dispose(); } bloom.enabled = q.glow; W.land(n < 2); farTo = q.far; fadeTo = q.fade; if (now) { Q.far = farTo; Q.fade = fadeTo; } }
 
 // ---- what the player has done (kept in this browser)
 const KEY = 'enola3d-v1', fresh = () => ({ lan: D.lanterns.map(() => 0), ant: 0, read: [], swarm: 0, wake: false, done: false, pos: null, told: {}, got: 0, kept: [], nights: 0, best: {}, ghost: {}, glow: 'warm', fort: [0, 0, 0, 0, 0], fortOn: 0 });
@@ -295,11 +301,32 @@ function step(dt) {
 }
 let wasIn = false; const homeA = V(0, 0, 0), homeB = V(0, 0, 0), camP = V(0, 9, 0), viewL = V(0, 0, 0); function camAt(p) { const d = innerWidth < innerHeight ? 7.6 : 6.4, cp = Math.cos(me.pitch), o = V(Math.sin(me.yaw) * cp, -Math.sin(me.pitch), Math.cos(me.yaw) * cp), l = p.clone().add(V(0, .75, 0)); let k = d; for (let i = 1; i <= 8; i++) { const q = l.clone().addScaledVector(o, d * i / 8), c = q.clone(); if (W.collide(c, .25) && c.distanceTo(q) > .2) { k = Math.max(1.6, d * (i - 1) / 8); break; } } const q = l.clone().addScaledVector(o, k); q.y = Math.max(q.y, Math.max(0, W.heightAt(q.x, q.z)) + .45); return { p: q, l: l.addScaledVector(o, -2) }; }
 
-let last = 0, slowN = 0, acc = 0, cnt = 0; function frame(t) { requestAnimationFrame(frame); const ms = t - last; last = t; if (!(window.ENOLA && window.ENOLA.hold)) { step(Math.min(.05, Math.max(.001, ms / 1000))); comp.render(); } if (ms < 90 && (warmUp += ms) > 4000) { acc += ms; if (++cnt === 90) { const soft = Math.min(prMax, 1.3); if (acc / 90 > 19 && acc / 90 <= 25 && pr > soft) { pr = Math.max(soft, pr * .92); size(); } if (acc / 90 > 25) { if (pr > prMin) { pr = Math.max(prMin, pr * .86); size(); } else if (rt.samples && acc / 90 > 34) for (const t of [comp.renderTarget1, comp.renderTarget2, rt]) { t.samples = 0; t.dispose(); } } acc = cnt = 0; } } }
+const GL = renderer.getContext(), keep = keeper(n => richness(n)); let last = 0, idleTo = 0;
+function frame(t) {
+  requestAnimationFrame(frame); if (window.ENOLA && window.ENOLA.hold) { last = t; return; }
+  // two pictures still being drawn, or a breather after a heavy one: let the browser do its own work first
+  if (Q.waiting > 1 || t < idleTo) return; const ms = t - last; last = t; if (ms > 5000) keep.clear();
+  const dt = Math.min(.05, Math.max(.001, ms / 1000)); if (Math.abs(farTo - Q.far) > .1) Q.far = farTo > 900 && Q.far > 130 ? farTo : Q.far > 900 ? 130 : Q.far + ((farTo > 900 ? 160 : farTo) - Q.far) * damp(1.6, dt); Q.fade += (fadeTo - Q.fade) * damp(1.6, dt);
+  const c = performance.now(); step(dt); thinOut(); comp.render(); const cpu = performance.now() - c; Q.waiting++;
+  after(GL, gpu => { Q.waiting--; Q.ms = gpu; if (gpu > 90) idleTo = performance.now() + Math.min(gpu * .5, 300); keep.seen(performance.now(), Math.max(cpu, gpu)); });
+}
+document.addEventListener('visibilitychange', () => keep.clear());
 function intro() { say(touch ? 'Left thumb flies, right thumb looks. Go gently: rushing scares the fireflies.' : 'Fly with WASD and look with the mouse. Space goes up, C goes down. Hold Shift to go gently.', 9); }
 const playTip = touch ? 'There is more to do now. Tap Play for games and a new round every night.' : 'There is more to do now. Press P for games and a new round every night.';
 function begin() { playing = true; snd.start(); document.body.classList.add('play'); $('#title').inert = true; camP.copy(camAt(me.p).p); hud(); $('#begin').blur(); if (G.done) say(playTip, 8); else if (G.told.caught) say('Welcome back to Enola.', 4); else intro(); }
-addEventListener('resize', size); size(); hud(); step(.016); for (let i = 0; i < 40; i++) step(.05); await tick(.97, 'Almost there'); renderer.setRenderTarget(rt); await Promise.race([renderer.compileAsync(scene, cam).catch(() => {}), new Promise(r => setTimeout(r, 12000))]); renderer.setRenderTarget(null); { // show everything once, very small, so nothing has to be sent to the graphics chip in the middle of flight
-  const back = []; scene.traverse(o => { if (o.isMesh || o.isGroup || o.isPoints || o.isLine) { back.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; } }); const t = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType, samples: rt.samples }); renderer.setRenderTarget(t); renderer.render(scene, cam); renderer.setRenderTarget(null); t.dispose(); for (const [o, v, f] of back) { o.visible = v; o.frustumCulled = f; } }
-comp.render(); bite = 0; await tick(1, 'Ready'); $('#begin').textContent = G.told.caught || litN() ? 'Keep flying' : 'Start flying'; $('#begin').disabled = false; $('#begin').onclick = begin; document.body.classList.add('ready'); const loadMs = Math.round(performance.now() - LOADT); requestAnimationFrame(t => { last = t; frame(t); });
-if (new URLSearchParams(location.search).has('debug')) window.ENOLA = { W0, fort, wonder, loadMs, fires, COST: SC, airMs: makeLife.airMs, scene, RICH, play, herd, flags, life, me, keeps, find, loose, setFree: v => freeing = v, get scout() { return scout; }, get viewing() { return viewing; }, get G() { return G; }, lamps, mems, candles, wild, swarm, topP, W, keys, step, render: () => comp.render(), get focus() { return focus; }, get cine() { return cine; }, act, blink, info: renderer.info, get pr() { return pr; }, cam, renderer, THREE, Build, KIND, U };
+addEventListener('resize', size); richness(0, true); hud(); step(.016); for (let i = 0; i < 40; i++) step(.05); await tick(.97, 'Almost there'); renderer.setRenderTarget(rt); /* waiting here leaves the page free; drawing before the shaders are ready would freeze it until they are */ await Promise.race([renderer.compileAsync(scene, cam).catch(() => {}), new Promise(r => setTimeout(r, 90000))]); renderer.setRenderTarget(null);
+{ // show everything once, one of each and a few at a time, so nothing has to be sent to the graphics chip in the middle of flight
+  const all = [], back = [], t = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType, samples: rt.samples }); scene.traverse(o => { if (o === scene) return; back.push([o, o.visible, o.frustumCulled, o.isInstancedMesh ? o.count : 0]); const shown = o.isMesh || o.isPoints || o.isLine || o.isSprite; if (shown) { all.push(o); o.visible = true; o.frustumCulled = false; if (o.isInstancedMesh) o.count = Math.min(1, o.count); } });
+  // a thing is only drawn when what holds it is shown, so each helping gets its own flat list
+  const flat = new THREE.Scene(), tris = o => { const g = o.geometry; return g ? Math.min((g.index ? g.index.count : g.attributes.position?.count || 0) / 3, g.drawRange.count / 3) * (g.isInstancedBufferGeometry ? Math.min(g.instanceCount, 200) : 1) + 1500 : 1500; };
+  scene.updateMatrixWorld(true); flat.matrixWorldAutoUpdate = false; Q.all = true;
+  const kids = new Map(all.map(o => [o, o.children])); for (const o of all) o.children = [];
+  await helpings(renderer, all, tris, part => { flat.children = part; renderer.setRenderTarget(t); renderer.render(flat, cam); renderer.setRenderTarget(null); }, 45000, f => tick(.97 + .015 * f, 'Almost there'));
+  for (const [o, c] of kids) o.children = c; flat.children = []; Q.all = false; t.dispose(); for (const [o, v, f, n] of back) { o.visible = v; o.frustumCulled = f; if (o.isInstancedMesh) o.count = n; }
+}
+const thinOut = distances(scene, cam);
+richness(await climb(renderer, n => richness(n, true), () => { thinOut(); comp.render(); }, f => tick(.985 + .015 * f, 'Almost there')), true);
+bite = 0; await tick(1, 'Ready'); $('#begin').textContent = G.told.caught || litN() ? 'Keep flying' : 'Start flying'; $('#begin').disabled = false; $('#begin').onclick = begin; document.body.classList.add('ready'); const loadMs = Math.round(performance.now() - LOADT); requestAnimationFrame(t => { last = t; frame(t); });
+// `run` says how the game itself is doing on this computer: how long loading took, and which step of pace.js it holds
+if (!new URLSearchParams(location.search).has('debug')) makeTell({ G: () => G, store, idle: () => !panel && !cine && !play.run && !play.forty.dark, info: () => ({ playing, load: loadMs, step: Q.level, ms: Math.round(Q.ms), slow: Q.slow, touch, w: innerWidth, h: innerHeight }) }).start();
+if (new URLSearchParams(location.search).has('debug')) window.ENOLA = { W0, fort, wonder, loadMs, fires, Q, richness, COST: SC, airMs: makeLife.airMs, scene, RICH, play, herd, flags, life, me, keeps, find, loose, setFree: v => freeing = v, get scout() { return scout; }, get viewing() { return viewing; }, get G() { return G; }, lamps, mems, candles, wild, swarm, topP, W, keys, step, render: () => comp.render(), get focus() { return focus; }, get cine() { return cine; }, act, blink, info: renderer.info, thinOut, get pr() { return pr; }, cam, renderer, THREE, Build, KIND, U };
