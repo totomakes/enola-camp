@@ -27,6 +27,8 @@ function bend(rows, cup) {
 }
 const REAL = Object.fromEntries(['leaf', 'blade', 'sprig', 'ivy', 'fern', 'trail'].map(n => [TILE[n], n])), TIPS = new THREE.Color('#7d4a32');
 export class Build {
+  // nothing more will be made from this one
+  spent() { this.swap = null; for (const k of ['p', 'c', 'f', 'l', 'n', 'iw']) this[k] = { length: this[k].length }; }
   constructor(seed = 1) { this.p = []; this.c = []; this.f = []; this.l = []; this.n = []; this.col = []; this.w = 1; this.iw = []; this.R = rng(seed); }
   // geometry, colour, position, rotation, scale; sway = moves in the wind, glow = lights up when the camp wakes
   add(g, color, p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1], sway = 0, glow = 0, vary = .1) {
@@ -89,6 +91,8 @@ export class Build {
     const out = new Float32Array(pos.length);
     for (let i = 0; i < N; i++) { const q = i * 3; let x = nr[q], y = nr[q + 1], z = nr[q + 2]; if (this.n[q] || this.n[q + 1] || this.n[q + 2]) { x = this.n[q]; y = this.n[q + 1]; z = this.n[q + 2]; } else if (keys[i]) for (const j of sm.get(keys[i])) { if (j === i) continue; const w = j * 3; if (nr[w] * nr[q] + nr[w + 1] * nr[q + 1] + nr[w + 2] * nr[q + 2] > .44 * fn[i] * fn[j]) { x += nr[w]; y += nr[w + 1]; z += nr[w + 2]; } } const l = Math.hypot(x, y, z) || 1; out[q] = x / l; out[q + 1] = y / l; out[q + 2] = z / l; }
     g.setAttribute('normal', new THREE.BufferAttribute(out, 3));
+    // the raw lists are far bigger than the finished shape: a plant that still gets a far-away twin keeps a slim copy, the rest go now
+    for (const k of ['p', 'c', 'f', 'l', 'n', 'iw']) this[k] = this.swap ? new Float32Array(this[k]) : { length: this[k].length };
     return { geo: g, col: this.col };
   }
 }

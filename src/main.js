@@ -7,9 +7,9 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import D from './enola.json';
 import { Build, S, KIND, rng } from './models.js';
-import { makeWorld, W0, U, wx } from './world.js';
+import { makeWorld, W0, U, wx, letGo, pack } from './world.js';
 import { makeFlags } from './flag.js';
-import { makeLife } from './life.js';
+import { makeLife, PERCH } from './life.js';
 import { makeWonder } from './wonder.js';
 import { makePlay } from './play.js';
 import { makeSound } from './sound.js';
@@ -31,11 +31,11 @@ const calmMotion = matchMedia('(prefers-reduced-motion: reduce)').matches, touch
 let renderer; try { renderer = new THREE.WebGLRenderer({ canvas: $('#view'), powerPreference: 'high-performance' }); } catch (e) { $('#nogl').hidden = false; throw e; }
 renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.25;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(58, 1, .15, 900);
-const W = await makeWorld(scene, D, tick), fort = await makeFort({ scene, W, small: touch, tick }); await tick(.8, 'Casting shadows'); await W.bake(renderer, () => tick(.82, 'Casting shadows')); await tick(.84, 'Casting shadows'); const snd = makeSound(touch);
+const W = await makeWorld(scene, D, tick), fort = await makeFort({ scene, W, small: touch, tick }); await tick(.8, 'Casting shadows'); W.keepTops(); if (touch) pack(scene, new Set(Object.keys(W.made).filter(k => /^lily/.test(k) || PERCH.test(k.replace(/[~^]$/, ''))).flatMap(k => { const a = W.made[k].g.geo.attributes; return [a.normal, a.lc]; }))); await W.bake(renderer, () => tick(.82, 'Casting shadows')); await tick(.84, 'Casting shadows'); const snd = makeSound(touch);
 // leaf edges carry see-through values; the finished picture never should
 const RICH = { value: 1.45 }, solidOut = () => { const o = new OutputPass(); o.uniforms.rich = o.material.uniforms.rich = RICH; o.material.fragmentShader = o.material.fragmentShader.replace('void main()', 'uniform float rich;\n\t\tvoid main()').replace(/}\s*$/, '{vec3 c = gl_FragColor.rgb; float l = dot(c, vec3(.299, .587, .114)), m = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)); c = mix(vec3(l), c, rich * (1. + .25 * (1. - m))); c = mix(c, c * c * (3. - 2. * c), .3); gl_FragColor = vec4(clamp(c, 0., 1.), 1.); } }'); return o; };
 const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }), comp = new EffectComposer(renderer, rt), bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .42, .5, .8);
-comp.addPass(new RenderPass(scene, cam)); comp.addPass(bloom); comp.addPass(solidOut());
+comp.addPass(new RenderPass(scene, cam)); comp.addPass(bloom); { const o = solidOut(); o.needsSwap = false; comp.addPass(o); } // without the swap one big picture is enough, not two
 // phones: full sharpness, with the soft glow worked out at half size to pay for it
 if (touch) { const full = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => full(w / 2, h / 2); }
 const prMax = Math.min(devicePixelRatio || 1, touch ? 2 : 1.75), prMin = Math.min(prMax, touch ? 1 : .75); let pr = prMin;
@@ -43,7 +43,7 @@ function size() { const w = innerWidth, h = innerHeight; cam.aspect = w / h; cam
 
 // one step plainer or richer: see pace.js. How far you see and how near leaves are real glide to their new places in the drawing loop
 let farTo = STEPS[0].far, fadeTo = STEPS[0].fade;
-function richness(n, now) { const q = STEPS[n]; Q.level = n; const p = prMin + (prMax - prMin) * q.sharp; if (Math.abs(p - pr) > .01 || now) { pr = p; size(); } if (rt.samples !== q.edges) for (const t of new Set([comp.renderTarget1, comp.renderTarget2, rt])) { t.samples = q.edges; t.dispose(); } bloom.enabled = q.glow; W.land(n < 2); farTo = q.far; fadeTo = q.fade; if (now) { Q.far = farTo; Q.fade = fadeTo; } }
+function richness(n, now) { const q = STEPS[n]; Q.level = n; const p = prMin + (prMax - prMin) * q.sharp; if (Math.abs(p - pr) > .01 || now) { pr = p; size(); } const edges = touch ? Math.min(2, q.edges) : q.edges; if (rt.samples !== edges) for (const t of new Set([comp.renderTarget1, comp.renderTarget2, rt])) { t.samples = edges; t.dispose(); } bloom.enabled = q.glow; W.land(n < 2); farTo = q.far; fadeTo = q.fade; if (now) { Q.far = farTo; Q.fade = fadeTo; } }
 
 // ---- what the player has done (kept in this browser)
 const KEY = 'enola3d-v1', fresh = () => ({ lan: D.lanterns.map(() => 0), ant: 0, read: [], swarm: 0, wake: false, done: false, pos: null, told: {}, got: 0, kept: [], nights: 0, best: {}, ghost: {}, glow: 'warm', fort: [0, 0, 0, 0, 0], fortOn: 0 });
@@ -315,16 +315,18 @@ function intro() { say(touch ? 'Left thumb flies, right thumb looks. Go gently: 
 const playTip = touch ? 'There is more to do now. Tap Play for games and a new round every night.' : 'There is more to do now. Press P for games and a new round every night.';
 function begin() { playing = true; snd.start(); document.body.classList.add('play'); $('#title').inert = true; camP.copy(camAt(me.p).p); hud(); $('#begin').blur(); if (G.done) say(playTip, 8); else if (G.told.caught) say('Welcome back to Enola.', 4); else intro(); }
 addEventListener('resize', size); richness(0, true); hud(); step(.016); for (let i = 0; i < 40; i++) step(.05); await tick(.97, 'Almost there'); renderer.setRenderTarget(rt); /* waiting here leaves the page free; drawing before the shaders are ready would freeze it until they are */ await Promise.race([renderer.compileAsync(scene, cam).catch(() => {}), new Promise(r => setTimeout(r, 90000))]); renderer.setRenderTarget(null);
-{ // show everything once, one of each and a few at a time, so nothing has to be sent to the graphics chip in the middle of flight
+let warmList, warmed; { // show everything once, one of each and a few at a time, so nothing has to be sent to the graphics chip in the middle of flight
   const all = [], back = [], t = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType, samples: rt.samples }); scene.traverse(o => { if (o === scene) return; back.push([o, o.visible, o.frustumCulled, o.isInstancedMesh ? o.count : 0]); const shown = o.isMesh || o.isPoints || o.isLine || o.isSprite; if (shown) { all.push(o); o.visible = true; o.frustumCulled = false; if (o.isInstancedMesh) o.count = Math.min(1, o.count); } });
   // a thing is only drawn when what holds it is shown, so each helping gets its own flat list
   const flat = new THREE.Scene(), tris = o => { const g = o.geometry; return g ? Math.min((g.index ? g.index.count : g.attributes.position?.count || 0) / 3, g.drawRange.count / 3) * (g.isInstancedBufferGeometry ? Math.min(g.instanceCount, 200) : 1) + 1500 : 1500; };
   scene.updateMatrixWorld(true); flat.matrixWorldAutoUpdate = false; Q.all = true;
   const kids = new Map(all.map(o => [o, o.children])); for (const o of all) o.children = [];
-  await helpings(renderer, all, tris, part => { flat.children = part; renderer.setRenderTarget(t); renderer.render(flat, cam); renderer.setRenderTarget(null); }, 45000, f => tick(.97 + .015 * f, 'Almost there'));
+  warmList = all; warmed = await helpings(renderer, all, tris, part => { flat.children = part; renderer.setRenderTarget(t); renderer.render(flat, cam); renderer.setRenderTarget(null); }, 45000, f => tick(.97 + .015 * f, 'Almost there'));
   for (const [o, c] of kids) o.children = c; flat.children = []; Q.all = false; t.dispose(); for (const [o, v, f, n] of back) { o.visible = v; o.frustumCulled = f; if (o.isInstancedMesh) o.count = n; }
 }
-const thinOut = distances(scene, cam);
+const thinOut = distances(scene, cam); W.keepTops(); letGo(warmList.slice(0, warmed).filter(o => o.geometry && o.geometry !== W.ground.geometry));
+// if the graphics chip ever drops everything, there is nothing left here to give it again: save and start over
+$('#view').addEventListener('webglcontextrestored', () => { if (playing) store(); location.reload(); });
 richness(await climb(renderer, n => richness(n, true), () => { thinOut(); comp.render(); }, f => tick(.985 + .015 * f, 'Almost there')), true);
 bite = 0; await tick(1, 'Ready'); $('#begin').textContent = G.told.caught || litN() ? 'Keep flying' : 'Start flying'; $('#begin').disabled = false; $('#begin').onclick = begin; document.body.classList.add('ready'); const loadMs = Math.round(performance.now() - LOADT); requestAnimationFrame(t => { last = t; frame(t); });
 // `run` says how the game itself is doing on this computer: how long loading took, and which step of pace.js it holds

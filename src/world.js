@@ -122,9 +122,23 @@ export const litMat = (ground = false, mod = null) => new THREE.ShaderMaterial({
 
 
 // a quick answer to "what is straight below here?": each shape's triangles, sorted into squares seen from above
-export function shelf(geo) { const P = geo.attributes.position.array, F = geo.attributes.fx.array, C = .5, cells = new Map(); let r = 0; for (let i = 0; i < P.length; i += 9) { if (Math.abs(F[i / 3 * 2]) > .005) continue; const x0 = Math.min(P[i], P[i + 3], P[i + 6]), x1 = Math.max(P[i], P[i + 3], P[i + 6]), z0 = Math.min(P[i + 2], P[i + 5], P[i + 8]), z1 = Math.max(P[i + 2], P[i + 5], P[i + 8]); r = Math.max(r, Math.abs(x0), Math.abs(x1), Math.abs(z0), Math.abs(z1)); for (let a = Math.floor(x0 / C); a <= Math.floor(x1 / C); a++) for (let b = Math.floor(z0 / C); b <= Math.floor(z1 / C); b++) { const k = a * 4096 + b, L = cells.get(k); if (L) L.push(i); else cells.set(k, [i]); } }
+export function shelf(geo) { const { P, sways } = geo.userData.top || tops(geo), C = .5, cells = new Map(); let r = 0; for (let i = 0; i < P.length; i += 9) { if (sways[i / 9]) continue; const x0 = Math.min(P[i], P[i + 3], P[i + 6]), x1 = Math.max(P[i], P[i + 3], P[i + 6]), z0 = Math.min(P[i + 2], P[i + 5], P[i + 8]), z1 = Math.max(P[i + 2], P[i + 5], P[i + 8]); r = Math.max(r, Math.abs(x0), Math.abs(x1), Math.abs(z0), Math.abs(z1)); for (let a = Math.floor(x0 / C); a <= Math.floor(x1 / C); a++) for (let b = Math.floor(z0 / C); b <= Math.floor(z1 / C); b++) { const k = a * 4096 + b, L = cells.get(k); if (L) L.push(i); else cells.set(k, [i]); } }
   // highest surface under y, and how level it is
   return { r: r * 1.42, under(x, z, y, out) { const L = cells.get(Math.floor(x / C) * 4096 + Math.floor(z / C)); out[0] = -99; if (L) for (const i of L) { const ax = P[i], az = P[i + 2], bx = P[i + 3], bz = P[i + 5], cx = P[i + 6], cz = P[i + 8], d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz); if (Math.abs(d) < 1e-9) continue; const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d, v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d; if (u < 0 || v < 0 || u + v > 1) continue; const h = u * P[i + 1] + v * P[i + 4] + (1 - u - v) * P[i + 7]; if (h > y || h <= out[0]) continue; const ux = bx - ax, uy = P[i + 4] - P[i + 1], uz = bz - az, vx = cx - ax, vy = P[i + 7] - P[i + 1], vz = cz - az, ny = uz * vx - ux * vz; out[0] = h; out[1] = Math.abs(ny) / Math.hypot(uy * vz - uz * vy, ny, ux * vy - uy * vx); } return out; } }; }
+// what shelf() needs of a shape, once the rest of it lives on the graphics chip only
+const tops = geo => { const P = geo.attributes.position.array, F = geo.attributes.fx.array, sways = new Uint8Array(P.length / 9); for (let i = 0; i < sways.length; i++) sways[i] = Math.abs(F[i * 6]) > .005 ? 1 : 0; return { P, sways }; };
+// the graphics chip has its own copy of every shape: let go of ours. Things that change while you play keep theirs
+export function letGo(meshes) { let freed = 0; const seen = new Set(); for (const { geometry: g } of meshes) { if (!g || seen.has(g)) continue; seen.add(g); if (!g.boundingSphere && g.attributes.position) g.computeBoundingSphere(); for (const a of [...Object.values(g.attributes), g.index]) if (a && a.usage === THREE.StaticDrawUsage && !a.isInstancedBufferAttribute && !a.isInterleavedBufferAttribute && a.version === 0 && a.array.length > 3000) { freed += a.array.byteLength; a.array = new a.array.constructor(0); } } return freed; }
+// phones have little memory. Directions, colours and sway fit in smaller numbers with no difference you can see
+const PHONE = matchMedia('(pointer: coarse)').matches, packed = new WeakMap();
+function slim(g, names) {
+  for (const n of names) { const a = g.attributes[n]; if (!a || !(a.array instanceof Float32Array) || a.count < 300 || a.version || a.usage !== THREE.StaticDrawUsage || a.isInstancedBufferAttribute || a.isInterleavedBufferAttribute || a.itemSize !== (n === 'fx' ? 2 : 3)) continue; let q = packed.get(a);
+    if (!q) { const A = a.array, N = a.count; if (n === 'normal') { const o = new Int8Array(N * 4); for (let i = 0; i < N; i++) for (let j = 0; j < 3; j++) o[i * 4 + j] = Math.round(A[i * 3 + j] * 127); q = new THREE.BufferAttribute(o, 4, true); } else { const w = a.itemSize, W = w === 3 ? 4 : 2; if (A.some(v => !(v >= 0 && v <= 1))) continue; const o = new Uint16Array(N * W); for (let i = 0; i < N; i++) for (let j = 0; j < w; j++) o[i * W + j] = Math.round(A[i * w + j] * 65535); q = new THREE.BufferAttribute(o, W, true); } packed.set(a, q); }
+    g.setAttribute(n, q); }
+}
+// before the first picture: slim what is left, and let go of each list the moment the graphics chip has it. Places, sway and the lily pads' directions are still read while the animals move in
+export function pack(scene, keep) { const seen = new Set(); scene.traverse(({ geometry: g }) => { if (!g || seen.has(g)) return; seen.add(g); if (!g.boundingSphere && g.attributes.position) g.computeBoundingSphere(); slim(g, ['normal', 'color', 'fx']);
+  for (const n of ['normal', 'color', 'lc', 'piv', 'cen', 'ctr', 'axs']) { const a = g.attributes[n]; if (a && !a.version && a.usage === THREE.StaticDrawUsage && !a.isInstancedBufferAttribute && !a.isInterleavedBufferAttribute && a.count > 900 && !keep.has(a)) a.onUpload(function () { this.array = new this.array.constructor(0); }); } }); }
 export const W0 = {};
 export async function makeWorld(scene, D, tick = () => {}) {
   const R = rng(41), rows = D.rows, N = rows.length, cl = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -167,8 +181,8 @@ export async function makeWorld(scene, D, tick = () => {}) {
   items.push(...fortT); const inFort = (x, z) => x > 55 && outside(x, z) < 1.5 && scar(x, z) > 2.6 && Math.hypot(x - FIRE[0], z - FIRE[1]) > 3.4;
   const made = {}, make = key => {
     const flip = key.endsWith('~'), k = key.replace(/[~^]$/, ''), b = new Build(seed += 17); b.far = key.endsWith('^'); KIND[k](b);
-    const small = /lily|fern|can|reeds|cattails|flowers|bucket|rocks|caps|flora/.test(k), g = b.finish(), n = by[key].length;
-    if (flip) mirror(g.geo);
+    const small = /lily|fern|can|reeds|cattails|flowers|bucket|rocks|caps|flora/.test(k), g = b.finish(), n = by[key].length; if (b.p.length / 9 < 2300 || n < 4 || key.endsWith('^')) b.spent();
+    if (flip) mirror(g.geo); if (PHONE) slim(g.geo, ['normal', 'color']);
     // where it touches down, on a coarse grid
     const m = new Map(), v = g.geo.attributes.position.array; for (let i = 0; i < v.length; i += 3) if (v[i + 1] < .13) { const q = Math.round(v[i] * 2.5) + ',' + Math.round(v[i + 2] * 2.5), t = m.get(q); if (!t || v[i + 1] < t[1]) m.set(q, [v[i], v[i + 1], v[i + 2]]); }
     const foot = [...m.values()]; made[key] = { k, flip, b, small, g, n, foot };
@@ -236,7 +250,7 @@ export async function makeWorld(scene, D, tick = () => {}) {
       if (!small) dark.push([o.x, o.z, /pine|spruce|oak|cypress|mangrove|willow/.test(k) ? 2.6 : /tower|garden|van|bar|bunker/.test(k) ? 4.4 : 1.5]); });
     const lt = light(key, tri, n, mod); if (lt) { const mk = (geo, mat) => { const q = new THREE.InstancedMesh(geo, mat, n); all1.forEach((m, i) => q.setMatrixAt(i, m)); q.instanceMatrix.setUsage(THREE.DynamicDrawUsage); q.frustumCulled = false; scene.add(q); return q; }, a = mk(g.geo, nearM), f = mk(lt, farM); g.geo.computeBoundingSphere(); const S = g.geo.boundingSphere, v = new THREE.Vector3();
       lods.push({ a, f, P: by[key].map((o, i) => { v.copy(S.center).applyMatrix4(all1[i]); return { m: all1[i], x: v.x, y: v.y, z: v.z, r: S.radius * o.s + 1.2, ox: o.x, oz: o.z }; }) }); if (!/^(flora-(grass|clover))/.test(k)) still.push(a); patch.clear(); }
-    for (const list of patch.values()) { const a = new THREE.InstancedMesh(g.geo, look, list.length); list.forEach((q, i) => a.setMatrixAt(i, all1[q])); a.computeBoundingSphere(); a.boundingSphere.radius += 1.5; a.userData.plant = !key.endsWith('^') && (base === LEAFY || /^flora/.test(k)); scene.add(a); if (!/^(flora-(grass|clover))/.test(k)) still.push(a); } tris += b.p.length / 9 * n; (weight[k] = weight[k] || [b.p.length / 9, 0])[1] += n;
+    for (const list of patch.values()) { const a = new THREE.InstancedMesh(g.geo, look, list.length); list.forEach((q, i) => a.setMatrixAt(i, all1[q])); a.computeBoundingSphere(); a.boundingSphere.radius += 1.5; a.userData.plant = !key.endsWith('^') && (base === LEAFY || /^flora/.test(k)); scene.add(a); if (!/^(flora-(grass|clover))/.test(k)) still.push(a); } tris += b.p.length / 9 * n; (weight[k] = weight[k] || [b.p.length / 9, 0])[1] += n; b.spent();
   }
   // ---- ground
   await tick(.73, 'Filling the swamp');
@@ -291,6 +305,7 @@ export async function makeWorld(scene, D, tick = () => {}) {
   }
   // the highest firm thing below a point: { y, level }, or the ground
   const shelves = []; for (const key in by) { const { k, g } = made[key]; if (PLANTS[k] || FLORA[k] || /^(lily|hyac|rowboat|log-float|laundry|bunting|paper|chime|tarp|lean)/.test(k)) continue; for (const o of by[key]) shelves.push([o, key]); }
+  const keepTops = () => { for (const [, key] of shelves) { const g = made[key].g.geo; g.userData.top ||= tops(g); } };
   const hit = [0, 0], cache = {}; function below(x, y, z) { let h = heightAt(x, z), lv = 1; for (const [o, key] of shelves) { const dx = x - o.x, dz = z - o.z; if (dx * dx + dz * dz > 400) continue; const q = cache[key] ||= shelf(made[key].g.geo); if (Math.hypot(dx, dz) > q.r * o.s) continue; const c = Math.cos(o.a), t = Math.sin(o.a); q.under((dx * c - dz * t) / o.s, (dz * c + dx * t) / o.s, (y - o.y) / o.s, hit); if (hit[0] > -90 && o.y + hit[0] * o.s > h) { h = o.y + hit[0] * o.s; lv = hit[1]; } } return { y: h, level: lv }; }
-  return { land, below, heightAt, collide, addCol, still, ns, items, made, lit, tris, weight, grown, by, bake: (r, tell) => bakeShadows(r, still, U.moonD.value, tell), groundColor: (c, r) => GC[cell(c, r)] };
+  return { land, ground: gm, keepTops, below, heightAt, collide, addCol, still, ns, items, made, lit, tris, weight, grown, by, bake: (r, tell) => bakeShadows(r, still, U.moonD.value, tell), groundColor: (c, r) => GC[cell(c, r)] };
 }
