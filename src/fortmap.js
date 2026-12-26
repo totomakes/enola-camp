@@ -1,0 +1,43 @@
+// Where the crew fort lies: the clearing past the camp's south-east corner, the scar the robot head tore on its way in, and what stands there.
+const cl = (v, a, b) => Math.max(a, Math.min(b, v)), sm = (a, b, v) => { v = cl((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
+export const HEAD = { x: 87, z: 30, a: -.78, s: 1.3, sink: .9 }, RING = { x: 88, z: 39.5, r: 35 }, LANE = [[49, 30], [66, 32.5], 8];
+const SCAR = [[52, 30.5], [60, 29.5], [69, 34], [76, 39.5], [81, 37.5]];
+const seg = (x, z, a, b) => { const u = b[0] - a[0], v = b[1] - a[1], t = cl(((x - a[0]) * u + (z - a[1]) * v) / (u * u + v * v), 0, 1); return [Math.hypot(x - a[0] - u * t, z - a[1] - v * t), a[0] + u * t, a[1] + v * t]; };
+// how far outside the open ground a point is (below zero: inside)
+export const outside = (x, z) => Math.min(Math.hypot(x - RING.x, z - RING.z) - RING.r, seg(x, z, LANE[0], LANE[1])[0] - LANE[2]);
+export const scar = (x, z) => { let d = 99; for (let i = 1; i < SCAR.length; i++) d = Math.min(d, seg(x, z, SCAR[i - 1], SCAR[i])[0]); return d; };
+// a point given the way the head faces: right of it, up, and in front
+export const hp = (x, y, z) => [HEAD.x + (x * Math.cos(HEAD.a) + z * Math.sin(HEAD.a)) * HEAD.s, y * HEAD.s, HEAD.z + (z * Math.cos(HEAD.a) - x * Math.sin(HEAD.a)) * HEAD.s];
+// the torn neck lies in bare earth behind the head: nothing grows there
+export const neck = (x, z) => seg(x, z, hp(-1.7, 0, -4.6).filter((_, i) => i !== 1), hp(-3.6, 0, -10.2).filter((_, i) => i !== 1))[0];
+// where you may fly: the camp square, the lane and the clearing. Gives the nearest allowed spot, or null when you are inside
+export function fence(x, z, lim, shut) {
+  if (Math.abs(x) <= lim && Math.abs(z) <= lim) return null; const box = [cl(x, -lim, lim), cl(z, -lim, lim)]; if (shut) return box; const o = outside(x, z); if (o <= 2) return null;
+  const q = Math.hypot(x - RING.x, z - RING.z), c = [RING.x + (x - RING.x) / q * (RING.r + 2), RING.z + (z - RING.z) / q * (RING.r + 2)], [d, a, b] = seg(x, z, LANE[0], LANE[1]), l = [a + (x - a) / d * (LANE[2] + 2), b + (z - b) / d * (LANE[2] + 2)];
+  return [box, c, l].sort((p, r) => Math.hypot(p[0] - x, p[1] - z) - Math.hypot(r[0] - x, r[1] - z))[0];
+}
+export const FIRE = [72.5, 57], TOWER = [106, 25], POLES = [[67, 16.5], [62.6, 47.5], [98, 53]];
+// the ground there, blended into the camp's own
+export function fortHeight(x, z, base, ns) {
+  const k = sm(54, 61, x - 5 * sm(36, 42, z)) * sm(-7, 3, z); if (!k) return base; const o = outside(x, z), t = scar(x, z), wood = sm(-2, 5, o);
+  let h = .42 + (ns(x * .8, z * .8) - .5) * .26 + (ns(x * .13 + 3, z * .13) - .45) * (.55 + wood * 1.1) + Math.min(2.2, Math.max(0, o) * .11) * ns(x * .1, z * .1);
+  h += (-.3 * Math.exp(-((t / 2.5) ** 2)) + .75 * Math.exp(-(((t - 5) / 1.7) ** 2)) * (.6 + ns(x * .4, z * .4) * .8)) * sm(55, 62, x);
+  const dx = x - HEAD.x, dz = z - HEAD.z, d = Math.hypot(dx, dz), back = cl(-(dx * Math.sin(HEAD.a) + dz * Math.cos(HEAD.a)) / Math.max(d, .1) * .62 + .5, 0, 1); h += 2.3 * Math.exp(-(((d - 14) / 3.4) ** 2)) * back * (.75 + ns(x * .3, z * .3) * .5);
+  for (const [a, b, r] of [[...FIRE, 5], [...TOWER, 3.6]]) { const q = sm(r + 2.5, r - .5, Math.hypot(x - a, z - b)); h += (.42 - h) * q; }
+  return base + (h - base) * k;
+}
+export function fortGround(x, z, ns) { const o = outside(x, z), t = scar(x, z); if (x < 54 || z < -4 || (x < 60 && z > 38)) return null; if (t < 2.6 && x > 56) return 'u'; if (neck(x, z) < 3 + ns(x * .5, z * .5) * 1.4) return 'd'; if (t < 5.4 + ns(x * .4, z * .4) * 1.6 && x > 55) return 'd'; if (Math.hypot(x - FIRE[0], z - FIRE[1]) < 4.2 || Math.hypot(x - TOWER[0], z - TOWER[1]) < 4) return 'd'; const q = ns(x * .16 + 9, z * .16 + 2); if (o > 1) return q > .55 ? 'm' : 'l'; return q > .62 ? 'f' : q > .4 ? 'g' : 'm'; }
+// [kind, x, z, turn, size]
+const F = (x, z) => { const p = hp(x, 0, z); return [p[0], p[2]]; };
+export const THINGS = [
+  ['jf-tower', ...TOWER, -.5], ['jf-mast', 95.1, 14.8, 0], ...POLES.map(([x, z], i) => ['jf-pole', x, z, [.5, 1.6, -2.2][i]]), ['campfire', ...FIRE, 0],
+  ['jf-couch', 76.6, 60.2, -2.35], ['jf-chair', 69.4, 60.6, 2.5], ['jf-chair', 68.4, 55.2, 1.25], ['plank-bench', 74.6, 53, -.45], ['lean-to-teal', 88.2, 62.3, 2.7], ['laundry', 100, 56.8, .5], ['crates-jar', 81.5, 63.4, .5], ['herb-planter', 92.6, 59, .3],
+  ['jf-tires', 103.7, 42.8, .6], ['jf-wheels', 108.7, 37.9, -1.3], ['jf-doors', 62.2, 40.6, .7], ['jf-swing', 61.4, 58.4, 1.0], ['jf-hammock', 106.8, 48.8, .9], ['drums', 74.4, 32.7, .4], ['jf-drum', 76.3, 34.6, 1.2], ['barrel', 101.6, 34.4, 0], ['scrap-pile', 99.4, 38.5, .7], ['scrap-pile', 61, 26.6, 2],
+  ['jf-cairn', 71.6, 27.1, .4], ['jf-rocks', 75.1, 49, -.3], ['jf-rocks', 58.6, 37.2, .9, .8], ['jf-cairn', 86.3, 52.7, 0, .75], ['crate', 102.4, 22.7, .3], ['crate', 91.5, 47.6, .8],
+  ['e-rock', 58.5, 39.3], ['rock-moss-a', 69.6, 32.9], ['rock-moss-b', 84.3, 50], ['e-rock', 110.6, 31.2], ['rock-moss-a', 57.6, 24.8], ['log-fern', 58.6, 34.2, 1.9], ['stump', 66.2, 25.6], ['root-stump', 62.6, 24.6], ['stump', 62.2, 43.7], ['dead-tree', 57.2, 27.4], ['dead-tree', 78.8, 10], ['snag-moss', 110.8, 22.7], ['root-stump', 103.1, 65.4],
+  // bushes crowd the helmet, as in the drawing: high on its left, round and green on its right
+  ...[['bush-ochre', -8.2, 1.4, 1.5], ['bush-ochre', -7.1, 2.9, 1.25], ['bush-green', -8.9, -.8, 1.4], ['bush-ochre', -5.5, 3.7, 1.0], ['e-bush', -9.4, -3, 1.4], ['bush-green', 1.2, 4.4, .95], ['bush-green', 3.4, 3.7, 1.15], ['e-bush', 5.6, 2.2, 1.35], ['bush-green', 7.2, .4, 1.5], ['e-bush', 8.1, -2.4, 1.4], ['e-fern', -3.7, 4.5, 1.1], ['e-fern', 2.3, 5.2, 1], ['fern-b', -6.6, 4.6, 1.2], ['fern-b', 6.9, 3.4, 1.2], ['e-fern', 9.2, -.4, 1.2], ['elephant-ear', -8.4, 4.4, 1], ['fern-b', .9, -10.4, 1.3], ['bush-green', 3.4, -8.6, 1.3], ['e-bush', -7.6, -8.2, 1.3]].map(([k, x, z, s]) => [k, ...F(x, z), undefined, s]),
+  ['flowers-pink', 78.8, 51.5], ['flowers-pink', 65.9, 39], ['flowers-pink', 93.2, 45.4], ['marsh-flowers', 60.5, 32.6]
+];
+// tall trees at the edge of the clearing, close enough to need real leaves
+export const EDGE = ['pine-a', 'pine-b', 'spruce-a', 'pine-a', 'oak', 'pine-c', 'spruce-a', 'birch'];

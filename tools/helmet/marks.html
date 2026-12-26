@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><!-- extra writing for the head: 60 dots = 1 unit, middle at 640,950 -->
+<style>body{margin:0;background:transparent}svg{display:block}.g{fill:none;stroke-linecap:round;stroke-linejoin:round}text{font-family:"Marker Felt","Chalkboard SE",cursive}</style><svg id="s" width="2268" height="2064" viewBox="0 0 1134 1032" xmlns="http://www.w3.org/2000/svg"></svg><script>
+const R=(s=>()=>(s=(s*16807)%2147483647)/2147483647)(77),s=document.getElementById('s');let o='';
+const p=(d,c,w=2,x='')=>o+=`<path class="g" d="${d}" stroke="${c}" stroke-width="${w}" ${x}/>`,f=(d,c,x='')=>o+=`<path d="${d}" fill="${c}" ${x}/>`,t=(x,y,a,z,c,q,e='')=>o+=`<text transform="translate(${x} ${y}) rotate(${a})" font-size="${z}" fill="${c}" text-anchor="middle" ${e}>${q}</text>`,G=(x,y,a,k,fn)=>{o+=`<g transform="translate(${x} ${y}) rotate(${a}) scale(${k})">`;fn();o+='</g>';};
+const scrib=(x,y,a,w,h,n,c,k=2)=>{let d=`M${-w/2} 0`;for(let i=0;i<n;i++){const u=-w/2+w*(i+.5)/n;d+=`Q${u-w/n*.9} ${-h*(.4+R()*.7)} ${u+w/n*.2} ${-h*R()*.4}T${u+w/n*.6} ${h*(.1+R()*.5)}`;}G(x,y,a,1,()=>p(d,c,k));};
+const star=(x,y,r,c)=>f(`M${x} ${y-r}Q${x+r*.1} ${y-r*.1} ${x+r*.7} ${y}Q${x+r*.1} ${y+r*.1} ${x} ${y+r}Q${x-r*.1} ${y+r*.1} ${x-r*.7} ${y}Q${x-r*.1} ${y-r*.1} ${x} ${y-r}Z`,c);
+const plaster=(x,y,a,l,w)=>G(x,y,a,1,()=>{o+=`<rect x="${-l/2}" y="${-w/2}" width="${l}" height="${w}" rx="${w*.45}" fill="#c08d68"/><rect x="${-w*.6}" y="${-w/2}" width="${w*1.2}" height="${w}" fill="#d5ab85"/>`;for(const i of[-1,1])for(let k=0;k<4;k++)o+=`<circle cx="${i*(l*.27+k%2*4)}" cy="${(k<2?-1:1)*w*.18}" r="1" fill="#8d6044"/>`;});
+const badge=(x,y,r,a,b,fn)=>{o+=`<circle cx="${x}" cy="${y}" r="${r}" fill="${a}"/><circle cx="${x}" cy="${y}" r="${r*.8}" fill="none" stroke="${b}" stroke-width="${r*.13}"/>`;fn&&fn();};
+const K='#1b1614',W='#e8dfcf';
+// only what the PNG lacks: the sign's words come from the big painting, and the stripes are redrawn clean
+['NEVER','DO NOT','OPEN'].forEach((q,i)=>t(489,110+i*19,-1,18,K,q));for(const q of['M863 244L925 260L921 274L858 257ZM840 238L863 244L858 257L835 251Z','M856 259L921 274L916 291L851 279ZM833 255L856 259L851 279L826 270Z','M850 284L914 299L910 312L846 297ZM823 276L850 284L846 297L819 290Z'])f(q,'#a5302a');
+s.innerHTML=o;</script>

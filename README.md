@@ -15,6 +15,8 @@ The map was extracted from the Fort Gotten world. [`src/enola.json`](src/enola.j
 - the 8 lanterns, with how much light each one needs
 - the memories and the lines that go with them
 
+The crew fort, east of the camp, comes from the lookout at the bottom right of Jesterday, the map next door. Its layout and its fallen robot head follow the original painting.
+
 The game reads that file and builds the camp in 3D at the same positions, at 3 units per map square. A few objects are nudged slightly, because flat paintings can overlap and solid things cannot. The buildings, plants and props are sculpted in code, using the original artwork as the reference.
 
 The 18 keepsakes are 3D models from Fort Gotten, reduced in size for the web and packed into [`src/keepsakes.json`](src/keepsakes.json).
@@ -24,12 +26,13 @@ The 18 keepsakes are 3D models from Fort Gotten, reduced in size for the web and
 - **Wake the camp.** Gather fireflies, light the eight lanterns, then light the antenna.
 - **Find things.** Read the memories and find the 18 keepsakes. One memory opens Enola's stash, a room overflowing with bottle caps.
 - **Keep the campfires burning.** The two fires burn down over time. Feed them, because a cold fire draws the mist, and the mist draws Kid 46.
+- **Find the crew fort.** A path leads east out of camp to a clearing where a giant robot head came down. Light the three poles and the fire, then the water tower, and see what happens. Watch the bulb in its right eye as you get close: it is saying something.
 - **Play again.** Once the camp is awake:
   - **Night rounds:** three small jobs, different each night
   - **Light Run:** a race through rings, on three courses
-  - **Echo Bells:** repeat a tune by tapping the bells
+  - **Echo Bells:** fireflies fall onto four bell flowers in time with the Burukatz song, played live on soft, 16-bit console sort of instruments. Press the arrow key, or tap the flower, as each one lands. Drift is the gentle way, Wildfire the fierce one, and every five misses cost you three fireflies
   - **Gator Dare:** thirty seconds, twelve crystals, angry gators
-- **Look for the red button.** It is at the top of the old tower, and it starts 46 Breakdown. Blink scares Kid 46 away for a moment.
+- **Look for the red button.** It is at the top of the old tower, and it starts 46 Breakdown. Blink scares Kid 46 away for a moment, and is ready again after two seconds.
 
 ## The camp notices you
 
@@ -88,6 +91,10 @@ This writes `index.html`, one file with everything inside it. Open it with a dou
 | `src/kit.js`, `models.js`, `sculpt.js` | The sculpting tools the camp is made with |
 | `src/life.js` | Gators, owls, frogs, ducks and other animals, and how they react to you |
 | `src/wonder.js` | Seed heads, spores, chimes and other small surprises |
+| `src/bells.js` | Echo Bells, and its song |
+| `src/fort.js`, `fort-props.js`, `fortmap.js` | The crew fort: the clearing, its lights and the robot head |
+| `src/helmet.json` | The robot head's shape and surface, packed for the web |
+| `tools/helmet/` | How the head is made: `model.py` shapes it in Blender, `paint.py` paints it, `pack.py` packs it. The original painting it is matched to is not included |
 | `src/play.js`, `forty.js` | The games, night rounds and 46 Breakdown |
 | `src/sound.js` | All sound, made live in the browser |
 | `src/page.html` | The page, its text and its style |

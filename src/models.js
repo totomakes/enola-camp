@@ -5,6 +5,7 @@ import { PLANTS } from './plants.js';
 import { PROPS } from './props.js';
 import { BUILDINGS } from './buildings.js';
 import { FLORA } from './flora.js';
+import { FORT } from './fort-props.js';
 import { GROW, sheet } from './sculpt.js';
 import { MT, CARD, TILE, chamfer, own, sides, tube } from './look.js';
 export const S = 3;
@@ -92,7 +93,7 @@ export class Build {
   }
 }
 
-export const KIND = { ...PLANTS, ...FLORA, ...PROPS, ...BUILDINGS, 'icecream-van': iceCreamVan };
+export const KIND = { ...PLANTS, ...FLORA, ...PROPS, ...BUILDINGS, ...FORT, 'icecream-van': iceCreamVan };
 // kinds that float or stand on the water line; everything else stands on the ground
 export const ON_WATER = /^(lily|hyacinth|walk|river-dock|jetty|rope|rowboat|log-float|stilt|fort-croc)/;
 export const LONG = /^(campfire|walk|jetty|river|rope|stilt|old-|garden|balcony|wall|arch|steps|block|slab|pipe|antenna|photo|icecream|car|boat|rowboat|blaze|stash|tent|lean|tarp|laundry|bunting|paper|lantern|chime|basket|sign|fence|plank|crate|barrel|drums|cart|herb|caps|fort|tele|pillar)/;
