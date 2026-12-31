@@ -88,7 +88,7 @@ function reliefMap(t) {
 
 // ---- soft shadows: the camp stands still, so the moon's shadow and the sky's are drawn once
 const depthMap = n => { const d = new THREE.DepthTexture(n, n, THREE.UnsignedIntType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; const t = new THREE.WebGLRenderTarget(n, n, { depthTexture: d, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false }); return t; };
-export const SH = { moonT: depthMap(small ? 2688 : 4096), topT: depthMap(small ? 672 : 1344), moonP: new THREE.Matrix4(), topP: new THREE.Matrix4(), half: 97, mid: new THREE.Vector3(27, 0, 4) };
+export const SH = { moonT: depthMap(small ? 2688 : 4096), topT: depthMap(small ? 672 : 1344), moonP: new THREE.Matrix4(), topP: new THREE.Matrix4(), half: 97, mid: new THREE.Vector3(27, 0, 16) };
 export const LOOK = { leaves: { value: leafAtlas() }, ...(() => { const surf = surfaceMap(); return { surf: { value: surf }, relief: { value: reliefMap(surf) } }; })(), moonS: { value: SH.moonT.depthTexture }, topS: { value: SH.topT.depthTexture }, moonP: { value: SH.moonP }, topP: { value: SH.topP }, shOn: { value: 0 } };
 export async function bakeShadows(renderer, meshes, moonDir, tell) {
   const mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { leaves: LOOK.leaves }, vertexShader: `attribute vec4 lc;varying vec4 q;void main(){q=lc;mat4 m=modelMatrix;
@@ -103,6 +103,12 @@ export async function bakeShadows(renderer, meshes, moonDir, tell) {
   const H = SH.half, bias = new THREE.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1);
   for (const [rt, dir, up, P] of [[SH.moonT, moonDir, [0, 1, 0], SH.moonP], [SH.topT, new THREE.Vector3(0, 1, 0), [0, 0, 1], SH.topP]]) { const c = new THREE.OrthographicCamera(-H, H, H, -H, 1, 300); c.up.set(...up); c.position.copy(dir).multiplyScalar(150).add(SH.mid); c.lookAt(SH.mid); c.updateMatrixWorld(); renderer.setRenderTarget(rt); renderer.clear(); renderer.autoClear = false; await helpings(renderer, meshes, tris, part => { sc.children = part; renderer.setRenderTarget(rt); renderer.render(sc, c); renderer.setRenderTarget(old); }, 12000, tell); renderer.autoClear = auto; P.copy(bias).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse); }
   sc.children = []; renderer.setRenderTarget(old); meshes.forEach((m, i) => home[i].add(m)); mat.dispose(); LOOK.shOn.value = 1;
+}
+// things that arrive later draw their shadow on top of the ones already there
+export function addShadow(renderer, mesh, moonDir) {
+  const H = SH.half, old = renderer.getRenderTarget(), auto = renderer.autoClear, sc = new THREE.Scene(), copy = new THREE.Mesh(mesh.geometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })); mesh.updateWorldMatrix(true, false); copy.matrixAutoUpdate = false; copy.matrix.copy(mesh.matrixWorld); copy.frustumCulled = false; sc.add(copy); renderer.autoClear = false;
+  for (const [rt, dir, up] of [[SH.moonT, moonDir, [0, 1, 0]], [SH.topT, new THREE.Vector3(0, 1, 0), [0, 0, 1]]]) { const c = new THREE.OrthographicCamera(-H, H, H, -H, 1, 300); c.up.set(...up); c.position.copy(dir).multiplyScalar(150).add(SH.mid); c.lookAt(SH.mid); c.updateMatrixWorld(); renderer.setRenderTarget(rt); renderer.render(sc, c); }
+  renderer.setRenderTarget(old); renderer.autoClear = auto; copy.material.dispose();
 }
 export const SHADE = `uniform highp sampler2DShadow moonS,topS;uniform mat4 moonP,topP;uniform float shOn;
 float moonShade(vec3 w,vec3 n,float r,bool lo){if(shOn<.5)return 1.;vec3 q=(moonP*vec4(w+n*.07+moonD*.05,1.)).xyz;if(any(lessThan(q.xy,vec2(.002)))||any(greaterThan(q.xy,vec2(.998))))return 1.;q.z-=.0004;if(lo)return texture(moonS,q);float a=.7;vec2 e=vec2(cos(a),sin(a))*r;vec2 f=vec2(-e.y,e.x);

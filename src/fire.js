@@ -1,10 +1,10 @@
 // Flames, lantern glass, and the campfires you keep alive.
 import * as THREE from 'three';
 import { U } from './world.js';
-import { Ring, MT } from './look.js';
+import { Ring, MT, small as weak } from './look.js';
 import { made, wrap, moss, ink } from './kit.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), TAU = Math.PI * 2, damp = (k, dt) => 1 - Math.exp(-k * dt), smooth = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
-const quad = new THREE.PlaneGeometry(2, 1); quad.translate(0, .5, 0);
+const quad = new THREE.PlaneGeometry(2, 1); quad.translate(0, .5, 0); quad.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .5, 0), 1.6); // it turns to face you, so it needs room on every side
 const NOISE = `float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}`;
 // one tongue of fire: it always faces you, licks upwards, and leaves gaps as it tears apart at the tip
 export const flameMat = (lo, mid, hi, o = {}) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { time: U.time, k: { value: 1 }, lo: { value: new THREE.Color(...lo) }, mid: { value: new THREE.Color(...mid) }, hi: { value: new THREE.Color(...hi) }, wild: { value: o.wild ?? .5 }, spd: { value: o.spd ?? 1.5 } },
@@ -14,7 +14,7 @@ export const flameMat = (lo, mid, hi, o = {}) => new THREE.ShaderMaterial({ tran
   float x=q.x+((a-.5)*1.5+(b-.5)*.7)*y*wild*1.25,w=.66*pow(max(0.,1.-y),.8)*(.45+.55*smoothstep(-.02,.2,y))+.001,d=abs(x)/w;
   float f=smoothstep(1.05,.2,d+(b-.5)*y*wild*1.6+(c-.5)*y*wild*.9)*smoothstep(1.,.5,y+(a-.5)*wild*.7)*smoothstep(0.,.05,y);
   vec3 col=mix(lo,mid,smoothstep(.08,.5,f));col=mix(col,hi,smoothstep(.5,1.,f)*(1.-y*.75));col+=vec3(.04,.1,.5)*smoothstep(.2,.02,y)*f*(1.-wild*.7);gl_FragColor=vec4(col*f*k,1.);}` });
-export const flame = (mat, w, h, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(quad, mat); m.scale.set(w, h, w); m.position.set(x, y, z); m.renderOrder = 3; m.frustumCulled = false; return m; };
+export const flame = (mat, w, h, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(quad, mat); m.scale.set(w, h, w); m.position.set(x, y, z); m.renderOrder = 3; m.frustumCulled = weak; return m; };
 export const CANDLE = flameMat([1.3, .3, .03], [2.6, 1.1, .2], [4, 2.8, 1.1], { wild: .16, spd: .9 }), PURPLE = flameMat([.35, .1, 1.1], [.95, .4, 2.2], [2.6, 2, 3.2], { wild: .2, spd: .9 });
 
 // old glass: clear in the middle, sooty in the corners, with the light swimming inside

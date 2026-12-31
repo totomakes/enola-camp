@@ -32,6 +32,9 @@ The 18 keepsakes are 3D models from Fort Gotten, reduced in size for the web and
   - **Light Run:** a race through rings, on three courses
   - **Echo Bells:** fireflies fall onto four bell flowers in time with the Burukatz song, played live on soft, 16-bit console sort of instruments. Press the arrow key, or tap the flower, as each one lands. Drift is the gentle way, Wildfire the fierce one, and every five misses cost you three fireflies
   - **Gator Dare:** thirty seconds, twelve crystals, angry gators
+- **Walk among the relics.** A path leads south out of camp to a long clearing where giant things came to rest: a tiki, a radio, a doll, a sneaker with teeth and more. Each has a story.
+- **Feed the Kat.** The giant Burukat at the end of the clearing is not angry, it is hungry. Bring it eight sweets while it chases you with laser eyes. Hide behind the stones, and Blink to dazzle it.
+- **Choose who you are.** The wisp, the masked kid, the fox kid or the gas mask kid. The kids walk, run, jump and glide.
 - **Look for the red button.** It is at the top of the old tower, and it starts 46 Breakdown. Blink scares Kid 46 away for a moment, and is ready again after two seconds.
 
 ## The camp notices you
@@ -62,6 +65,7 @@ Plants answer too. Moonflowers, water lilies and hanging baskets open as you pas
 | Use what is near | E | The button that appears |
 | Blink | Q | Blink |
 | Map, games | M, P | Map, Play |
+| Workshop: time of day, lights, speed, quests | Y | Tap the goal box five times |
 
 ## Build it
 
@@ -75,7 +79,7 @@ npm install
 npm run build
 ```
 
-This writes `index.html`, one file with everything inside it. Open it with a double click; it needs no server and no connection. (The online copy counts visits by country with Vercel Web Analytics, without cookies. The offline file sends nothing.)
+This writes `index.html`, one file with nearly everything inside it. Open it with a double click; it needs no server and no connection. The relics, the three kids and the kat are separate files in a `models` folder, fetched only when they are needed. Those 3D models are not included in this repository, so a copy built from it has the clearing without them; the online game has them all. (The online copy counts visits by country with Vercel Web Analytics, without cookies. The offline file sends nothing.)
 
 The online copy also keeps a small record of how far each player gets: lanterns, memories, scores, place on the map, time played, country, and how well the game runs. It sits under a random ID that the browser remembers, with no name, account or address. That is `src/tell.js` and `web/api/spark.js`; the second needs a Postgres `DATABASE_URL`.
 
@@ -102,6 +106,12 @@ A copy goes to `web/`, the folder that is put online.
 | `src/helmet.json` | The robot head's shape and surface, packed for the web |
 | `tools/helmet/` | How the head is made: `model.py` shapes it in Blender, `paint.py` paints it, `pack.py` packs it. The original painting it is matched to is not included |
 | `src/play.js`, `forty.js` | The games, night rounds and 46 Breakdown |
+| `src/relicmap.js`, `relics.js` | The clearing south of camp, and what lies in it |
+| `src/kids.js` | The three playable kids and how they move |
+| `src/kat.js` | The giant kat and its fight |
+| `src/mods.js` | The workshop behind Y |
+| `src/pack3d.js` | Unpacks the separate 3D models |
+| `src/real.js` | Reflections, mist and wet surfaces on stronger computers |
 | `src/sound.js` | All sound, made live in the browser |
 | `src/page.html` | The page, its text and its style |
 | `convert-models.mjs` | Packs the original 3D models; they are not included, only the packed result |

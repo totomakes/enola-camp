@@ -1,6 +1,8 @@
 // Real cloth: a grid of points held together by threads, blown by the wind, tied along the pole. Each side is painted so the word reads the right way round.
 import * as THREE from 'three';
 import { litMat } from './world.js';
+import { small as weak } from './look.js';
+import { inView } from './pace.js';
 const G = { E: [[[.8, 1], [0, 1], [0, 0], [.8, 0]], [[0, .52], [.65, .52]]], N: [[[0, 0], [0, 1], [.8, 0], [.8, 1]]], O: [[[.4, 0], [.08, .2], [0, .5], [.08, .8], [.4, 1], [.72, .8], [.8, .5], [.72, .2], [.4, 0]]], L: [[[0, 1], [0, 0], [.7, 0]]], A: [[[0, 0], [.4, 1], [.8, 0]], [[.17, .36], [.63, .36]]] };
 const PW = 1024, PH = 512, seeded = s => () => { s = Math.imul(s ^ (s >>> 15), 2246822519) + 1 | 0; return ((s ^ (s >>> 13)) >>> 0) / 4294967296; };
 function paint(kind) {
@@ -26,19 +28,20 @@ function makeFlag(scene, kind, ox, oy, oz, len, hoist, taper, nu, nv, breeze) {
   for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const k = id(i, j); P.set([ox + rx(i) * .93, oy + ry(i, j) - i / nu * .35, oz + Math.sin(i * .5) * .1 * i / nu], k * 3); uv.set([i / nu, 1 - j / nv], k * 2); if (i < nu && j < nv) ix.push(k, id(i, j + 1), id(i + 1, j), id(i + 1, j), id(i, j + 1), id(i + 1, j + 1)); if (i < nu) rest(k, id(i + 1, j)); if (j < nv) rest(k, id(i, j + 1)); if (i < nu && j < nv) { rest(k, id(i + 1, j + 1)); rest(id(i + 1, j), id(i, j + 1)); } }
   const hard = C.length; for (let j = 0; j <= nv; j++) for (let i = 0; i < nu - 1; i++) rest(id(i, j), id(i + 2, j)); for (let j = 0; j < nv - 1; j++) for (let i = 0; i <= nu; i++) rest(id(i, j), id(i, j + 2)); O.set(P);
   const g = new THREE.BufferGeometry(); g.setIndex(ix); g.setAttribute('position', new THREE.BufferAttribute(P, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(N * 3).fill(1), 3)); g.setAttribute('fx', new THREE.BufferAttribute(new Float32Array(N * 2).map((_, i) => i % 2 ? .3 : 0), 2)); g.computeVertexNormals();
-  const mesh = new THREE.Mesh(g, litMat(false, { map: paint(kind) })); mesh.frustumCulled = false; scene.add(mesh); let acc = 0, T = breeze * 10;
+  const mesh = new THREE.Mesh(g, litMat(false, { map: paint(kind) })); mesh.frustumCulled = weak; mesh.userData.always = true; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(ox, oy, oz), 5); scene.add(mesh); let acc = 0, T = breeze * 10;
   const pin = k => k % (nu + 1) === 0, H = 1 / 60;
   function tick(me) {
     T += H; const gust = 5.2 + 1.9 * Math.sin(T * .41 + breeze) + 1.3 * Math.sin(T * 1.07 + breeze * 2), side = 1.5 * Math.sin(T * .53 + breeze * 3) + .9 * Math.sin(T * 1.31), nr = g.attributes.normal.array;
     for (let k = 0; k < N; k++) { if (pin(k)) continue; const a = k * 3, vx = (P[a] - O[a]) / H, vy = (P[a + 1] - O[a + 1]) / H, vz = (P[a + 2] - O[a + 2]) / H, s = P[a] - ox, wx = gust, wy = .7 * Math.sin(T * 2.3 - s * 1.7), wz = side + 2.7 * Math.sin(T * 4.3 - s * 2.1 + P[a + 1] * .7) + 1.1 * Math.sin(T * 7.1 - s * 3.7); const n = (wx - vx) * nr[a] + (wy - vy) * nr[a + 1] + (wz - vz) * nr[a + 2]; A[a] = n * nr[a] * 3.4 + (wx - vx) * .75; A[a + 1] = n * nr[a + 1] * 3.4 - 4.6 - vy * .5; A[a + 2] = n * nr[a + 2] * 3.4 + (wz - vz) * .35; }
     for (let k = 0; k < N; k++) { if (pin(k)) continue; for (let q = 0; q < 3; q++) { const a = k * 3 + q, p = P[a]; P[a] += Math.max(-.16, Math.min(.16, (p - O[a]) * .985)) + A[a] * H * H; O[a] = p; } }
-    for (let it = 0; it < 14; it++) for (let c = 0; c < C.length; c += 3) { const a = C[c] * 3, b = C[c + 1] * 3, dx = P[b] - P[a], dy = P[b + 1] - P[a + 1], dz = P[b + 2] - P[a + 2], d = Math.hypot(dx, dy, dz) || 1e-6, soft = c >= hard; if (soft && it) break; const f = (d - C[c + 2]) / d * (soft ? .09 : 1), pa = pin(C[c]), pb = pin(C[c + 1]); if (pa && pb) continue; const wa = pa ? 0 : pb ? 1 : .5, wb = pb ? 0 : pa ? 1 : .5; P[a] += dx * f * wa; P[a + 1] += dy * f * wa; P[a + 2] += dz * f * wa; P[b] -= dx * f * wb; P[b + 1] -= dy * f * wb; P[b + 2] -= dz * f * wb; }
+    for (let it = 0; it < 14; it++) for (let c = 0; c < C.length; c += 3) { const a = C[c] * 3, b = C[c + 1] * 3, dx = P[b] - P[a], dy = P[b + 1] - P[a + 1], dz = P[b + 2] - P[a + 2], d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6, soft = c >= hard; if (soft && it) break; const f = (d - C[c + 2]) / d * (soft ? .09 : 1), pa = pin(C[c]), pb = pin(C[c + 1]); if (pa && pb) continue; const wa = pa ? 0 : pb ? 1 : .5, wb = pb ? 0 : pa ? 1 : .5; P[a] += dx * f * wa; P[a + 1] += dy * f * wa; P[a + 2] += dz * f * wa; P[b] -= dx * f * wb; P[b + 1] -= dy * f * wb; P[b + 2] -= dz * f * wb; }
     // brush past it and it gives way
-    for (let k = 0; k < N; k++) { if (pin(k)) continue; const a = k * 3, dx = P[a] - me.x, dy = P[a + 1] - me.y, dz = P[a + 2] - me.z, d = Math.hypot(dx, dy, dz); if (d < .55 && d > 1e-4) { const f = (.55 - d) / d * .6; P[a] += dx * f; P[a + 1] += dy * f; P[a + 2] += dz * f; } }
+    for (let k = 0; k < N; k++) { if (pin(k)) continue; const a = k * 3, dx = P[a] - me.x, dy = P[a + 1] - me.y, dz = P[a + 2] - me.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz); if (d < .55 && d > 1e-4) { const f = (.55 - d) / d * .6; P[a] += dx * f; P[a + 1] += dy * f; P[a + 2] += dz * f; } }
     g.computeVertexNormals();
   }
   for (let i = 0; i < 150; i++) tick({ x: 0, y: 99, z: 0 });
-  return { P, C, hard, mesh, step(dt, me) { acc = Math.min(acc + dt, H * 3.5); while (acc >= H) { acc -= H; tick(me); } g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = true; } };
+  return { P, C, hard, mesh, step(dt, me) { if (weak && !inView(g.boundingSphere, 60)) return; acc = Math.min(acc + dt, H * (weak ? 2.5 : 3.5)); // phones: a flag nobody sees hangs still
+    while (acc >= H) { acc -= H; tick(me); } g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = true; } };
 }
 export function makeFlags(scene, W) {
   const a = W.items.find(o => o.k === 'fort-flag-enola'), b = W.items.find(o => o.k === 'photo-wall');

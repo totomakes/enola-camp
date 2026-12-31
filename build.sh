@@ -4,3 +4,4 @@
 cd "$(dirname "$0")" && export DEPS="${DEPS:-$PWD}" && NODE_PATH="$DEPS/node_modules" "$DEPS/node_modules/.bin/esbuild" src/main.js --bundle --minify --format=esm --target=es2022 --outfile="${TMPDIR:-/tmp}/enola-game.js" --log-level=warning &&
 node -e 'const f=require("fs");const g=f.readFileSync((process.env.TMPDIR||"/tmp")+"/enola-game.js","utf8").replace(/<\/script/gi,"<\\/script");f.writeFileSync("index.html",f.readFileSync("src/page.html","utf8").replace("/*GAME*/",()=>g));console.log("index.html",f.statSync("index.html").size)'
 cp index.html web/index.html   # web/ is what goes online
+mkdir -p web/models && cp models/*.js web/models/   # the big shapes, fetched only when they are needed

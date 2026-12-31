@@ -1,5 +1,7 @@
 .vercel
 web/index.html
+web/models
+models
 .DS_Store
 node_modules
 .env*

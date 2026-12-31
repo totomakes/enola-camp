@@ -1,8 +1,12 @@
 // Keeps the game within what the computer can do. It starts light, times the graphics chip, and only then turns things up.
 // Nothing big is ever sent in one go, and no new picture is sent while two are still waiting, so the browser always gets its turn.
+import { Frustum, Matrix4, Sphere, StaticDrawUsage, Vector3 } from 'three';
 export const Q = { level: 9, top: 9, far: 999, fade: 1, all: false, ms: 0, base: 0, slow: false, pin: false, waiting: 0 };
 // what each step up brings: sharpness (0 to 1 between the least and the most), smooth edges, glow, how far small plants are drawn, how near leaves are real
-export const STEPS = [{ sharp: 0, edges: 0, glow: false, far: 24, fade: .35 }, { sharp: .3, edges: 0, glow: true, far: 44, fade: .6 }, { sharp: .5, edges: 4, glow: true, far: 90, fade: 1 }, { sharp: .75, edges: 4, glow: true, far: 999, fade: 1 }, { sharp: 1, edges: 4, glow: true, far: 999, fade: 1 }];
+export const STEPS = [{ sharp: 0, edges: 0, glow: false, far: 24, fade: .35 }, { sharp: .3, edges: 0, glow: true, far: 44, fade: .6 }, { sharp: .5, edges: 4, glow: true, far: 90, fade: 1 }, { sharp: .75, edges: 4, glow: true, far: 999, fade: 1 }, { sharp: 1, edges: 4, glow: true, far: 999, fade: 1 },
+  // computers only: real reflections, lit mist, soft shade in corners. See real.js
+  { sharp: 1, edges: 4, glow: true, far: 999, fade: 1, real: true }];
+export const TOP = matchMedia('(pointer: coarse)').matches ? 4 : 5;
 const rest = ms => new Promise(r => setTimeout(r, ms));
 
 // calls back with how long the graphics chip needed for everything sent so far, without ever holding up the page
@@ -29,7 +33,7 @@ export async function climb(renderer, set, draw, tell) {
   Q.base = 1e9; for (let i = 0; i < 4; i++) Q.base = Math.min(Q.base, await drawn(renderer)); Q.base = Math.min(Q.base, 25);
   // one picture first, to be safe; then a short run of them, since a chip that dozes between single pictures looks slower than it is
   const time = async () => { let one = 1e9; for (let i = 0; i < 3; i++) { const c = performance.now(); draw(); one = Math.min(one, performance.now() - c + await drawn(renderer) - Q.base); if (i && one > 45) return one; } const c = performance.now(); for (let i = 0; i < 6; i++) draw(); await drawn(renderer); return Math.min(one, (performance.now() - c - Q.base) / 6); };
-  let n = 0; set(0); let ms = await time(); await tell(0); while (n < STEPS.length - 1 && ms < 14.5) { set(n + 1); const next = await time(); if (next > 17) { set(n); break; } n++; ms = next; await tell(n / 4); } Q.ms = ms; return n;
+  let n = 0; set(0); let ms = await time(); await tell(0); while (n < TOP && ms < 14.5) { set(n + 1); const next = await time(); if (next > 17) { set(n); break; } n++; ms = next; await tell(n / TOP); } Q.ms = ms; return n;
 }
 
 // while you play: gives way at once when pictures come late, even very late ones, and takes a step back up only after a calm while
@@ -42,16 +46,41 @@ export function keeper(set) {
       const each = span / n, w = busy / n; t0 = now; n = busy = 0;
       // a screen or a battery saver that simply runs at a lower rate is no reason to make the game plainer
       if (each > 24 && w > each * .45) { calm = 0; if ((++late > 1 || each > 80) && Q.level > 0) { late = 0; if (now - rose < 15000) Q.top = Q.level - 1; set(Math.max(0, Q.level - (each > 140 ? 4 : each > 55 ? 2 : 1))); } }
-      else if (each < 19) { late = 0; calm += span; if (calm > 6000 && Q.level < Math.min(Q.top, STEPS.length - 1)) { calm = 0; rose = now; set(Q.level + 1); } } else calm = late = 0;
+      else if (each < 19) { late = 0; calm += span; if (calm > 6000 && Q.level < Math.min(Q.top, TOP)) { calm = 0; rose = now; set(Q.level + 1); } } else calm = late = 0;
     }
   };
 }
 
 // on the lighter steps, things far away are left out until you come closer: plants first, then what they grow on, landmarks last, so nothing is ever left hanging.
 // They move to a layer the camera does not look at, so whoever shows and hides them for other reasons is not disturbed
-export function distances(scene, cam) {
-  const list = []; scene.traverse(o => { const g = o.geometry; if (!(o.isMesh || o.isLine) || !o.frustumCulled || !g) return; if (o.isInstancedMesh) { if (!o.boundingSphere) o.computeBoundingSphere(); } else if (!g.boundingSphere) g.computeBoundingSphere(); const s = o.isInstancedMesh ? o.boundingSphere : g.boundingSphere; if (s && s.radius < 60) list.push([o, s, s.center.clone()]); });
-  let plain = true, was = -1; const at = cam.position.clone().setScalar(1e9); return () => {
+export function distances(scene, cam, each) {
+  if (each) patches(scene);
+  const list = []; scene.traverse(o => { const g = o.geometry; if (!(o.isMesh || o.isLine) || !o.frustumCulled || !g || o.userData.always) return; if (o.isInstancedMesh) { if (!o.boundingSphere) o.computeBoundingSphere(); } else if (!g.boundingSphere) g.computeBoundingSphere(); const s = o.isInstancedMesh ? o.boundingSphere : g.boundingSphere; if (s && s.radius < 60) list.push([o, s, s.center.clone()]); });
+  let plain = true, was = -1; const at = cam.position.clone().setScalar(1e9), sort = () => {
     if (Q.far > 900) { if (!plain) for (const [o] of list) o.layers.set(0); plain = true; return; } const e = cam.position; if (!plain && was === Q.far && e.distanceToSquared(at) < 1) return; plain = false; was = Q.far; at.copy(e);
     for (const [o, s, c] of list) { c.copy(s.center).applyMatrix4(o.matrixWorld); const r = s.radius * o.matrixWorld.getMaxScaleOnAxis(); o.layers.set(e.distanceTo(c) - r < Q.far * (o.userData.plant ? 1.3 : 2 + Math.min(r, 9) * .2) ? 0 : 1); } };
+  return () => { sort(); cam.updateMatrixWorld(); trim(cam); if (each) pick(cam.position); };
+}
+
+// seed clocks everywhere, and animals on phones, are many copies of one shape. Only the ones in view, and big enough to see, are handed to the graphics chip.
+// `more` are values each copy carries along, `reach` is how far a shape's joints can carry it past its own size, `from` and `to` are the distances, in metres, between which it is drawn
+const crowds = [], ball = new Sphere(), view = new Frustum(), vm = new Matrix4(), eye = new Vector3();
+export function crowd(mesh, n, more = [], { reach = 1.6, plant = false, from = 0, to = 1e9 } = {}) {
+  const g = mesh.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const c = { mesh, n, at: new Float32Array(n * 16), more: more.map(a => [a, new Float32Array(a.array.length)]), r: (g.boundingSphere.center.length() + g.boundingSphere.radius), reach, plant, from, to }; crowds.push(c); return c;
+}
+// the same for things that stand still in groups: a group reaches far beyond the screen, so each copy is asked for itself. Sent again only when the answer changes
+const groups = [], mid = new Vector3();
+function patches(scene) { scene.updateMatrixWorld(); scene.traverse(o => { const g = o.geometry; if (!o.isInstancedMesh || !o.frustumCulled || o.count < 2 || o.count > 200 || o.instanceMatrix.usage !== StaticDrawUsage || !g.boundingSphere || o.matrixWorld.elements.some((v, i) => Math.abs(v - (i % 5 ? 0 : 1)) > 1e-6)) return; if ((g.index ? g.index.count : g.attributes.position.count) / 3 * o.count < 2500) return;
+  const at = o.instanceMatrix.array.slice(0, o.count * 16), list = []; for (let i = 0; i < o.count; i++) { const j = i * 16, s = Math.hypot(at[j], at[j + 1], at[j + 2]); mid.copy(g.boundingSphere.center).applyMatrix4(vm.fromArray(at, j)); list.push([mid.x, mid.y, mid.z, g.boundingSphere.radius * s, j]); } groups.push({ o, at, list, was: new Uint8Array(o.count).fill(1), now: new Uint8Array(o.count) }); }); }
+function pick(e) { for (const { o, at, list, was, now } of groups) { if (o.layers.mask !== 1 || !view.intersectsSphere(o.boundingSphere)) continue; let same = true;
+  for (let i = 0; i < list.length; i++) { const [x, y, z, r] = list[i]; let on = 1; if (Q.far < 900 && Math.hypot(x - e.x, y - e.y, z - e.z) - r > Q.far * (o.userData.plant ? 1.3 : 2 + Math.min(r, 9) * .2)) on = 0; else { ball.center.set(x, y, z); ball.radius = r + 1.5; if (!view.intersectsSphere(ball)) on = 0; } now[i] = on; if (on !== was[i]) same = false; }
+  if (same) continue; let k = 0; const m = o.instanceMatrix.array; for (let i = 0; i < list.length; i++) { was[i] = now[i]; if (now[i]) { const j = i * 16; for (let q = 0; q < 16; q++) m[k * 16 + q] = at[j + q]; k++; } } o.count = k; if (k) { o.instanceMatrix.clearUpdateRanges(); o.instanceMatrix.addUpdateRange(0, k * 16); o.instanceMatrix.needsUpdate = true; } } }
+export const inView = (s, far) => view.intersectsSphere(s) && s.center.distanceTo(eye) < far;
+function trim(cam) {
+  eye.copy(cam.position);
+  view.setFromProjectionMatrix(vm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const e = cam.position, tiny = Q.far > 900 || TOP > 4 ? .002 : .004;
+  for (const c of crowds) { const m = c.mesh.instanceMatrix.array, a = c.at; let k = 0;
+    for (let i = 0; i < c.n; i++) { const j = i * 16, s = Math.hypot(a[j], a[j + 1], a[j + 2]), r = c.r * s; if (r < .002) continue; const d = Math.hypot(a[j + 12] - e.x, a[j + 13] - e.y, a[j + 14] - e.z); if (r < d * tiny || d < c.from || d >= c.to || (c.plant && d > Q.far * 1.3)) continue;
+      ball.center.set(a[j + 12], a[j + 13], a[j + 14]); ball.radius = r * c.reach; if (!view.intersectsSphere(ball)) continue; for (let q = 0; q < 16; q++) m[k * 16 + q] = a[j + q]; for (const [to, src] of c.more) for (let q = 0; q < 4; q++) to.array[k * 4 + q] = src[i * 4 + q]; k++; }
+    c.mesh.count = k; c.mesh.visible = k > 0; if (k) for (const [b, w] of [[c.mesh.instanceMatrix, 16], ...c.more.map(q => [q[0], 4])]) { b.clearUpdateRanges(); b.addUpdateRange(0, k * w); b.needsUpdate = true; } }
 }
