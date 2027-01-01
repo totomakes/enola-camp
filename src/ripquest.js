@@ -8,7 +8,7 @@ import { on, made, rope } from './kit.js';
 import { word, tower4, deckOf, legs } from './yard.js';
 import { RIP, SIDE, PATH, at, along, Y as MAP } from './ripiomap.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), sm = t => { t = cl(t); return t * t * (3 - 2 * t); }, damp = (k, dt) => 1 - Math.exp(-k * dt), TAU = Math.PI * 2;
-export const BARRELS = [[14, 31], [25, 14], [15.81, 22.46], [32, 8], [13.84, 5.92], [24, 25]], COST = [8, 8, 9, 9, 10, 10, 25], TOWER = [14, 14], CRANE = [18.2, 28.6];
+export const BARRELS = [[12.3, 31.6], [25, 14], [15.81, 22.46], [32, 8], [13.84, 5.92], [24, 25]], COST = [8, 8, 9, 9, 10, 10, 25], TOWER = [14, 14], CRANE = [18.2, 28.6];
 const SAY = ["Rust holds heat better than you'd think.", 'Smells like oil and old radios.', 'The yard kids warmed their hands here every night.', 'Number four. Somebody painted it twice so nobody could argue.', 'Even the crows came closer.', 'The last number on the lot. The tinkerers counted right.'];
 // id, title, lines, who it came from, what it sits by: [kind, cell] or a place along the path [metres, side]
 export const LORE = [

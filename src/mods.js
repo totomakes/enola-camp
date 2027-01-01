@@ -29,9 +29,10 @@ export function makeMods(X) {
       group('Feel', slide('Flying speed', 'speed', .4, 4, .1), slide('Your light', 'light', .3, 3, .1), slide('Mist', 'fog', 0, 2.5, .1), slide('Colour', 'colour', 0, 1.8, .1), slide('Kid size', 'size', .5, 4, .1)),
       group('Bend the rules', flip('Through walls', 'ghost'), flip('Endless blinks', 'blinks'), flip('Calm gators', 'calm'), flip('Big head', 'head'), flip('Slow motion', 'slow')),
       group('Finish a quest', ...X.quests.map(([n, f]) => btn(n, () => { X.quest(f); draw(); })), ...(X.saved() ? [btn('Put my own progress back', () => { X.back(); draw(); })] : [])),
-      group('Go to', ...X.places.map(([n, p, look]) => btn(n, () => X.go(p, look)))),
+      group('Go to', ...X.places.map(([n, p, look, k]) => btn(n, () => X.go(p, look, k)))),
+      group('Ripio junkyard', btn('Race Nine-Bolt', () => X.race()), btn('Open the junk store', () => X.junk.shop()), btn('Every junk store item', b => { X.junk.all(); b.textContent = 'All yours'; }), btn('Get 25 scrap', () => X.junk.scrap(25)), btn('Magnet glove', b => { X.junk.glove(); b.textContent = 'Glove on'; })),
       one('The treehouse area', [['on', 'On'], ['off', 'Off']], () => X.area.on ? 'on' : 'off', id => { X.area.set(id === 'on'); }),
-      group('Start a fight', btn('The giant kat', () => X.fight('kat')), btn('46 Breakdown', () => X.fight('forty'))),
+      group('Start a fight', btn('The giant kat', () => X.fight('kat')), btn('Chatarr\u00f3n', () => X.fight('heap')), btn('46 Breakdown', () => X.fight('forty'))),
       one('Picture', X.steps, () => M.step, id => { M.step = id; X.pin(id); }),
       group('Start again', btn('Turn every change off', () => { const s = M.step; Object.assign(M, PLAIN); if (s !== 'auto') X.pin('auto'); X.changed(); draw(); })),
       el('p', 'by', $('#ver').textContent)
