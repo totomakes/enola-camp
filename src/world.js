@@ -1,4 +1,5 @@
 // The place: ground, water, sky, forest and every object, drawn with one inked-light shader.
+import { offTree } from './waymap.js';
 import { makeBoards } from './boards.js';
 import * as THREE from 'three';
 import { PLANTS } from './plants.js';
@@ -542,7 +543,10 @@ export async function makeWorld(scene, D, tick = () => {}) {
   const cell = (c, r) =>
     (c >= N - 7 && wx(r) < -36 && firstGround(wx(c + 0.5), wx(r + 0.5), ns)) ||
     (c >= N - 3 && wx(r) < 8 && wayOut(wx(c + 0.5), wx(r + 0.5)) < 2 && ripioGround(wx(c + 0.5), wx(r + 0.5), ns)) ||
-    (c >= N - 2 && wx(r) > (wx(c) > 238 ? -9 : 2) && jestOut(wx(c + 0.5), wx(r + 0.5)) < 8 && jestGround(wx(c + 0.5), wx(r + 0.5), ns)) ||
+    (c >= N - 2 &&
+      wx(r) > (wx(c) > 238 ? -9 : 2) &&
+      jestOut(wx(c + 0.5), wx(r + 0.5)) < 8 &&
+      jestGround(wx(c + 0.5), wx(r + 0.5), ns)) ||
     (c >= N && fortGround(wx(c + 0.5), wx(r + 0.5), ns)) ||
     (c < 0 && track(wx(c + 0.5), wx(r + 0.5))[0] < 1.1 + ns(wx(c + 0.5) * 0.5, wx(r + 0.5) * 0.5) && 'd') ||
     (r >= N && relicGround(wx(c + 0.5), wx(r + 0.5), ns)) ||
@@ -1059,7 +1063,7 @@ export async function makeWorld(scene, D, tick = () => {}) {
   const grown = [],
     grow = (k, x, y, z, s, a = R() * 6.28) => {
       if (y < 1.5 && x < 54 && z < 54 && way.near(x, z, 1.15)) return;
-      if (y < 1.5 && offWay(x, z) < 0.3) return;
+      if (y < 1.5 && (offWay(x, z) < 0.3 || !offTree(k, x, z))) return;
       if (x > 80 && neck(x, z) < (/grass|clover/.test(k) ? 2.9 : 3.9)) return;
       const o = { k, x, y, z, a, s, f: 0, deck: 1 };
       grown.push(o);

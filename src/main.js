@@ -3851,7 +3851,10 @@ const world = makeWorldMap({
         : kart.race
           ? 'Finish the race first.'
           : '',
-  travel: (p, look) => mods0.go(p, look)
+  travel: (p, look) => mods0.go(p, look),
+  scene,
+  small: touch,
+  ready: k => k === 'enola' || { first, ripio: rip, jest }[k].ready
 });
 function toggleMap() {
   if (panel === 'map') return closePanel();
@@ -4676,6 +4679,7 @@ function step(dt) {
   ginger.tick(dt, go);
   finds.tick(dt, T, go);
   tinker.tick(dt, T, go);
+  if (go) world.tick(T);
   nights.tick(dt, T, go);
   extras.tick(dt, T, go);
   first.tick(dt);
