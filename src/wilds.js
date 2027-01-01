@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Build } from './models.js';
 import { crowd } from './pace.js';
+import { makeSling } from './slingshot.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z),
   cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
   sm = t => {
@@ -477,255 +478,40 @@ export function makeWilds(X) {
     X.gain(n);
   };
   // ---- the slingshot itself
-  const forkB = new Build(8111);
-  forkB.mt = 1;
-  {
-    forkB.tube(
-      [
-        [0, -0.3, 0],
-        [0, -0.12, 0],
-        [0, 0, 0]
-      ],
-      0.042,
-      0.036,
-      '#7a4b2a',
-      { per: 4 }
-    );
-    for (const s of [-1, 1]) {
-      forkB.tube(
-        [
-          [0, -0.02, 0],
-          [s * 0.07, 0.05, 0],
-          [s * 0.135, 0.14, 0],
-          [s * 0.145, 0.27, 0]
-        ],
-        0.036,
-        0.025,
-        '#8a5833',
-        { per: 5 }
-      );
-      forkB.cyl(0.034, 0.034, 0.05, '#c9402f', s * 0.145, 0.225, 0, [0, 0, 0], { seg: 12 });
-    }
-    for (let i = 0; i < 4; i++)
-      forkB.cyl(0.049, 0.049, 0.026, i % 2 ? '#e8d9b4' : '#3f8f86', 0, -0.24 + i * 0.032, 0, [0, 0, 0], { seg: 14 });
-  }
-  const fork = new THREE.Mesh(forkB.finish(0.03).geo, W.held);
-  fork.frustumCulled = false;
-  fork.visible = false;
-  fork.userData.always = true;
-  scene.add(fork);
-  const bandG = new THREE.CylinderGeometry(0.011, 0.011, 1, 8).translate(0, 0.5, 0),
-    bandMt = new THREE.MeshBasicMaterial({ color: '#3a1512' }),
-    bands = [0, 1].map(() => {
-      const m = new THREE.Mesh(bandG, bandMt);
-      m.frustumCulled = false;
-      m.visible = false;
-      scene.add(m);
-      return m;
-    });
-  // ---- what you have bought is bolted, strapped and wired onto it, and what you load is what you see
-  const bolt1 = (b, x, y, z, r = [0, 0, 0], k = 1) => {
-    b.mt = 4;
-    b.cyl(0.016 * k, 0.016 * k, 0.11 * k, '#b9b0a4', x, y, z, r, { seg: 8 });
-    const u = new THREE.Vector3(0, 0.06 * k, 0).applyEuler(new THREE.Euler(...r));
-    b.cyl(0.034 * k, 0.034 * k, 0.026 * k, '#d3cabb', x + u.x, y + u.y, z + u.z, r, { seg: 6 });
-  };
-  const ADD = {
-      bolts(b) {
-        b.mt = 4;
-        for (const s of [-1, 1]) {
-          b.box(0.064, 0.215, 0.022, '#aeb9c0', s * 0.143, 0.18, 0.036, [0, 0, s * -0.05], { bevel: 0.006, vary: 0.1 });
-          b.box(0.064, 0.215, 0.022, '#c8703a', s * 0.143, 0.18, -0.036, [0, 0, s * -0.05], {
-            bevel: 0.006,
-            vary: 0.12
-          });
-          for (const y of [0.12, 0.235]) {
-            bolt1(b, s * 0.143, y, 0.045, [Math.PI / 2, 0, 0], 1.1);
-            bolt1(b, s * 0.143, y, -0.045, [-Math.PI / 2, 0, 0], 1.1);
-          }
-          b.cyl(0.05, 0.05, 0.055, '#e2b04a', s * 0.146, 0.29, 0, [0, 0, 0], { seg: 6 });
-          b.cyl(0.03, 0.03, 0.03, '#8f99a0', s * 0.146, 0.325, 0, [0, 0, 0], { seg: 12 });
-          b.box(0.11, 0.045, 0.02, '#8f99a0', s * 0.075, 0.05, 0.04, [0, 0, s * 0.78], { bevel: 0.006 });
-        }
-        b.cyl(0.05, 0.05, 0.05, '#9aa3a8', 0, -0.06, 0, [0, 0, 0], { seg: 18 });
-        b.cyl(0.054, 0.054, 0.018, '#c8862f', 0, -0.285, 0, [0, 0, 0], { seg: 18 });
-        bolt1(b, 0, -0.06, 0.055, [Math.PI / 2, 0, 0], 0.9);
-        b.mt = 8;
-        for (let i = 0; i < 4; i++)
-          b.add(
-            new THREE.TorusGeometry(0.05, 0.011, 6, 16).rotateX(Math.PI / 2).toNonIndexed(),
-            '#26242a',
-            [0, -0.215 + i * 0.023, 0],
-            [(R() - 0.5) * 0.2, 0, (R() - 0.5) * 0.2],
-            [1, 1, 1]
-          );
-      },
-      triple(b) {
-        b.mt = 2;
-        b.tube(
-          [
-            [-0.2, 0.285, -0.01],
-            [0, 0.31, -0.02],
-            [0.2, 0.285, -0.01]
-          ],
-          0.019,
-          0.019,
-          '#e0b23c',
-          { per: 5 }
-        );
-        for (const s of [-1, 0, 1]) {
-          b.mt = 7;
-          b.cyl(
-            0.03,
-            0.022,
-            0.03,
-            ['#d8402f', '#f0b83a', '#3f9a94'][s + 1],
-            s * 0.1,
-            0.315 - Math.abs(s) * 0.007,
-            -0.015,
-            [0, 0, 0],
-            { seg: 14 }
-          );
-          b.mt = 5;
-          for (let i = 0; i < 2; i++)
-            b.add(
-              new THREE.TorusGeometry(0.03, 0.008, 5, 12).toNonIndexed(),
-              '#e8d9b4',
-              [s * 0.195, 0.285 + i * 0.012, 0],
-              [0, Math.PI / 2, 0],
-              [1, 1, 1]
-            );
-        }
-        for (const s of [-1, 1]) {
-          b.mt = 1;
-          b.blob(0.03, ['#3f9a94', '', '#d8402f'][s + 1], s * 0.225, 0.285, -0.01, [1, 1, 1], { vary: 0 });
-          b.mt = 6;
-          b.tube(
-            [
-              [s * 0.225, 0.28, -0.01],
-              [s * 0.25, 0.2, 0.01],
-              [s * 0.235, 0.12, 0.02]
-            ],
-            0.006,
-            0.004,
-            '#e8d9b4',
-            { per: 3 }
-          );
-          b.add(
-            new THREE.ConeGeometry(0.022, 0.1, 6).toNonIndexed(),
-            ['#3f9a94', '', '#d8402f'][s + 1],
-            [s * 0.235, 0.08, 0.02],
-            [Math.PI, 0, 0],
-            [1, 1, 0.3]
-          );
-        }
-      },
-      ember(b) {
-        b.mt = 4;
-        b.cyl(0.052, 0.046, 0.11, '#6a5a50', 0, -0.13, 0.078, [0, 0, 0], { seg: 18, vary: 0.12 });
-        for (const y of [-0.18, -0.08])
-          b.add(
-            new THREE.TorusGeometry(0.052, 0.007, 5, 18).rotateX(Math.PI / 2).toNonIndexed(),
-            '#a8623a',
-            [0, y, 0.078],
-            [0, 0, 0],
-            [1, 1, 1]
-          );
-        b.mt = 1;
-        for (let i = 0; i < 7; i++)
-          b.blob(
-            0.018,
-            i % 2 ? '#ff7a1e' : '#ffc04a',
-            Math.cos(i * 0.9) * 0.03,
-            -0.075 + (i % 3) * 0.006,
-            0.078 + Math.sin(i * 0.9) * 0.03,
-            [1, 0.8, 1],
-            { glow: 1.3, vary: 0 }
-          );
-        for (let i = 0; i < 5; i++) {
-          const a = -0.9 + i * 0.45;
-          b.blob(
-            0.011,
-            '#ff8a2a',
-            Math.sin(a) * 0.05,
-            -0.135 + (i % 2) * 0.03,
-            0.078 + Math.cos(a) * 0.05,
-            [1, 1.5, 0.6],
-            { glow: 1.3, vary: 0 }
-          );
-        }
-        b.mt = 4;
-        b.beam([0, -0.03, 0.035], [0, -0.085, 0.11], 0.006, '#3a3430', { seg: 5 });
-        b.beam([0, -0.19, 0.03], [0, -0.19, 0.08], 0.008, '#3a3430', { seg: 5 });
-      }
-    },
-    LOOT = {
-      seed: b => {
-        b.mt = 1;
-        b.blob(0.045, '#ffd98a', 0, 0, 0, [1, 1, 1], { glow: 0.8, vary: 0 });
-      },
-      bolts: b => bolt1(b, 0, -0.02, 0, [0, 0, 0], 1.15),
-      ember: b => {
-        b.mt = 1;
-        b.blob(0.045, '#ff7a1e', 0, 0, 0, [1, 1, 1], { glow: 1.4, vary: 0 });
-        b.blob(0.03, '#ffe08a', 0, 0.012, 0.018, [1, 1, 1], { glow: 1.6, vary: 0 });
-      }
-    };
-  const part = (f, n) => {
-      const b = new Build(n);
-      f(b);
-      const m = new THREE.Mesh(b.finish(0.03).geo, W.held);
-      m.frustumCulled = false;
-      m.visible = false;
-      m.userData.always = true;
-      scene.add(m);
-      return m;
-    },
-    adds = Object.fromEntries(Object.entries(ADD).map(([k, f], i) => [k, part(f, 8120 + i)])),
-    loot = Object.fromEntries(
-      Object.entries(LOOT).map(([k, f], i) => [k, [0, 1, 2].map(j => part(f, 8130 + i * 3 + j))])
-    ),
-    pouch = part(b => {
-      b.mt = 5;
-      b.add(
-        new THREE.SphereGeometry(0.07, 16, 8, 0, TAU, 0, 1.25).rotateX(-Math.PI / 2).toNonIndexed(),
-        '#8a4f2a',
-        [0, 0, -0.045],
-        [0, 0, 0],
-        [1.35, 0.8, 1]
-      );
-      b.mt = 1;
-      for (const s of [-1, 1]) b.blob(0.014, '#d9b25a', s * 0.078, 0, -0.005, [1, 1, 1], { vary: 0 });
-    }, 8119);
   const has = { bolts: () => X.bolts(), triple: () => use('triple'), ember: () => use('ember') },
-    kind = () => (has.bolts() ? 'bolts' : has.ember() ? 'ember' : 'seed');
+    kind = () => (has.bolts() ? 'bolts' : has.ember() ? 'ember' : fit('sl-marbles') ? 'marble' : 'seed'),
+    fit = id => (has[id] ? has[id]() : X.kit(id)),
+    hands = () => X.hands();
+  const sling = makeSling({ scene, W, kids, me, small, has: fit, busy: hands });
   const boltS = new Build(8118);
-  bolt1(boltS, 0, -0.03, 0, [0, 0, 0], 2.1);
+  boltS.mt = 4;
+  boltS.cyl(0.02, 0.02, 0.13, '#b9b0a4', 0, -0.02, 0, [0, 0, 0], { seg: 8 });
+  boltS.cyl(0.042, 0.042, 0.034, '#d3cabb', 0, 0.05, 0, [0, 0, 0], { seg: 6 });
   const seedB = new Build(8112);
   seedB.mt = 1;
-  seedB.blob(0.1, '#ffd98a', 0, 0, 0, [1, 1, 1], { glow: 1, vary: 0 });
+  seedB.blob(0.05, '#ffd98a', 0, 0, 0, [1, 1, 1], { glow: 1, vary: 0 });
   const SN = 12,
     seedM = inst(seedB, SN),
     boltM = inst(boltS, SN),
     shots = Array.from({ length: SN }, () => ({ on: 0, p: V(), v: V(), t: 0, e: 0 }));
   let si = 0;
-  const HIP = { cat: [0.62, 0.1, 0.1, 1.35], fox: [0.62, 0.1, 0.1, 1.35], gas: [0.62, 0.1, 0.1, 1.35] },
-    q3 = new THREE.Quaternion();
   let new1 = 0,
-    glow = null;
+    sight = null,
+    sightT = 0,
+    sightK = 0,
+    bellT = 0,
+    later = null;
   const own = id => (G().gear || []).includes(id),
     use = id => own(id) && !(G().off || []).includes(id),
     S = { k: 0, pull: 0, held: false, cool: 0, hits: 0, last: '' };
-  const handL = V(),
-    handR = V(),
-    hand = (i, out) => {
-      const k = kids.kid;
-      if (!k) return out.copy(me.p);
-      k.m.updateMatrixWorld();
-      const J = k.R.J[i],
-        e = k.R.E[i === 7 ? 'tipL' : 'tipR'];
-      return out.copy(J).lerp(e, 0.55).applyMatrix4(k.R.bones[i]).applyMatrix4(k.m.matrixWorld);
-    };
+  const hand = (i, out) => {
+    const k = kids.kid;
+    if (!k) return out.copy(me.p);
+    k.m.updateMatrixWorld();
+    const J = k.R.J[i],
+      e = k.R.E[i === 7 ? 'tipL' : 'tipR'];
+    return out.copy(J).lerp(e, 0.55).applyMatrix4(k.R.bones[i]).applyMatrix4(k.m.matrixWorld);
+  };
   // everything a seed can hit, nearest first. help: how generous the aim is
   function* marks() {
     for (const o of pots) if (o.ok && o.back <= 0) yield [o.c, 0.36 * o.s, () => smash(o)];
@@ -947,6 +733,7 @@ export function makeWilds(X) {
     get trial() {
       return trial;
     },
+    sling,
     get aimK() {
       return camK;
     },
@@ -981,6 +768,14 @@ export function makeWilds(X) {
     },
     // the seed goes exactly where the ring on the screen is, with a little help when you are close
     fire() {
+      const a = this.look(),
+        full = S.pull > 0.9;
+      this.send(a);
+      if (full && fit('sl-peg')) later = { t: 0.13, a };
+      S.cool = fit('sl-tape') ? 0.11 : 0.22;
+    },
+    // what the ring is on
+    look() {
       const o = X.eye(),
         d = X.dir();
       let far = 62,
@@ -993,7 +788,7 @@ export function makeWilds(X) {
         }
       }
       let aim = o.clone().addScaledVector(d, far),
-        best = (X.touch ? 0.075 : 0.032) * (X.paint() ? 1.9 : 1),
+        best = (X.touch ? 0.075 : 0.032) * (X.paint() ? 1.9 : 1) * (fit('sl-sight') ? 1.5 : 1),
         prey = null;
       for (const [p, r, , ob, prop] of marks()) {
         const l = tmp.copy(p).sub(o).dot(d);
@@ -1006,11 +801,13 @@ export function makeWilds(X) {
           goal = p.clone();
         }
       }
-      const from = hand(7, V());
-      from.y += 0.25;
-      const n = use('triple') ? 3 : 1,
+      return { aim, goal, prey };
+    },
+    send({ aim, goal, prey }) {
+      const from = sling.muzzle(V()),
+        n = use('triple') ? 3 : 1,
         dist = from.distanceTo(aim),
-        T = dist / SPEED,
+        T = dist / (SPEED * (fit('sl-bands') ? 1.35 : 1)),
         v = aim.clone().sub(from).divideScalar(Math.max(T, 0.01));
       v.y += 0.5 * G0 * T;
       for (let i = 0; i < n; i++) {
@@ -1021,12 +818,36 @@ export function makeWilds(X) {
         s.v.copy(v).applyAxisAngle(UP, (i === 0 ? 0 : i === 1 ? 1 : -1) * 0.055);
         s.e = use('ember') ? 1 : 0;
         s.b = has.bolts() ? 1 : 0;
-        s.goal = i ? null : goal;
+        s.hop = fit('sl-marbles') ? 1 : 0;
+        s.c = fit('sl-tape') ? PC[(pn + i) % 6] : null;
+        s.goal = i || !goal ? null : goal.clone();
         s.prey = i ? null : prey;
       }
-      S.cool = 0.22;
+      if (fit('sl-tape')) pn++;
       snd.flap(0.25);
       snd.note(9, 0.035, 0.25);
+    },
+    // a marble goes on to whatever is close by
+    bounce(s, was) {
+      let to = null,
+        bd = 64;
+      for (const [p, , , ob] of marks()) {
+        const d = p.distanceToSquared(s.p);
+        if (d > 0.5 && d < bd && !(was && ob === was)) {
+          bd = d;
+          to = p;
+          s.prey = ob || null;
+        }
+      }
+      if (!to) return;
+      const T = Math.max(0.16, Math.sqrt(bd) / 26);
+      s.on = 1;
+      s.hop = 0;
+      s.t = 0;
+      s.goal = to.clone();
+      s.v.copy(to).sub(s.p).divideScalar(T);
+      s.v.y += 0.5 * G0 * T;
+      snd.tink(0.5);
     },
     pick() {
       return S.held;
@@ -1035,12 +856,46 @@ export function makeWilds(X) {
       const g = G();
       S.cool = Math.max(0, S.cool - dt);
       if (S.held && !can()) this.release(false);
-      S.pull += ((S.held ? 1 : 0) - S.pull) * damp(S.held ? (1 / DRAW) * 2.6 : 30, dt);
+      S.pull += ((S.held ? 1 : 0) - S.pull) * damp(S.held ? (fit('sl-bands') ? 1.45 : 1) * (1 / DRAW) * 2.6 : 30, dt);
       S.k += ((S.held || S.cool > 0 || new1 > 0 ? 1 : 0) - S.k) * damp(11, dt);
       camK += ((S.held ? 1 : X.busy() ? 0.5 : 0) - camK) * damp(S.held ? 9 : 4, dt);
       me.aim = S.held || S.cool > 0.05 || new1 > 0.1 || X.busy();
       me.pull = S.held ? sm(S.pull) : 0;
       if (bankT > 0 && (bankT -= dt) <= 0) X.store();
+      if (later && (later.t -= dt) <= 0) {
+        if (can()) this.send(later.a);
+        later = null;
+      }
+      // the sight shows what you would hit
+      if (S.held && fit('sl-sight')) {
+        if ((sightT -= dt) <= 0) {
+          sightT = 0.07;
+          const a = this.look();
+          if (a.goal) sight = { p: sight ? sight.p : a.goal.clone(), to: a.goal };
+          else sight && (sight.to = null);
+        }
+      } else if (sight) sight.to = null;
+      if (sight) {
+        if (sight.to) sight.p.lerp(sight.to, damp(20, dt));
+        sightK += ((sight.to ? 1 : 0) - sightK) * damp(12, dt);
+        if (!sight.to && sightK < 0.02) sight = null;
+      }
+      // the bell knows when something hidden is near
+      if (go && kids.on && (bellT -= dt) <= 0) {
+        bellT = 0.5;
+        if (fit('sl-bell')) {
+          let d = 20;
+          eyes.forEach((o, i) => {
+            if (!(g.eyes || []).includes(i)) d = Math.min(d, o.p.distanceTo(me.p));
+          });
+          for (const p of X.lost()) d = Math.min(d, p.distanceTo(me.p));
+          if (d < 20) {
+            snd.tink(0.25 + 0.5 * (1 - d / 20));
+            sling.hang['sl-bell'].v.add(tmp.set(R() - 0.5, 0.4, R() - 0.5).multiplyScalar(1.6));
+            bellT = 0.35 + (d / 20) * 1.9;
+          }
+        }
+      }
       // seeds in the air
       shots.forEach((s, i) => {
         if (s.on) {
@@ -1076,8 +931,10 @@ export function makeWilds(X) {
               S.hits++;
               if (X.paint()) splat(s.p);
               lastV.copy(s.v).setY(0).normalize();
+              const was = s.prey;
               hit();
               X.near(s.p, 1);
+              if (s.hop) this.bounce(s, was);
               break;
             }
             const y = W.heightAt(s.p.x, s.p.z),
@@ -1326,92 +1183,8 @@ export function makeWilds(X) {
     },
     // after the kids have moved: the fork sits in the left hand, the bands run to the right one
     show(dt) {
-      const k = kids.kid,
-        vis = kids.on && k && k.m.visible,
-        on = vis && S.k > 0.02;
-      glow = null;
-      for (const id in adds) adds[id].visible = false;
-      for (const id in loot) for (const m of loot[id]) m.visible = false;
-      pouch.visible = false;
-      for (const b of bands) b.visible = on;
-      fork.visible = vis;
-      if (!vis) return;
-      const B = has.bolts(),
-        T3 = has.triple();
-      if (on) {
-        hand(7, handL);
-        hand(10, handR);
-        const u = kids.tall * 1.12 * sm(S.k) * (1 + 0.22 * sm(new1));
-        q.setFromEuler(new THREE.Euler(me.pitch, me.yaw, 0, 'YXZ'));
-        if (new1 > 0) {
-          new1 -= dt * 0.55;
-          q.multiply(q3.setFromAxisAngle(UP, sm(1 - new1) * TAU));
-        }
-        fork.position.copy(handL).add(tmp.set(0, 0.1 * u, 0).applyQuaternion(q));
-        fork.quaternion.copy(q);
-        fork.scale.setScalar(u);
-        bandMt.color.set(B ? '#17181c' : '#3a1512');
-        const ends = V(0, 0.2, 0.1 + Math.sin(S.cool * 60) * 0.03 * S.cool * 4)
-          .multiplyScalar(u)
-          .applyQuaternion(q)
-          .add(fork.position);
-        if (S.held) ends.lerp(handR, sm(S.pull));
-        [-1, 1].forEach((s, i) => {
-          const a = tmp
-              .set(s * 0.145, 0.235, 0)
-              .multiplyScalar(u)
-              .applyQuaternion(q)
-              .add(fork.position),
-            e = t2.copy(ends).sub(a),
-            m = bands[i],
-            w = u * (B ? 2.1 : T3 ? 1.5 : 1);
-          m.position.copy(a);
-          m.scale.set(w, e.length(), w);
-          m.quaternion.setFromUnitVectors(UP, e.normalize());
-        });
-        pouch.visible = true;
-        pouch.position.copy(ends);
-        pouch.quaternion.copy(q);
-        pouch.scale.setScalar(u * (T3 ? 0.95 : 0.7));
-        if (S.held || new1 > 0) {
-          const list = loot[kind()],
-            n = T3 ? 3 : 1,
-            a = sm(S.pull * 3 + new1 * 3);
-          for (let i = 0; i < n; i++) {
-            const m = list[i];
-            m.visible = true;
-            m.position.copy(ends).add(
-              tmp
-                .set((i - (n - 1) / 2) * 0.075, i === 1 || n === 1 ? 0.02 : 0, -0.035)
-                .multiplyScalar(u)
-                .applyQuaternion(q)
-            );
-            m.quaternion.copy(q).multiply(q3.setFromEuler(new THREE.Euler(-Math.PI / 2, i * 1.3, 0)));
-            m.scale.setScalar(u * a);
-          }
-        }
-      } else {
-        /* pushed through the belt on the left, where the other hand can find it */ k.m.updateMatrixWorld();
-        const J = k.R.J[0];
-        m4.compose(
-          tmp.set(J.x + HIP[k.id][0], J.y + HIP[k.id][1], J.z + HIP[k.id][2]),
-          q.setFromEuler(new THREE.Euler(0.1, HIP[k.id][3], -0.32)),
-          t2.setScalar(1.28 * (1 - sm(S.k * 20)))
-        )
-          .premultiply(k.R.bones[0])
-          .premultiply(k.m.matrixWorld)
-          .decompose(fork.position, fork.quaternion, fork.scale);
-      }
-      for (const id in adds)
-        if (has[id]()) {
-          const m = adds[id];
-          m.visible = true;
-          m.position.copy(fork.position);
-          m.quaternion.copy(fork.quaternion);
-          m.scale.copy(fork.scale);
-        }
-      if (has.ember())
-        glow = V(0, -0.07, 0.08).multiply(fork.scale).applyQuaternion(fork.quaternion).add(fork.position);
+      if (new1 > 0) new1 = Math.max(0, new1 - dt * 0.55);
+      sling.show(dt, S, kind(), use('triple') ? 3 : 1, new1);
     },
     // bought something for it: hold it up once and let it turn
     parade() {
@@ -1423,10 +1196,10 @@ export function makeWilds(X) {
       return new1;
     },
     get forkAt() {
-      return fork.position;
+      return sling.fork.position;
     },
     get forkQ() {
-      return fork.quaternion;
+      return sling.fork.quaternion;
     },
     draw(dot, T) {
       const g = G(),
@@ -1444,8 +1217,12 @@ export function makeWilds(X) {
       for (const s of shots)
         if (s.on) {
           const n = s.e ? 11 : 6;
+          if (s.c)
+            for (let i = 0; i < 16 && i * 0.006 <= s.t; i++)
+              dot(tmp.copy(s.p).addScaledVector(s.v, -i * 0.006), 0.34 * (1 - i / 17), ...s.c, 0.8 * (1 - i / 16));
           for (let i = 0; i < n; i++) {
             const u = i / n;
+            if (i * 0.009 > s.t) break;
             tmp.copy(s.p).addScaledVector(s.v, -i * 0.009);
             if (s.e)
               tmp.add(
@@ -1458,13 +1235,32 @@ export function makeWilds(X) {
             else dot(tmp, 0.75 - i * 0.12, 1, 0.85, 0.5, 0.8 - i * 0.14);
           }
         }
+      if (sight && sightK > 0.02)
+        for (let i = 0; i < 20; i++) {
+          const a = (i / 20) * TAU + T * 1.6,
+            r = 0.34 + 0.25 * (1 - sightK);
+          t2.subVectors(me.p, sight.p).setY(0).normalize();
+          dot(
+            tmp.set(
+              sight.p.x - t2.z * Math.cos(a) * r,
+              sight.p.y + Math.sin(a) * r,
+              sight.p.z + t2.x * Math.cos(a) * r
+            ),
+            0.13,
+            1,
+            0.8,
+            0.3,
+            0.9 * sightK
+          );
+        }
+      const glow = sling.glow;
       if (glow) {
-        dot(glow, 0.42 + Math.sin(T * 11) * 0.05, 1, 0.5, 0.14, 0.55);
+        dot(glow, 0.2 + Math.sin(T * 11) * 0.025, 1, 0.5, 0.14, 0.5);
         for (let i = 0; i < 3; i++) {
           const u = (T * 0.7 + i / 3) % 1;
           dot(
-            tmp.copy(glow).add(t2.set(Math.sin(T * 3 + i * 2) * 0.04, u * 0.3, Math.cos(T * 2.6 + i) * 0.04)),
-            0.1 * (1 - u),
+            tmp.copy(glow).add(t2.set(Math.sin(T * 3 + i * 2) * 0.015, u * 0.16, Math.cos(T * 2.6 + i) * 0.015)),
+            0.05 * (1 - u),
             1,
             0.6,
             0.2,

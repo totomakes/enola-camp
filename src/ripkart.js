@@ -25,6 +25,7 @@ import { trail, along, TRAIL, HALFW, RIP, LAP, LHW, wayOut } from './ripiomap.js
 import { trashTrack, trashArch, trashRamp, trashStunts, bankAt } from './trash.js';
 import { scrap } from './letters.js';
 import { LOOKS, PARTS, TREAD, BROLLY } from './kartlooks.js';
+import { BODIES, KITS, MOVING, WHEELS, NOSE, bodyOf, figures, fitted, slotOf, column } from './karts.js';
 
 const FIRE = {
   plain: [1, 0.52, 0.12],
@@ -189,7 +190,8 @@ export function makeKart(X, rip) {
     o1 = {},
     q1 = new THREE.Quaternion(),
     e1 = new THREE.Euler();
-  const part = id => X.part(id),
+  let fit = {};
+  const part = id => fit[slotOf(id)] === id,
     thud = v => snd.stomp(Math.min(1, v) * 0.55),
     st = () => {
       const r = G().rip;
@@ -692,6 +694,10 @@ export function makeKart(X, rip) {
   const hull = id =>
       make(b => {
         const L = LOOKS[id] || LOAN[id];
+        if (BODIES[id]) {
+          BODIES[id].add(b);
+          return column(b, BODIES[id].sw, BODIES[id].seat[1] - 0.06);
+        }
         shell(b, ...L.body, L.body[4] ?? (id === 'plain' || id === 'wisp' ? 1 : 0));
         if (L.add) {
           b.mt = 4;
@@ -701,13 +707,20 @@ export function makeKart(X, rip) {
     who = () => (kids.on ? kids.id : 'wisp');
   let worn = 'plain',
     lidK = 0;
+  // how it drives now: speed, grip, hop, juice
+  let F = [1, 1, 1, 1],
+    rolls = '';
   const bought = {},
-    lk = () => LOOKS[worn] || LOAN[worn],
-    rig = id => !!(G().rip?.rigs || []).includes(id) && !(G().off || []).includes(id),
+    spare = {},
+    std = [];
+  const lk = () => BODIES[worn] || LOOKS[worn] || LOAN[worn],
+    bd = () => bodyOf(worn),
+    rig = part,
     want = () => {
       const r = G().rip,
         w = who();
       if (lent >= 0) return SPOTS[lent].id;
+      if (r && r.body && BODIES[r.body] && (r.bodies || []).includes(r.body)) return r.body;
       return r && (r.karts || []).includes(w) && !r.plain ? w : 'plain';
     };
   function refit() {
@@ -719,40 +732,104 @@ export function makeKart(X, rip) {
       A.skin = hull(id);
       A.body.add(A.skin);
     }
-    for (const k of ['mango', 'soup', 'horn', 'springs']) {
-      const on = k === 'springs' ? rig(k) : part(k);
-      if (on && !bought[k]) A.body.add((bought[k] = make(PARTS[k], 7020)));
-      if (bought[k]) bought[k].visible = on;
+    fit = fitted(G(), X.part);
+    F = figures(worn, lk(), Object.values(fit)).k;
+    const at = bd().at;
+    A.sw.position.fromArray(bd().sw);
+    for (const k of [
+      'mango',
+      'soup',
+      'horn',
+      'springs',
+      'kettle',
+      'soda',
+      'plough',
+      'cone',
+      'wing',
+      'flask',
+      'brolly',
+      'kite',
+      'mills'
+    ]) {
+      const on = part(k),
+        s = k === 'horn' ? 'horn' : slotOf(k);
+      if (on && !bought[k]) A.body.add((bought[k] = fix(k)));
+      const g = bought[k];
+      if (!g) continue;
+      g.visible = on;
+      const [x, y, z, wide] = (s === 'front' && NOSE[worn]) || at[s] || [0, 0, 0];
+      g.position.set(x, y + (k === 'brolly' && worn === 'gas' ? 0.42 : 0), z);
+      g.scale.x = wide || 1;
     }
-    {
-      const on = part('tyres');
-      if (on && !bought.tyres)
-        bought.tyres = [2, 3].map(j => {
-          const m = make(b => TREAD(b, A.wh[j].R), 7021);
-          A.wh[j].w.add(m);
-          return m;
-        });
-      if (bought.tyres)
-        for (const j of [2, 3]) {
-          bought.tyres[j - 2].visible = on;
-          A.wh[j].m.visible = !on;
-        }
-    }
-    {
-      const on = rig('brolly');
-      if (on && !bought.brolly) {
-        const g = new THREE.Group(),
-          t = make(BROLLY.top, 7022);
-        t.position.set(0, 2.78, -1.0);
-        g.add(make(BROLLY.pole, 7023), t);
-        g.lid = t;
-        A.body.add((bought.brolly = g));
+    for (const [k, slot, on] of [
+      ['shelf', 'tank', fit.tank && (BODIES[worn] || fit.tank !== 'mango')],
+      ['hook', 'horn', fit.front === 'horn' && BODIES[worn]]
+    ]) {
+      if (on && !bought[k]) A.body.add((bought[k] = make(KITS[k], 7029)));
+      if (bought[k]) {
+        bought[k].visible = !!on;
+        bought[k].position.fromArray(at[slot] || [0, 0, 0]);
       }
-      if (bought.brolly) {
-        bought.brolly.visible = on;
-        bought.brolly.position.y = worn === 'gas' ? 0.42 : 0;
-      }
     }
+    shoe();
+  }
+  // a bought part: most just sit there, three of them have something that moves
+  function fix(k) {
+    if (PARTS[k]) return make(PARTS[k], 7020);
+    const g = new THREE.Group();
+    if (k === 'brolly') {
+      g.lid = make(BROLLY.top, 7022);
+      g.lid.position.set(0, 2.78, -1.0);
+      g.add(make(BROLLY.pole, 7023), g.lid);
+    } else if (k === 'kite') {
+      g.fly = make(MOVING.kite, 7024);
+      g.fly.position.set(0.3, 1.95, -1.26);
+      g.add(make(KITS.kite, 7025), g.fly);
+    } else if (k === 'mills') {
+      const m = make(MOVING.mill, 7026);
+      g.add(make(MOVING.sticks, 7027));
+      g.spin = [-1, 1].map(e => {
+        const q = e < 0 ? m : new THREE.Mesh(m.geometry, W.lit);
+        q.castShadow = true;
+        q.userData.always = q.userData.casts = true;
+        q.position.set(e * 0.6, 1.62, -1.03);
+        g.add(q);
+        return q;
+      });
+    } else g.add(make(KITS[k], 7028));
+    return g;
+  }
+  // wheels. Each kart has its own, until you put others on
+  function shoe() {
+    const own = bd().wheels,
+      kind = fit.wheels || own || 'std',
+      key = worn + kind;
+    if (key === rolls) return;
+    rolls = key;
+    const T = (kind === own || !bd().wide) && bd().track ? bd().track : [0.68, 0.74, 0.72, -0.66];
+    A.wh.forEach((h, j) => {
+      const k = kind === 'tyres' && j < 2 ? 'std' : kind,
+        D = WHEELS[k],
+        R = D ? D.R[j] : j < 2 ? tyreF[j] : tyreB[j - 2],
+        q = ((spare[k] ||= [])[j] ||=
+          k === 'std'
+            ? { m: std[j] }
+            : {
+                m: make(
+                  k === 'tyres' ? b => TREAD(b, R) : b => on(b, [0, 0, 0], [0, Math.PI / 2, 0], () => D.make(b, R, j)),
+                  7030 + j
+                ),
+                f: D && D.still && make(b => D.still(b, R), 7034)
+              });
+      h.w.clear();
+      h.w.add((h.m = q.m));
+      if (q.f) h.w.add(q.f);
+      h.R = R;
+      h.w.position.set((j % 2 ? 1 : -1) * T[j < 2 ? 0 : 2], R, T[j < 2 ? 1 : 3]);
+    });
+    const wide = !!bd().wide && kind !== own;
+    if (wide && !bought.wide) A.body.add((bought.wide = make(bd().wide, 7035)));
+    if (bought.wide) bought.wide.visible = wide;
   }
   function car(i) {
     const root = new THREE.Group(),
@@ -814,6 +891,7 @@ export function makeKart(X, rip) {
   }
   const A = car(0),
     B = car(1);
+  A.wh.forEach((w, j) => (std[j] = w.m));
   // ---- on the road: plates that push, planks to jump from, tyres to scatter
   const plates = [],
     ramps = [],
@@ -1129,7 +1207,7 @@ export function makeKart(X, rip) {
     lookK = 0,
     fov = 0;
   const juice = v => (tank = cl(tank + v)),
-    top0 = () => MAX * (part('mango') ? 1.07 : 1) * (lk().top || 1) * 1.3;
+    top0 = () => MAX * (part('mango') ? 1.07 : 1) * (lk().top || 1) * F[0] * 1.3;
   const dust = [];
   let di = 0;
   for (let i = 0; i < 46; i++) dust.push({ t: 1, p: V(), v: V(), s: 1, c: 0 });
@@ -1280,7 +1358,7 @@ export function makeKart(X, rip) {
   const spring = (K, dt) => {
     K.sv += (-K.sq * 120 - K.sv * 13) * dt;
     K.sq = cl(K.sq + K.sv * dt, -0.16, 0.1);
-    K.boost = Math.max(0, K.boost - dt / (K.i ? 1 : (part('soup') ? 1.5 : 1) * (lk().push || 1)));
+    K.boost = Math.max(0, K.boost - dt / (K.i ? 1 : (part('soup') ? 1.5 : 1) * (lk().push || 1) * F[3]));
   };
   // high on the planks of a banked bend you may keep your foot down
   const onBank = K => K.y > W.heightAt(K.x, K.z) + 0.16 && !K.air;
@@ -1357,7 +1435,7 @@ export function makeKart(X, rip) {
       on = sm(1 - (Math.abs(l) - LHW) / (race ? 6 : 3)) * sm((1.5 - off) / 0.6);
     // only leaning on the edge for a good while lets you off the road, never in a race
     const out = Math.abs(l) > inn - 0.2 && ix * l * way < -0.0 && Math.abs(ix) > 0.5;
-    K.lo = out && !race ? (K.lo || 0) + dt : Math.max(0, (K.lo || 0) - dt * 0.7);
+    K.lo = out && !race ? (K.lo || 0) + dt : Math.max(0, (K.lo || 0) - dt * (K.lo > 1.3 ? 0.7 : 4));
     if (K.lo > 1.3) K.lo = Math.max(K.lo, 2.6);
     K.free = K.lo > 1.3;
     if (K.free || on <= 0) {
@@ -1457,7 +1535,7 @@ export function makeKart(X, rip) {
     const gulp = sip && !sipKey;
     sipKey = sip;
     coilK += ((K.air && K.hopd ? 1 : 0) - coilK) * damp(K.air && K.hopd ? 30 : 9, dt);
-    juice(dt / 16);
+    juice((dt / 16) * F[3]);
     if (K.lp) {
       hopKey = hop;
       loopRide(K, dt);
@@ -1477,7 +1555,7 @@ export function makeKart(X, rip) {
       f = sm(Math.abs(K.v) / 6) * Math.sign(K.v || 1);
     // the road is being put together up ahead: it lets you in when the yard stands
     const cap = !rip.ready && K.x > 112 ? cl((137 - K.x) * 0.75, 0, MAX) : 99,
-      top = Math.min(cap, MAX * (part('mango') ? 1.07 : 1) * (lk().top || 1) * (1 + 0.42 * bs));
+      top = Math.min(cap, MAX * (part('mango') ? 1.07 : 1) * (lk().top || 1) * F[0] * (1 + 0.42 * bs));
     if (go && K.x > 50 && !rip.ready) {
       rip.load();
       rip.hurry();
@@ -1491,7 +1569,7 @@ export function makeKart(X, rip) {
       } else if (!K.air) {
         // the mattress spring under the crate lets go. Ginger's are stronger
         const big = rig('springs');
-        K.vy = big ? 6.1 : 4.1;
+        K.vy = Math.min(7.4, (big ? 6.1 : 4.1) * F[2]);
         K.air = 0.001;
         K.hopd = true;
         K.y += 0.03;
@@ -1552,17 +1630,17 @@ export function makeKart(X, rip) {
     // a hard turn eases it off by itself, so a bend taken flat out is slow, not a crash: drifting keeps the speed
     if (!K.dr && !K.air && Math.abs(K.st) > 0.55) {
       const bank = built && onBank(K),
-        lim = (part('tyres') ? 12 : 10.8) + (bank ? 3.4 : 0);
+        lim = (part('tyres') ? 12 : 10.8) * F[1] + (bank ? 3.4 : 0);
       if (K.v > lim) K.v += (lim - K.v) * damp((3.4 * (Math.abs(K.st) - 0.55)) / 0.45, dt);
     }
     const rate = K.dr
       ? K.dr * 1.25 + K.st * 1.15
-      : K.st * (2.35 - 0.55 * sm(Math.abs(K.v) / MAX)) * (part('tyres') ? 1.2 : 1) * (lk().grip || 1);
+      : K.st * (2.35 - 0.55 * sm(Math.abs(K.v) / MAX)) * (part('tyres') ? 1.2 : 1) * (lk().grip || 1) * F[1];
     K.rv += (rate * f * (K.air ? 0.6 : 1) - K.rv) * damp(K.dr ? 7 : 11, dt);
     const hp = (X.help() && !race && helpWoods(K, ix, dt)) || (helpOn() ? help(K, ix, dt) : null);
     K.h += hp ? (hp.y - K.rv * hp.p) * dt : -K.rv * dt;
     if (K.dr) K.ch += dt * (0.75 + 0.5 * Math.max(0, K.st * K.dr));
-    K.a += wrap(K.h - K.a) * damp(K.air ? 0.6 : K.dr ? 3.1 : 12, dt);
+    K.a += wrap(K.h - K.a) * damp(K.air ? 0.6 : K.dr ? 3.1 : 12 * Math.min(1, F[1] ** 2), dt);
     K.x += Math.sin(K.a) * K.v * dt;
     K.z += Math.cos(K.a) * K.v * dt;
     funnel(K, dt);
@@ -1626,7 +1704,7 @@ export function makeKart(X, rip) {
     spring(K, dt);
     knock(K, dt);
     pads(K);
-    K.roll0 += ((K.dr ? -K.dr * 0.1 : -K.rv * 0.035) * f - K.roll0) * damp(6, dt);
+    K.roll0 += ((K.dr ? -K.dr * 0.1 : -K.rv * 0.035) * bd().lean * f - K.roll0) * damp(6, dt);
     K.dist = (K.dist || 0) + K.v * dt;
     if (!K.air && K.v > 4) {
       K.pf = (K.pf || 0) + dt * (K.dr ? 26 : 5 + bs * 14);
@@ -2024,7 +2102,7 @@ export function makeKart(X, rip) {
     }
     const at = t.A.currentTime,
       v = Math.abs(A.v),
-      rev = 42 + v * 5.4 + (A.boost > 0 ? 16 : 0) + (A.air ? 18 : 0);
+      rev = (42 + v * 5.4 + (A.boost > 0 ? 16 : 0) + (A.air ? 18 : 0)) * bd().rev;
     eng.g.gain.setTargetAtTime(k * (0.05 + v * 0.0022), at, 0.08);
     eng.f.frequency.setTargetAtTime(320 + v * 55 + (A.boost > 0 ? 500 : 0), at, 0.08);
     for (const [o, m] of eng.os) o.frequency.setTargetAtTime(rev * m, at, 0.07);
@@ -2067,11 +2145,10 @@ export function makeKart(X, rip) {
         const g = (q.g = new THREE.Group());
         g.add(hull(q.id));
         A.wh.forEach((w, j) => {
-          const m = new THREE.Mesh(w.m.geometry, W.lit);
+          const m = new THREE.Mesh(std[j].geometry, W.lit);
           m.castShadow = true;
           m.userData.always = m.userData.casts = true;
-          m.position.copy(w.w.position);
-          m.position.y = w.R;
+          m.position.set(B.wh[j].w.position.x, B.wh[j].R, B.wh[j].w.position.z);
           m.rotation.y = j < 2 ? 0.2 * q.side : 0;
           g.add(m);
         });
@@ -2132,6 +2209,21 @@ export function makeKart(X, rip) {
       const g = new THREE.Group();
       g.add(hull(id));
       return g;
+    },
+    // the four bars, for the kart as it stands or with something else under it
+    bars(id) {
+      const mine = id === undefined;
+      return figures(
+        mine ? want() : id,
+        LOOKS[mine ? want() : id] || {},
+        mine ? Object.values(fitted(G(), X.part)) : []
+      ).bars;
+    },
+    get fit() {
+      return fit;
+    },
+    get figs() {
+      return F;
     },
     A,
     B,
@@ -2233,6 +2325,17 @@ export function makeKart(X, rip) {
           t.scale.set(0.07 + 0.93 * k, 1.9 - 0.9 * k, 0.07 + 0.93 * k);
         }
       }
+      if (bought.kite) {
+        const t = performance.now() / 1000,
+          v = sm(Math.abs(A.v) / 14);
+        bought.kite.fly.rotation.set(
+          -0.34 * v + 0.07 * Math.sin(t * 1.3),
+          -A.st * 0.45 * v + 0.16 * Math.sin(t * 0.8),
+          A.st * 0.3 * v + 0.1 * Math.sin(t * 1.9 + 1)
+        );
+      }
+      if (bought.mills)
+        bought.mills.spin.forEach((m, i) => (m.rotation.z += dt * (i ? -1 : 1) * (1.2 + Math.abs(A.v) * 1.5)));
       if (!built && !laying && rip.turn()) laying = road();
       if (laying) {
         const t = performance.now();
@@ -2329,7 +2432,7 @@ export function makeKart(X, rip) {
     // where the one who drives sits
     seat(out) {
       A.body.updateWorldMatrix(true, false);
-      out.p.set(0, 0.46, -0.34).applyMatrix4(A.body.matrixWorld);
+      out.p.fromArray(bd().seat).applyMatrix4(A.body.matrixWorld);
       A.body.getWorldQuaternion(out.q);
       out.st = A.st;
       return out;
@@ -2364,13 +2467,14 @@ export function makeKart(X, rip) {
         K.root.position.set(K.x, K.y, K.z);
         K.root.rotation.set(K.pitch, K.h, K.roll, 'YXZ');
         const tr = K.trick ? sm(K.trick) * TAU : 0,
-          id = Math.sin(performance.now() * 0.045) * (K === A && !onIt ? 0 : 0.004);
+          shk = K === A && bd().shake ? 1 + Math.min(3, Math.abs(K.v) * 0.25) : 1,
+          id = Math.sin(performance.now() * 0.045) * (K === A && !onIt ? 0 : 0.004 * shk);
         K.body.position.y = 0.02 + K.sq + id;
         K.body.rotation.set(-K.sq * 0.3, tr, K.roll0, 'YXZ');
         K.wh.forEach((w, j) => {
           w.m.rotation.x = (K.dist || 0) / w.R;
           w.w.rotation.y = j < 2 ? -K.st * 0.48 : 0;
-          w.w.position.y = w.R;
+          w.w.position.y = w.R + 0.055;
         });
         K.sw.rotation.z = K.st * 1.5;
         const g = gnd(K.x, K.y + 0.2, K.z);
@@ -2389,10 +2493,15 @@ export function makeKart(X, rip) {
         if (K.root.visible) {
           const s = Math.sin(K.h),
             c = Math.cos(K.h),
-            on = K === B || onIt ? 1 : 0.55;
+            on = K === B || onIt ? 1 : 0.55,
+            D = bodyOf(K === A ? worn : 0),
+            [lx0, ly, lz0] = D.lamp,
+            [tx, ty, tz] = D.tail,
+            [jx, jy, jz] = D.jug,
+            fire = (K === B ? FIRE.nine : D.fire || FIRE[worn]) || FIRE.plain;
           for (const e of [-1, 1]) {
             dot(
-              { x: K.x + s * 1.08 + c * e * 0.46, y: K.y + 0.9, z: K.z + c * 1.08 - s * e * 0.46 },
+              { x: K.x + s * lz0 + c * e * lx0, y: K.y + ly, z: K.z + c * lz0 - s * e * lx0 },
               1.5,
               1,
               0.82,
@@ -2400,7 +2509,7 @@ export function makeKart(X, rip) {
               0.42 * on
             );
             dot(
-              { x: K.x - s * 1.4 + c * e * 0.4, y: K.y + 0.36, z: K.z - c * 1.4 - s * e * 0.4 },
+              { x: K.x + s * tz + c * e * tx, y: K.y + ty, z: K.z + c * tz - s * e * tx },
               0.8,
               1,
               0.22,
@@ -2408,30 +2517,45 @@ export function makeKart(X, rip) {
               0.4 * on
             );
           }
+          // soap goes everywhere
+          if (D.suds)
+            for (let i = 0; i < 9; i++) {
+              const u = (T * (0.16 + (i % 3) * 0.05) + i * 0.37) % 1,
+                lx = Math.sin(i * 2.4) * 0.42 + Math.sin(T * 1.7 + i) * 0.1 * u,
+                lz = Math.cos(i * 2.4) * 0.6 - u * Math.abs(K.v) * 0.16;
+              dot(
+                { x: K.x + c * lx + s * lz, y: K.y + 0.95 + u * (1.3 + (i % 4) * 0.2), z: K.z - s * lx + c * lz },
+                0.1 + 0.05 * (i % 3),
+                0.82,
+                0.95,
+                1,
+                0.75 * Math.sin(Math.PI * Math.sqrt(u))
+              );
+            }
           if (K.boost > 0)
             for (let i = 0; i < 6; i++) {
               const u = (T * 5 + i / 6) % 1,
                 e = ((i % 4) - 1.5) * 0.22;
               dot(
                 {
-                  x: K.x - s * (1.5 + u * 1.3) + c * e,
-                  y: K.y + 0.85 + u * 0.25,
-                  z: K.z - c * (1.5 + u * 1.3) - s * e
+                  x: K.x + s * (jz - 0.4 - u * 1.3) + c * (e + jx),
+                  y: K.y + jy + 0.35 + u * 0.25,
+                  z: K.z + c * (jz - 0.4 - u * 1.3) - s * (e + jx)
                 },
                 0.55 * (1 - u) + 0.2,
-                ...(FIRE[K.i ? 'nine' : worn] || FIRE.plain),
+                ...fire,
                 (1 - u) * sm(K.boost / 0.3)
               );
               for (let i = 0; i < 4; i++) {
                 const u = (T * (onIt || K.i ? 1.1 + Math.abs(K.v) * 0.09 : 0.35) + i * 0.27) % 1,
                   a = i * 2.4,
                   r = 0.25;
-                const lx = Math.cos(a) * r,
-                  lz = -1.1 - Math.abs(Math.sin(a)) * r;
+                const lx = jx + Math.cos(a) * r,
+                  lz = jz - Math.abs(Math.sin(a)) * r;
                 dot(
-                  { x: K.x + c * lx + s * lz, y: K.y + 0.5 + u * 0.4, z: K.z - s * lx + c * lz },
+                  { x: K.x + c * lx + s * lz, y: K.y + jy + u * 0.4, z: K.z - s * lx + c * lz },
                   0.16,
-                  ...(FIRE[K.i ? 'nine' : worn] || FIRE.plain).map(v => 0.5 + v * 0.5),
+                  ...fire.map(v => 0.5 + v * 0.5),
                   0.8 * Math.sin(Math.PI * u)
                 );
               }

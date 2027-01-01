@@ -4,6 +4,7 @@ import { RING, LANE as FORTLANE } from './fortmap.js';
 import { FIELD, WAY, YARD, GATE, DEN } from './relicmap.js';
 import { TREE, LANE as TREELANE, track, WIDE } from './treemap.js';
 import { trail, wayOut, pitOut, HALFW } from './ripiomap.js';
+import { nearFirst, firstEdge } from './firstmap.js';
 const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
   EASE = 1.5;
 const seg = (x, z, a, b) => {
@@ -23,7 +24,7 @@ const box = (x, z, lim, r = 3.5) => {
     b = Math.abs(z) - lim + r;
   return Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - r;
 };
-// o: { shut: only the camp, den: only the kat's den, tree: the treehouse meadow is open, rip: the junkyard stands }
+// o: { shut: only the camp, den: only the kat's den, tree: the treehouse meadow is open, rip: the junkyard stands, first: the First Camp stands }
 export function edge(x, z, o, lim = 55.8) {
   if (o.den) return Math.hypot(x - DEN.x, z - DEN.z) - DEN.r - 3;
   if (o.pit) return pitOut(x, z) + 0.9;
@@ -56,6 +57,7 @@ export function edge(x, z, o, lim = 55.8) {
       }
     } else t = Math.max(t, x - 138);
     d = melt(d, t);
+    if (nearFirst(x, z)) d = melt(d, firstEdge(x, z, o.first));
   }
   return d;
 }
