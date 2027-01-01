@@ -37,10 +37,9 @@ const GC = {
   E: '#5f6d3b'
 };
 
-const FADE = weak ? [13, 22] : [24, 36];
+const FADE = weak ? 13 : 24;
 export const U = {
   time: { value: 0 },
-  fade: { value: new THREE.Vector2(...FADE) },
   // where things far off dissolve: from, to, and 1 to measure to each point instead of to the middle of the thing
   gone: { value: new THREE.Vector3(1e8, 1e9, 0) },
   L: { value: Array.from({ length: NL }, () => new THREE.Vector4(0, -99, 0, 1)) },
@@ -157,18 +156,27 @@ const BOB = {
   world: `{vec2 pq=m[3].xz-puff.xz;float pf=exp(-dot(pq,pq)*.2)*smoothstep(3.8,.9,puff.y)*puff.w;w.y+=pf*(-.05+clamp(dot(w.xz-m[3].xz,pq/(length(pq)+.4)),-1.,1.)*.13+sin(time*4.5-length(pq)*2.)*.035);}float bo=time*.85+m[3].x*.4+m[3].z*.3;w.xyz+=vec3(0.,sin(bo)*.045+(w.x-m[3].x)*sin(bo*.8+1.)*.02+(w.z-m[3].z)*cos(bo*.7)*.02,0.);`
 };
 const STAR = { gust: '.4', ...OPEN };
+const eyeIn = d => (/uniform[^;]*\beye\b/.test(d || '') ? d : 'uniform vec3 eye;' + (d || ''));
 export const litMat = (ground = false, mod = null) =>
   new THREE.ShaderMaterial({
     uniforms: mod?.map ? { ...U, map: { value: mod.map } } : mod?.uni ? { ...U, ...mod.uni } : U,
     defines: ground ? { GROUND: 1 } : {},
     side: ground ? THREE.FrontSide : THREE.DoubleSide,
     alphaToCoverage: !ground,
-    vertexShader: `${mod?.lod ? 'varying float vF;uniform vec2 fade;' : ''}${mod?.lod || mod?.out ? 'varying float vO;uniform vec3 gone;' : ''}uniform float time;attribute vec3 color;attribute vec2 fx;varying vec3 vC,vW,vN;varying float vG,vS;varying vec4 vL;${mod?.map ? 'varying vec2 vU;' : ''}${SWAY}${mod?.dec?.includes('attribute vec4 lc') ? '' : 'attribute vec4 lc;'}${mod?.dec || ''}${mod?.pose || ''}
+    vertexShader: `${mod?.lod ? 'varying float vF;' : ''}${mod?.lod || mod?.out ? 'varying float vO;uniform vec3 gone;' : ''}uniform float time;attribute vec3 color;attribute vec2 fx;varying vec3 vC,vW,vN;varying float vG,vS;varying vec4 vL;${mod?.map ? 'varying vec2 vU;' : ''}${SWAY}${mod?.dec?.includes('attribute vec4 lc') ? '' : 'attribute vec4 lc;'}${mod?.dec || ''}${mod?.pose || ''}
   void main(){mat4 m=modelMatrix;
   #ifdef USE_INSTANCING
-  m=m*instanceMatrix;
+  m=m*instanceMatrix;${mod?.lod ? 'vF=m[0].w;m[0].w=0.;' : ''}${mod?.lod || mod?.out ? 'float hid=m[1].w;m[1].w=0.;' : ''}
   #endif
-  ${POSED(mod)}vec4 w=m*vec4(P,1.);${(mod?.world || '').replace('OUT', '.06')}w.xyz=sway(w.xyz,fx.x*${mod?.gust || '1.'});vW=w.xyz;vN=normalize(mat3(m)*Q);${mod?.map ? 'vU=uv;' : ''}vC=color;vG=fx.y;vS=fx.x;vL=lc;gl_Position=projectionMatrix*viewMatrix*w;${mod?.lod ? `vF=smoothstep(fade.x,fade.y,distance(eye.xz,m[3].xz));if(${mod.lod > 0 ? 'vF>=1.' : 'vF<=0.'})gl_Position=vec4(2.,2.,2.,1.);` : ''}${mod?.lod || mod?.out ? 'vO=1.-smoothstep(gone.x,gone.y,distance(eye.xz,gone.z>.5?w.xz:m[3].xz));' : ''}}`,
+  ${POSED(mod)}vec4 w=m*vec4(P,1.);${(mod?.world || '').replace('OUT', '.06')}w.xyz=sway(w.xyz,fx.x*${mod?.gust || '1.'});vW=w.xyz;vN=normalize(mat3(m)*Q);${mod?.map ? 'vU=uv;' : ''}vC=color;vG=fx.y;vS=fx.x;vL=lc;gl_Position=projectionMatrix*viewMatrix*w;${mod?.lod ? `if(${mod.lod > 0 ? 'vF>=1.' : 'vF<=0.'})gl_Position=vec4(2.,2.,2.,1.);` : ''}${
+    mod?.lod || mod?.out
+      ? `vO=${mod.lod ? '1.' : '1.-smoothstep(gone.x,gone.y,distance(eye.xz,gone.z>.5?w.xz:m[3].xz))'};
+  #ifdef USE_INSTANCING
+  vO*=1.-hid;
+  #endif
+  `
+      : ''
+  }}`,
     fragmentShader: `${COMMON}${mod?.fdec || ''}${mod?.lod ? 'varying float vF;' : ''}${mod?.lod || mod?.out ? 'varying float vO;' : ''}${weak ? 'uniform vec2 fine;' : 'uniform float wet;'}uniform sampler2D leaves,surf,relief;varying vec3 vC,vW,vN;varying float vG,vS;varying vec4 vL;${mod?.map ? 'varying vec2 vU;uniform sampler2D map;' : ''}${CUT}${FOG}${SHADE}
   const mat3 TW=mat3(.76,.41,-.5,-.56,.81,-.18,.33,.42,.85);
   // grain wrapped round a thing from its three sides
@@ -176,7 +184,7 @@ export const litMat = (ground = false, mod = null) =>
   vec3 ta(vec3 p,vec3 a){return vec3(0.,texture2D(relief,p.zy).yx-.502)*a.x+vec3(texture2D(relief,p.xz).x-.502,0.,texture2D(relief,p.xz).y-.502)*a.y+vec3(texture2D(relief,p.xy).xy-.502,0.)*a.z;}
   vec3 tg(vec3 p,vec3 a){return vec3(0.,texture2D(relief,p.zy).wz-.502)*a.x+vec3(texture2D(relief,p.xz).z-.502,0.,texture2D(relief,p.xz).w-.502)*a.y+vec3(texture2D(relief,p.xy).zw-.502,0.)*a.z;}
   float scale(vec2 u){vec2 r=vec2(1.,1.73),h=r*.5,a=mod(u,r)-h,b=mod(u-h,r)-h;return min(dot(a,a),dot(b,b));}
-  void main(){${mod?.lod || mod?.out ? 'if(vO<.999&&dith(gl_FragCoord.xy)>=vO)discard;' : ''}${mod?.lod ? `if(vF>0.&&vF<1.){vec3 q=floor(vW*14.);float s=fract(sin(dot(q,vec3(12.9898,78.233,37.719)))*43758.5);if(${mod.both ? (mod.lod > 0 ? 's<vF*2.-1.' : 's>=vF*2.') : mod.lod > 0 ? 's<vF' : 's>=vF'})discard;}` : ''}vec3 gL=vec3(0.);vec3 V=normalize(eye-vW),n=normalize(vN);float dist=length(eye-vW),dq=${weak ? 'dist*fine.x*(1.+fine.y*(dith(gl_FragCoord.xy)-.5))' : 'dist'},mt=vL.w,alpha=1.,rough=.85,thin=0.,bump=0.;vec3 b=vC;
+  void main(){${mod?.lod || mod?.out ? 'if(vO<.5&&dith(gl_FragCoord.xy)>=vO*2.)discard;' : ''}${mod?.lod ? `if(vF>0.&&vF<1.&&dith(gl_FragCoord.xy)${mod.lod > 0 ? '<' : '>='}vF)discard;` : ''}vec3 gL=vec3(0.);vec3 V=normalize(eye-vW),n=normalize(vN);float dist=length(eye-vW),dq=${weak ? 'dist*fine.x*(1.+fine.y*(dith(gl_FragCoord.xy)-.5))' : 'dist'},mt=vL.w,alpha=1.,rough=.85,thin=0.,bump=0.;vec3 b=vC;
   vec2 dx=dFdx(vL.xy),dy=dFdy(vL.xy);vec3 gx=dFdx(vL.xyz),gy=dFdy(vL.xyz);
   ${mod?.map ? 'vec4 tx=texture2D(map,vec2(clamp(vU.x,.002,.998)*.5+(gl_FrontFacing?0.:.5),vU.y));if(tx.a<.5)discard;b=pow(tx.rgb/max(tx.a,.01),vec3(2.2));' : ''}
   #ifdef GROUND
@@ -240,7 +248,7 @@ export const litMat = (ground = false, mod = null) =>
   float sp=1.-rough,ex=mix(6.,90.,sp*sp);vec3 h=normalize(V+moonD);vec3 hi=moonC*pow(max(dot(n,h),0.),ex)*sp*1.5*sh*step(0.,md)*mix(1.,.3,smoothstep(.8,1.9,moonC.r));hi+=sky*pow(1.-nv,4.)*(.08+sp*.5)*op;
   for(int i=0;i<${NL};i++){vec3 d=L[i].xyz-vW;float l=length(d);float a=clamp(1.-l/L[i].w,0.,1.);if(a<=0.)continue;vec3 ci=C[i];${mod?.whole ? 'if(i==0){a*=.6;ci=mix(ci,dot(ci,vec3(.3,.5,.2))*vec3(1.12,.97,.8),.8);}' : ''}d/=max(l,.001);float q=a*a*(.55+.9/(1.+l*l*.12));float nd=dot(n,d);float f=max(mix(nd,nd*.6+.4,.25+thin*.6),0.);f+=thin*.25*max(-nd,0.);li+=ci*q*f*mix(.75,1.,op);hi+=ci*q*sp*pow(max(dot(n,normalize(V+d)),0.),ex)*.7*step(0.,nd);}
   {float l=max(li.r,max(li.g,li.b));li/=1.+max(l-1.5,0.)*.4;}
-  vec3 c=b*li+hi*.55;float cl=exp(-dot(vW-wisp,vW-wisp)*.13);c+=b*(vG*(.10+wake*.6)+min(vG,1.)*cl*.9);if(abs(mt-${(CARD + TILE.petal).toFixed(1)})<.4)c+=b*cl*.85;${mod?.after || ''}gl_FragColor=vec4(fogged(c,vW),alpha);}`
+  vec3 c=b*li+hi*.55;float cl=exp(-dot(vW-wisp,vW-wisp)*.13);c+=b*(vG*(.10+wake*.6)+min(vG,1.)*cl*.9);if(abs(mt-${(CARD + TILE.petal).toFixed(1)})<.4)c+=b*cl*.85;${mod?.after || ''}gl_FragColor=vec4(${mod?.lod || mod?.out ? 'mix(fogC,fogged(c,vW),smoothstep(.1,1.,vO))' : 'fogged(c,vW)'},alpha);}`
   });
 
 // a quick answer to "what is straight below here?": each shape's triangles, sorted into squares seen from above
@@ -1589,18 +1597,21 @@ export async function makeWorld(scene, D, tick = () => {}) {
   const fru = new THREE.Frustum(),
     fm = new THREE.Matrix4(),
     ball = new THREE.Sphere();
+  let swapT = 0;
   scene.onBeforeRender = (r, sc, cam) => {
+    const now = performance.now() / 1000,
+      dt = Math.min(0.1, now - swapT);
+    swapT = now;
     fru.setFromProjectionMatrix(fm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     const e = cam.position;
     tend(e);
     if (Q.all) return;
-    U.fade.value.set(FADE[0] * Q.fade, FADE[1] * Q.fade);
-    const [f0, f1] = U.fade.value.toArray(),
+    const f0 = FADE * Q.fade * 1.12,
+      f1 = FADE * Q.fade * 1.4,
       cut = Math.min(Q.far < 900 ? Q.far * 1.7 : 1e9, e.x > 120 ? 150 : 1e9);
     U.gone.value.set(cut * 0.72, cut, 0);
-    for (const { a, f, P, yard, to, gone } of lods) {
-      const end = gone ? Math.min(to, cut) : cut;
-      gone?.value.set(end * 0.72, end, 0);
+    for (const { a, f, P, yard, to } of lods) {
+      const end = to ? Math.min(to, cut) : cut;
       let n = 0,
         m = 0;
       if (yard ? e.x < 24 : e.x > 245) {
@@ -1613,9 +1624,35 @@ export async function makeWorld(scene, D, tick = () => {}) {
         ball.radius = p.r;
         if (!fru.intersectsSphere(ball)) continue;
         const d = Math.hypot(e.x - p.ox, e.z - p.oz);
-        if (d > end) continue;
-        if (d < f1 || !f) p.m.toArray(a.instanceMatrix.array, n++ * 16);
-        if (f && d > f0) p.m.toArray(f.instanceMatrix.array, m++ * 16);
+        // far things come and go the same way: whole or not there, with one slow melt between
+        const fresh = p.seen === undefined || now - p.seen > 0.3;
+        p.on = d < end * 0.9 ? 1 : d > end ? 0 : (p.on ?? 0);
+        if (fresh) p.v = p.on;
+        else if (p.v !== p.on) p.v = p.on ? Math.min(1, p.v + dt * 1.6) : Math.max(0, p.v - dt * 2);
+        p.seen = now;
+        if (!p.v) continue;
+        const h0 = 1 - p.v * p.v * (3 - 2 * p.v);
+        if (!f) {
+          p.m.toArray(a.instanceMatrix.array, n * 16);
+          a.instanceMatrix.array[n++ * 16 + 7] = h0;
+          continue;
+        }
+        // each thing is either its near self or its far self. It changes over once, in a fifth of a second, and never rests half way:
+        // the way back lies nearer than the way out, so walking to and fro on one spot changes nothing
+        p.to = d < f0 ? 0 : d > f1 ? 1 : (p.to ?? 0);
+        if (p.at === undefined || fresh) p.at = p.to;
+        else if (p.at !== p.to) p.at = p.to ? Math.min(1, p.at + dt * 5) : Math.max(0, p.at - dt * 5);
+        const e0 = p.at * p.at * (3 - 2 * p.at);
+        if (e0 < 1) {
+          p.m.toArray(a.instanceMatrix.array, n * 16);
+          a.instanceMatrix.array[n * 16 + 7] = h0;
+          a.instanceMatrix.array[n++ * 16 + 3] = e0; // the free corner of the matrix carries it to the shader
+        }
+        if (e0 > 0) {
+          p.m.toArray(f.instanceMatrix.array, m * 16);
+          f.instanceMatrix.array[m * 16 + 7] = h0;
+          f.instanceMatrix.array[m++ * 16 + 3] = e0;
+        }
       }
       a.count = n;
       a.visible = n > 0;
@@ -1702,6 +1739,8 @@ export async function makeWorld(scene, D, tick = () => {}) {
       patch = new Map(),
       look = mod ? (mats[JSON.stringify(mod)] ||= litMat(false, mod)) : lit;
     made[key].look = look;
+    made[key].kin = mod ? JSON.stringify(mod) : '';
+    made[key].comes = gone => litMat(false, { ...mod, out: 1, dec: eyeIn(mod?.dec), uni: { ...mod?.uni, gone } }); // the same, for a crowd that comes and goes
     made[key].leafy = mod === LEAFY;
     by[key].forEach((o, i) => {
       const q = cut ? Math.floor(o.x / cut) + ',' + Math.floor(o.z / cut) : 0;

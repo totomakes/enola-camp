@@ -81,6 +81,24 @@ function bend(rows, cup) {
 }
 const REAL = Object.fromEntries(['leaf', 'blade', 'sprig', 'ivy', 'fern', 'trail'].map(n => [TILE[n], n])),
   TIPS = new THREE.Color('#7d4a32');
+// Two parts that end in the very same plane flicker against each other, because nothing says which one is in front.
+// So every part is a hair bigger than the one before it, up to five millimetres, and no two neighbours share a plane
+const swell = (a, s, e) => {
+  for (let q = 0; q < 3; q++) {
+    let lo = 9e9,
+      hi = -9e9;
+    for (let i = q; i < a.length; i += 3) {
+      if (a[i] < lo) lo = a[i];
+      if (a[i] > hi) hi = a[i];
+    }
+    const d = hi - lo,
+      w = d * Math.abs(s[q]);
+    if (w < 0.004) continue;
+    const k = 1 + Math.min(0.06, (2 * e) / w),
+      m = (lo + hi) / 2;
+    for (let i = q; i < a.length; i += 3) a[i] = m + (a[i] - m) * k;
+  }
+};
 export class Build {
   // nothing more will be made from this one
   spent() {
@@ -123,6 +141,8 @@ export class Build {
         (p[1] * 2.1 + p[0] * 7.7 + this.p.length * 0.0071) % 9,
         (p[2] * 4.4 + this.p.length * 0.0093) % 9
       ];
+    this.part = (this.part || 0) + 1;
+    swell(g.attributes.position.array, s, ((this.part * 7) % 23) * 0.00025);
     M4.compose(V(...p), Q.setFromEuler(EU.set(...r)), V(...s));
     g.applyMatrix4(M4);
     if (this.m) g.applyMatrix4(this.m);
