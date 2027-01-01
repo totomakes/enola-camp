@@ -1238,7 +1238,10 @@ const stall = makeStall({ scene, W, snd, me, kids, small: touch, G: () => G, hid
   ];
 const aimD = V(),
   wilds = makeWilds({
-    bolts: () => !!(G.rip && G.rip.junk && G.rip.junk.includes('bolts')),
+    bolts: () => junk.use('bolts'),
+    kit: id => junk.use(id),
+    hands: () => fishing.on || kart.on || !!kids.seat || !!asks.carrying,
+    lost: () => finds.marks(),
     twice: () => stall.is('crown') || fishing.has('caps') || nights.has('luck'),
     extra: () => stall.is('chain'),
     paint: () => stall.is('paint'),
@@ -2209,7 +2212,7 @@ function forSale(where, row, btn, again) {
           if (own() < cost) return;
           k ? (s.scrap -= cost) : (G.caps -= cost);
           s.junk.push(id);
-          if (id === 'bolts') wilds.parade();
+          if (where === 'slings') wilds.parade();
           if (k) kart.fresh();
           junk.sold();
           snd.chord([2, 5, 7, 9], 0.08, 0.08);
