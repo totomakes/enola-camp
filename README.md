@@ -33,8 +33,9 @@ The 18 keepsakes are 3D models from Fort Gotten, reduced in size for the web and
   - **Echo Bells:** fireflies fall onto four bell flowers in time with the Burukatz song, played live on soft, 16-bit console sort of instruments. Press the arrow key, or tap the flower, as each one lands. Drift is the gentle way, Wildfire the fierce one, and every five misses cost you three fireflies
   - **Gator Dare:** thirty seconds, twelve crystals, angry gators
 - **Walk among the relics.** A path leads south out of camp to a long clearing where giant things came to rest: a tiki, a radio, a doll, a sneaker with teeth and more. Each has a story, and each one moves: the tiki chants, the radio dances, the cooler opens. The Burukatz machine hops about, and pays out a sweet that makes you quick.
-- **Feed the Kat.** The giant Burukat at the end of the clearing is not angry, it is hungry. Bring it eight sweets while it chases you with laser eyes. Hide behind the stones, and Blink to dazzle it. Step into its den without sweets and it hunts you, to its own music.
+- **Feed the Kat.** The giant Burukat at the end of the clearing, which a second path reaches from the treehouse woods, is not angry, it is hungry. Bring it eight sweets while it chases you with laser eyes. Hide behind the stones, and Blink to dazzle it. Step into its den without sweets and it hunts you, to its own music.
 - **Choose who you are.** The wisp, the masked kid, the fox kid or the gas mask kid. The kids walk, run, jump and glide. Plank walks cross the deep water, and they can wade through the shallows.
+- **Walk to Ripio.** A path leaves camp by the ice cream van and winds through the woods to the other camp: a junkyard town of stacked cars, containers, caravans and a radio mast, laid out as it stands in the Fort Gotten world. Light its six numbered barrels in order, wake the radio tower, set off the car alarms, read sixteen pieces of lore, and ride the crane's magnet to the top.
 - **Climb things, each in its own way.** Buruka's tower comes and goes, with planks that blink in and out. The clock stands open at the far end of the field: belts, wheels, half-cogs, pistons and swinging weights, and two gongs that stop time. The flip road hangs over the field, and its red and blue panels change places every time you jump. The gator crossing goes up the camp river on lilies that sink and on the backs of alligators, and one of them throws you over a footbridge. The scales stand by the crew fort: pans, an anvil, a jack and a long beam, all moved by your own weight. Each one leaves you something to wear.
 - **Use the slingshot.** Smash pots, hit painted eyes, and spend the bottle caps at the Burukatz machine or the mask stall. A mask you buy replaces your own and changes what you can do. The crown sits on top and draws caps to you.
 - **Find the small things.** Twelve mosslings, favours for them, a fishing line, a radio to tune, and places that say "Dig here".
@@ -68,7 +69,7 @@ Plants answer too. Moonflowers, water lilies and hanging baskets open as you pas
 | Use what is near | E | The button that appears |
 | Blink | Q | Blink |
 | Map, games | M, P | Map, Play |
-| Workshop: time of day, lights, speed, quests | Y | Tap the goal box five times |
+| Workshop: time of day, lights, speed, quests, go to | Y | Menu |
 
 ## Build it
 
@@ -116,6 +117,9 @@ A copy goes to `web/`, the folder that is put online.
 | `src/wilds.js`, `asks.js`, `fish.js`, `radio.js`, `stall.js` | The slingshot and mosslings, favours, fishing, the radio, and the mask stall |
 | `src/courses.js` | The gator crossing and the scales |
 | `src/treehouse.js`, `treemap.js` | The treehouse: a house grown into one enormous weeping tree, with seven rooms, two bridges, four things to wake and a boat on top to look out from |
+| `src/ripio.json`, `ripiomap.js`, `ripio.js`, `ripquest.js` | Ripio: its map, the path there, how it is built, and what there is to do |
+| `src/cars.js`, `yard.js` | The vehicles and everything else that stands in the junkyard |
+| `src/edges.js` | The edge of the world: one smooth line round every area |
 | `src/rigs.js` | The joints, lights and screen that bring the relics to life |
 | `src/boards.js` | The plank walks over the water |
 | `src/mods.js` | The workshop behind Y |

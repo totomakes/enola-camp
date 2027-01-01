@@ -66,6 +66,7 @@ export function makeFires(X) {
     tick(dt, go, dk) {
       const G = S(), r = X.run(), T = X.T(), on = go && !r && (G.wake || X.lit() > 0);
       if (run && r !== run) { if (run.won) { G.fires.fill(1); G.cold.fill(0); } else { G.fires = G.fires.map(v => Math.max(v, .4)); G.cold.fill(0); } run = null; X.store(); X.hud(); } if (r && r.kind === 'forty') run = r;
+      if (r && r.kind === 'busy') G.cold = G.cold.map(v => Math.min(v, 150)); // he never takes over the moment you come back
       let cold = 0;
       for (const f of fires) { const was = G.fires[f.i];
         if (on && was > 0) { const v = G.fires[f.i] = Math.max(0, was - dt / BURN); if (v < .2 && !f.told) { f.told = 1; say(`The fire at ${f.n} is burning low. Bring it ${FEED} fireflies.`, 6); } if (!v) { f.got = 0; snd.scatter(); say(`The fire at ${f.n} went out. Mist is creeping in. Relight it with ${RELIGHT} fireflies.`, 7); X.store(); X.hud(); } }

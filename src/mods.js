@@ -1,4 +1,4 @@
-// The hidden workshop: press Y, or tap the goal five times. Change the hour, the player, the rules. Records are not kept while a rule is bent.
+// The hidden workshop: press Y, or tap Menu on a phone. Change the hour, the player, the rules. Records are not kept while a rule is bent.
 import * as THREE from 'three';
 import { U } from './world.js';
 import { WHO } from './kids.js';
@@ -21,6 +21,7 @@ export function makeMods(X) {
   const slide = (n, key, a, b, s, f = v => `${v.toFixed(1)}x`) => { const l = el('label', 'ms'), t = el('span', '', n), o = el('output', '', f(M[key])), i = el('input'); i.type = 'range'; Object.assign(i, { min: a, max: b, step: s, value: M[key] }); i.oninput = () => { M[key] = +i.value; o.textContent = f(M[key]); X.changed(); }; l.append(t, i, o); return l; };
   function draw() {
     const at = $('#modb').scrollTop, box = $('#modb'); box.replaceChildren(
+      ...(X.touch ? [group('Sound', btn(X.sound(), b => { b.textContent = X.sound(1); }))] : []),
       one('Play as', WHO, () => X.who(), async id => { await X.be(id); }),
       one('Time of day', TIMES, () => M.time, id => { M.time = id; }),
       group('Lights', btn('10 more fireflies', () => X.more(10)), btn('Fill up', () => X.more(99)), btn('Leave a light here', () => { orbs.push({ p: X.me.p.clone(), c: new THREE.Color().setHSL((orbs.length * .19 + .1) % 1, .75, .6), k: 0, o: Math.random() * 9 }); if (orbs.length > 60) orbs.shift(); X.snd.note(orbs.length % 10, .06, .8); }), btn('Clear my lights', () => orbs.forEach(o => { o.off = 1; }))),
@@ -32,7 +33,8 @@ export function makeMods(X) {
       one('The treehouse area', [['on', 'On'], ['off', 'Off']], () => X.area.on ? 'on' : 'off', id => { X.area.set(id === 'on'); }),
       group('Start a fight', btn('The giant kat', () => X.fight('kat')), btn('46 Breakdown', () => X.fight('forty'))),
       one('Picture', X.steps, () => M.step, id => { M.step = id; X.pin(id); }),
-      group('Start again', btn('Turn every change off', () => { const s = M.step; Object.assign(M, PLAIN); if (s !== 'auto') X.pin('auto'); X.changed(); draw(); }))
+      group('Start again', btn('Turn every change off', () => { const s = M.step; Object.assign(M, PLAIN); if (s !== 'auto') X.pin('auto'); X.changed(); draw(); })),
+      el('p', 'by', $('#ver').textContent)
     ); box.scrollTop = at; $('#modn').textContent = bent() ? 'Records are not saved while speed or rules are changed.' : '';
   }
   const bent = () => M.speed > 1 || M.ghost || M.blinks || M.calm || M.slow;

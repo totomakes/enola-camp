@@ -104,6 +104,20 @@ export async function bakeShadows(renderer, meshes, moonDir, tell) {
   for (const [rt, dir, up, P] of [[SH.moonT, moonDir, [0, 1, 0], SH.moonP], [SH.topT, new THREE.Vector3(0, 1, 0), [0, 0, 1], SH.topP]]) { const c = new THREE.OrthographicCamera(-H, H, H, -H, 1, 300); c.up.set(...up); c.position.copy(dir).multiplyScalar(150).add(SH.mid); c.lookAt(SH.mid); c.updateMatrixWorld(); renderer.setRenderTarget(rt); renderer.clear(); renderer.autoClear = false; await helpings(renderer, meshes, tris, part => { sc.children = part; renderer.setRenderTarget(rt); renderer.render(sc, c); renderer.setRenderTarget(old); }, 12000, tell); renderer.autoClear = auto; P.copy(bias).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse); }
   sc.children = []; renderer.setRenderTarget(old); meshes.forEach((m, i) => home[i].add(m)); mat.dispose(); LOOK.shOn.value = 1;
 }
+// a second pair of shadow maps for a place far away. Drawn bit by bit while you walk there, and swapped in when you arrive
+export const shadowSet = (half, mid, a, b) => ({ moonT: depthMap(a), topT: depthMap(b), moonP: new THREE.Matrix4(), topP: new THREE.Matrix4(), half, mid, fresh: 1 });
+let shadeMat = null;
+export function bakeInto(renderer, S, meshes, moonDir) {
+  shadeMat ||= new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { leaves: LOOK.leaves }, vertexShader: `attribute vec4 lc;varying vec4 q;void main(){q=lc;mat4 m=modelMatrix;
+  #ifdef USE_INSTANCING
+  m=m*instanceMatrix;
+  #endif
+  gl_Position=projectionMatrix*viewMatrix*m*vec4(position,1.);}`, fragmentShader: `uniform sampler2D leaves;varying vec4 q;void main(){if(q.w>9.5){float t=floor(q.w-9.5);vec2 u=clamp(q.xy,.01,.99);if(texture2D(leaves,(vec2(mod(t,4.),floor(t/4.))+vec2(u.x,1.-u.y))/4.).a<.35)discard;}gl_FragColor=vec4(1.);}` });
+  const H = S.half, sc = new THREE.Scene(), old = renderer.getRenderTarget(), auto = renderer.autoClear, bias = new THREE.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1); sc.overrideMaterial = shadeMat; sc.children = meshes; sc.matrixWorldAutoUpdate = false; renderer.autoClear = false;
+  for (const [rt, dir, up, P] of [[S.moonT, moonDir, [0, 1, 0], S.moonP], [S.topT, new THREE.Vector3(0, 1, 0), [0, 0, 1], S.topP]]) { const c = new THREE.OrthographicCamera(-H, H, H, -H, 1, 400); c.up.set(...up); c.position.copy(dir).multiplyScalar(200).add(S.mid); c.lookAt(S.mid); c.updateMatrixWorld(); renderer.setRenderTarget(rt); if (S.fresh) renderer.clear(); renderer.render(sc, c); P.copy(bias).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse); }
+  S.fresh = 0; sc.children = []; renderer.setRenderTarget(old); renderer.autoClear = auto;
+}
+let worn = null; export function wearShadows(S) { const q = S || SH; if (worn === q) return; worn = q; LOOK.moonS.value = q.moonT.depthTexture; LOOK.topS.value = q.topT.depthTexture; LOOK.moonP.value = q.moonP; LOOK.topP.value = q.topP; }
 // things that arrive later draw their shadow on top of the ones already there
 export function addShadow(renderer, mesh, moonDir) {
   const H = SH.half, old = renderer.getRenderTarget(), auto = renderer.autoClear, sc = new THREE.Scene(), copy = new THREE.Mesh(mesh.geometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })); mesh.updateWorldMatrix(true, false); copy.matrixAutoUpdate = false; copy.matrix.copy(mesh.matrixWorld); copy.frustumCulled = false; sc.add(copy); renderer.autoClear = false;

@@ -40,7 +40,7 @@ const VIEW = `uniform sampler2D dep;uniform mat4 inv;uniform vec2 nf;float lin(f
 class Air extends Pass {
   constructor(scene, cam) {
     super(); this.scene = scene; this.needsSwap = false; this.cam = cam; this.a = half(); this.b = half();
-    this.m = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { dep: { value: null }, inv: { value: new THREE.Matrix4() }, nf: { value: new THREE.Vector2() }, px: { value: new THREE.Vector2() }, foc: { value: 1 }, moonS: U.moonS, moonP: { value: SH.moonP }, eye: U.eye, time: U.time, blood: U.blood, L: U.L, C: U.C, moonC: U.moonC, moonD: U.moonD, sky: U.sky }, vertexShader: flat,
+    this.m = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { dep: { value: null }, inv: { value: new THREE.Matrix4() }, nf: { value: new THREE.Vector2() }, px: { value: new THREE.Vector2() }, foc: { value: 1 }, moonS: U.moonS, moonP: U.moonP, eye: U.eye, time: U.time, blood: U.blood, L: U.L, C: U.C, moonC: U.moonC, moonD: U.moonD, sky: U.sky }, vertexShader: flat,
       fragmentShader: `precision highp float;precision highp sampler2DShadow;varying vec2 q;uniform vec2 px;uniform float foc,time,blood;uniform sampler2DShadow moonS;uniform mat4 moonP;uniform vec3 eye,moonC,moonD,sky;uniform vec4 L[${NL}];uniform vec3 C[${NL}];${VIEW}
       float h3(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
       float ns(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+1.),f.x),f.y),f.z);}

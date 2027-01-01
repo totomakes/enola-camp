@@ -68,7 +68,7 @@ export function makeWilds(X) {
   const can = () => kids.on && X.free(); let camK = 0;
   return {
     S, hand, shots, pots, eyes, list, pods, seat, own, marks, get trial() { return trial; }, get aimK() { return camK; }, smash, eye, found, pay, burst, treat, rung,
-    hold() { if (!kids.on) { say(`Only the kids carry a slingshot. Change who you are in the ${X.touch ? 'Workshop: tap the corner panel five times' : 'Workshop: press Y'}.`, 5); return; } if (!can()) return; S.held = true; S.pull = 0; if (!G().told.sling) { G().told.sling = 1; say(X.touch ? 'Drag to aim, lift to shoot.' : 'Aim with the mouse, let go to shoot.', 4); } },
+    hold() { if (!kids.on) { say(`Only the kids carry a slingshot. Change who you are in the ${X.touch ? 'Workshop: tap Menu' : 'Workshop: press Y'}.`, 5); return; } if (!can()) return; S.held = true; S.pull = 0; if (!G().told.sling) { G().told.sling = 1; say(X.touch ? 'Drag to aim, lift to shoot.' : 'Aim with the mouse, let go to shoot.', 4); } },
     release(go = true) { if (!S.held) return; S.held = false; if (go && can() && S.pull > .22 && S.cool <= 0) this.fire(); S.pull = 0; },
     // the seed goes exactly where the ring on the screen is, with a little help when you are close
     fire() { const o = X.eye(), d = X.dir(); let far = 62, goal = null; for (let l = 2.5; l < 62; l += .5) { tmp.copy(o).addScaledVector(d, l); if (tmp.y < Math.max(0, W.heightAt(tmp.x, tmp.z)) || (l > 4 && W.collide(tmp, .05))) { far = l; break; } } let aim = o.clone().addScaledVector(d, far), best = X.touch ? .075 : .032, prey = null;

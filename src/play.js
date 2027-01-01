@@ -76,7 +76,7 @@ export function makePlay(X) {
     r.goal = goal; board(`Night ${r.n}, job ${r.j + 1} of 3`, line); }
 
   function update(dt, go) {
-    boost = Math.max(0, boost - dt * .8); forty.tick(dt, run, G().best.forty !== undefined || !!G().told.k46);
+    boost = Math.max(0, boost - dt * .8); forty.tick(dt, run, (G().best.forty !== undefined || !!G().told.k46) && !X.busy());
     if (go && !run && G().done && !G().told.forty) { calm += dt; if (calm > 75) { calm = -240; say('Something red is blinking at the top of the old tower.', 7); } }
     for (let i = sky.length - 1; i >= 0; i--) { const q = sky[i]; q.t += dt; if (q.t > 0) { q.p.y += dt * (1.1 + smooth(q.t / 3) * 1.6); q.p.x += Math.sin(q.t * .7 + q.o) * dt * .7; q.p.z += Math.cos(q.t * .6 + q.o) * dt * .7; } if (q.t > 17) sky.splice(i, 1); }
     rings.forEach((m, i) => { const on = run && run.kind === 'race' && run.c.p[i] && !run.over, d = on ? i - run.i : 9, want = !on ? 0 : d < 0 ? 0 : d === 0 ? 1 : d === 1 ? .32 : d === 2 ? .12 : 0; m.k += (want - m.k) * damp(d < 0 ? 5 : 6, dt); m.pop = d < 0 ? (m.pop || 0) + dt : 0; m.visible = m.k > .01; m.scale.setScalar(1 + (d < 0 ? smooth(m.pop * 2.2) * .7 : 0) + (d === 0 ? Math.sin(X.T() * 4) * .035 : 0)); m.material.color.setRGB(2.2 * m.k, 1.35 * m.k, .5 * m.k); });
