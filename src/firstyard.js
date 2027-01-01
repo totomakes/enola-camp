@@ -3596,7 +3596,7 @@ export const FIRSTYARD = {
       for (const z of [-hz + 0.2, 0, hz - 0.2]) b.post(0.16, 1.5, x, z);
     }
     coil(b, 0.9, Y + 0.05, 2.6, 0.28);
-    stormLamp(b, -1, Y + 0.05, 2.8, 0.9, 1.9);
+    stormLamp(b, -1, Y + 0.79, 2.8, 0.9, 1.9);
   },
   // ---- what only this camp has: no picture of these exists, only their names
   'fort-gate': b => {

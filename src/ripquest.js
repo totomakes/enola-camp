@@ -1525,7 +1525,7 @@ export function makeRipQuest(X, rip) {
     },
     // things a seed can hit
     *marks() {
-      if (!ready || me.p.x < 170) return;
+      if (!ready || me.p.x < 170 || me.p.z > 6) return;
       for (const d of dead) if (!state().on.includes(d.i)) yield [d.p, 0.6, () => api.wake(d)];
       if (cans)
         for (const c of cans.L)
@@ -1550,7 +1550,7 @@ export function makeRipQuest(X, rip) {
           ];
     },
     light(put, eye, T) {
-      if (!ready || eye.x < 150) return false;
+      if (!ready || eye.x < 150 || eye.z > 8) return false;
       const F = 1 + Math.sin(T * 9) * 0.09 + Math.sin(T * 17) * 0.06,
         L = [];
       for (const s of spots)
@@ -1589,7 +1589,7 @@ export function makeRipQuest(X, rip) {
     tick(dt, T, go) {
       if (!ready) return;
       const g = state(),
-        here = me.p.x > 176;
+        here = me.p.x > 176 && me.p.z < 6;
       flare *= Math.exp(-dt);
       if (go && here && !g.far) {
         g.far = 1;
@@ -1703,7 +1703,7 @@ export function makeRipQuest(X, rip) {
       for (const s of spots) {
         if (!lit(s.i)) {
           dot(s.p, 2.2 + Math.sin(T * 1.6 + s.i) * 0.25, 1, 0.5, 0.13, s.i === n ? 0.5 : 0.16);
-          if (s.i === n && me.p.x > 176)
+          if (s.i === n && me.p.x > 176 && me.p.z < 6)
             for (let i = 0; i < 11; i++) {
               const u = (T * 0.22 + i / 11) % 1;
               dot(

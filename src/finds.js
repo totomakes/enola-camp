@@ -21,7 +21,7 @@ export const CASES = [
   ['propeller', [TREE.x + 15, TREE.z + 13], -2.2, '#3f7f8a', 'Somebody sat under the big tree house and looked up.'],
   ['pan', [14, 96], 2.6, '#c9962c', 'Out with the relics, on the far side of the field.'],
   ['tube', [-9, 119.2], 1.9, '#6a4f8a', 'In the clockmaker\u2019s yard.'],
-  ['lantern', [101, 47], -1.9, '#4f7d4a', 'The giant helmet can almost see it.'],
+  ['lantern', [359, 129], -1.9, '#4f7d4a', 'The giant helmet can almost see it.'],
   ['whistle', side(w1, 3.3), w1[2] - 1.57, '#a5543c', 'A third of the way down the path to Ripio.', 1],
   ['paint', side(w2, -3.3), w2[2] + 1.57, '#2f6f8f', 'Nearly at Ripio, just off the path.', 1],
   ['skates', [262, -78], 2.2, '#b8482f', 'In the middle of the junkyard.', 1]

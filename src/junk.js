@@ -470,7 +470,7 @@ export function makeJunk(X, rip) {
         });
         a.needsUpdate = true;
         stars.material.uniforms.time.value = T;
-        stars.visible = eye.x > 110;
+        stars.visible = eye.x > 110 && eye.z < 40;
       }
       if (!root.visible) return;
       for (const id in goods) {

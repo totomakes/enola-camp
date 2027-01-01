@@ -1,19 +1,22 @@
-// Where the crew fort lies: the clearing past the camp's south-east corner, the scar the robot head tore on its way in, and what stands there.
+// Where the crew fort lies: the clearing east of Jesterday, where the old map has it, the scar the robot head tore on its way in, and what stands there.
+import { MOVED } from './jestmap.js';
+const MX = MOVED.x,
+  MZ = MOVED.z;
 const cl = (v, a, b) => Math.max(a, Math.min(b, v)),
   sm = (a, b, v) => {
     v = cl((v - a) / (b - a), 0, 1);
     return v * v * (3 - 2 * v);
   };
-export const HEAD = { x: 87, z: 30, a: -0.78, s: 1.3, sink: 0.9 },
-  RING = { x: 88, z: 39.5, r: 35 },
-  LANE = [[49, 30], [66, 32.5], 8];
+export const HEAD = { x: 87 + MX, z: 30 + MZ, a: -0.78, s: 1.3, sink: 0.9 },
+  RING = { x: 88 + MX, z: 39.5 + MZ, r: 35 },
+  LANE = [[49 + MX, 30 + MZ], [66 + MX, 32.5 + MZ], 8];
 const SCAR = [
   [52, 30.5],
   [60, 29.5],
   [69, 34],
   [76, 39.5],
   [81, 37.5]
-];
+].map(([x, z]) => [x + MX, z + MZ]);
 const seg = (x, z, a, b) => {
   const u = b[0] - a[0],
     v = b[1] - a[1],
@@ -55,16 +58,16 @@ export function fence(x, z, lim, shut) {
     l = [a + ((x - a) / d) * (LANE[2] + 2), b + ((z - b) / d) * (LANE[2] + 2)];
   return [box, c, l].sort((p, r) => Math.hypot(p[0] - x, p[1] - z) - Math.hypot(r[0] - x, r[1] - z))[0];
 }
-export const FIRE = [72.5, 57],
-  TOWER = [106, 25],
+export const FIRE = [72.5 + MX, 57 + MZ],
+  TOWER = [106 + MX, 25 + MZ],
   POLES = [
     [67, 16.5],
     [62.6, 47.5],
     [98, 53]
-  ];
+  ].map(([x, z]) => [x + MX, z + MZ]);
 // the ground there, blended into the camp's own
 export function fortHeight(x, z, base, ns) {
-  const k = sm(54, 61, x - 5 * sm(36, 42, z)) * sm(-7, 3, z);
+  const k = sm(54, 61, x - MX - 5 * sm(36, 42, z - MZ)) * sm(-7, 3, z - MZ);
   if (!k) return base;
   const o = outside(x, z),
     t = scar(x, z),
@@ -77,7 +80,7 @@ export function fortHeight(x, z, base, ns) {
   h +=
     (-0.3 * Math.exp(-((t / 2.5) ** 2)) +
       0.75 * Math.exp(-(((t - 5) / 1.7) ** 2)) * (0.6 + ns(x * 0.4, z * 0.4) * 0.8)) *
-    sm(55, 62, x);
+    sm(55, 62, x - MX);
   const dx = x - HEAD.x,
     dz = z - HEAD.z,
     d = Math.hypot(dx, dz),
@@ -94,11 +97,13 @@ export function fortHeight(x, z, base, ns) {
 }
 export function fortGround(x, z, ns) {
   const o = outside(x, z),
-    t = scar(x, z);
-  if (x < 54 || z < -4 || (x < 60 && z > 38)) return null;
-  if (t < 2.6 && x > 56) return 'u';
+    t = scar(x, z),
+    u = x - MX,
+    v = z - MZ;
+  if (u < 54 || v < -4 || (u < 60 && v > 38)) return null;
+  if (t < 2.6 && u > 56) return 'u';
   if (neck(x, z) < 3 + ns(x * 0.5, z * 0.5) * 1.4) return 'd';
-  if (t < 5.4 + ns(x * 0.4, z * 0.4) * 1.6 && x > 55) return 'd';
+  if (t < 5.4 + ns(x * 0.4, z * 0.4) * 1.6 && u > 55) return 'd';
   if (Math.hypot(x - FIRE[0], z - FIRE[1]) < 4.2 || Math.hypot(x - TOWER[0], z - TOWER[1]) < 4) return 'd';
   const q = ns(x * 0.16 + 9, z * 0.16 + 2);
   if (o > 1) return q > 0.55 ? 'm' : 'l';
@@ -111,46 +116,46 @@ const F = (x, z) => {
 };
 export const THINGS = [
   ['jf-tower', ...TOWER, -0.5],
-  ['jf-mast', 95.1, 14.8, 0],
+  ['jf-mast', 353.1, 96.8, 0],
   ...POLES.map(([x, z], i) => ['jf-pole', x, z, [0.5, 1.6, -2.2][i]]),
   ['campfire', ...FIRE, 0],
-  ['jf-couch', 76.6, 60.2, -2.35],
-  ['jf-chair', 69.4, 60.6, 2.5],
-  ['jf-chair', 68.4, 55.2, 1.25],
-  ['plank-bench', 74.6, 53, -0.45],
-  ['lean-to-teal', 88.2, 62.3, 2.7],
-  ['laundry', 100, 56.8, 0.5],
-  ['crates-jar', 81.5, 63.4, 0.5],
-  ['herb-planter', 92.6, 59, 0.3],
-  ['jf-tires', 103.7, 42.8, 0.6],
-  ['jf-wheels', 108.7, 37.9, -1.3],
-  ['jf-doors', 62.2, 40.6, 0.7],
-  ['jf-swing', 61.4, 58.4, 1.0],
-  ['jf-hammock', 106.8, 48.8, 0.9],
-  ['drums', 74.4, 32.7, 0.4],
-  ['jf-drum', 76.3, 34.6, 1.2],
-  ['barrel', 101.6, 34.4, 0],
-  ['scrap-pile', 99.4, 38.5, 0.7],
-  ['scrap-pile', 61, 26.6, 2],
-  ['jf-cairn', 71.6, 27.1, 0.4],
-  ['jf-rocks', 75.1, 49, -0.3],
-  ['jf-rocks', 58.6, 37.2, 0.9, 0.8],
-  ['jf-cairn', 86.3, 52.7, 0, 0.75],
-  ['crate', 102.4, 22.7, 0.3],
-  ['crate', 91.5, 47.6, 0.8],
-  ['e-rock', 58.5, 39.3],
-  ['rock-moss-a', 69.6, 32.9],
-  ['rock-moss-b', 84.3, 50],
-  ['e-rock', 110.6, 31.2],
-  ['rock-moss-a', 57.6, 24.8],
-  ['log-fern', 58.6, 34.2, 1.9],
-  ['stump', 66.2, 25.6],
-  ['root-stump', 62.6, 24.6],
-  ['stump', 62.2, 43.7],
-  ['dead-tree', 57.2, 27.4],
-  ['dead-tree', 78.8, 10],
-  ['snag-moss', 110.8, 22.7],
-  ['root-stump', 103.1, 65.4],
+  ['jf-couch', 334.6, 142.2, -2.35],
+  ['jf-chair', 327.4, 142.6, 2.5],
+  ['jf-chair', 326.4, 137.2, 1.25],
+  ['plank-bench', 332.6, 135, -0.45],
+  ['lean-to-teal', 346.2, 144.3, 2.7],
+  ['laundry', 358, 138.8, 0.5],
+  ['crates-jar', 339.5, 145.4, 0.5],
+  ['herb-planter', 350.6, 141, 0.3],
+  ['jf-tires', 361.7, 124.8, 0.6],
+  ['jf-wheels', 366.7, 119.9, -1.3],
+  ['jf-doors', 320.2, 122.6, 0.7],
+  ['jf-swing', 319.4, 140.4, 1.0],
+  ['jf-hammock', 364.8, 130.8, 0.9],
+  ['drums', 332.4, 114.7, 0.4],
+  ['jf-drum', 334.3, 116.6, 1.2],
+  ['barrel', 359.6, 116.4, 0],
+  ['scrap-pile', 357.4, 120.5, 0.7],
+  ['scrap-pile', 319, 108.6, 2],
+  ['jf-cairn', 329.6, 109.1, 0.4],
+  ['jf-rocks', 333.1, 131, -0.3],
+  ['jf-rocks', 316.6, 119.2, 0.9, 0.8],
+  ['jf-cairn', 344.3, 134.7, 0, 0.75],
+  ['crate', 360.4, 104.7, 0.3],
+  ['crate', 349.5, 129.6, 0.8],
+  ['e-rock', 316.5, 121.3],
+  ['rock-moss-a', 327.6, 114.9],
+  ['rock-moss-b', 342.3, 132],
+  ['e-rock', 368.6, 113.2],
+  ['rock-moss-a', 315.6, 106.8],
+  ['log-fern', 317.6, 121.4, 1.9],
+  ['stump', 324.2, 107.6],
+  ['root-stump', 320.6, 106.6],
+  ['stump', 320.2, 125.7],
+  ['dead-tree', 315.2, 104.6],
+  ['dead-tree', 336.8, 92],
+  ['snag-moss', 368.8, 104.7],
+  ['root-stump', 361.1, 147.4],
   // bushes crowd the helmet, as in the drawing: high on its left, round and green on its right
   ...[
     ['bush-ochre', -8.2, 1.4, 1.5],
@@ -173,10 +178,10 @@ export const THINGS = [
     ['bush-green', 3.4, -8.6, 1.3],
     ['e-bush', -7.6, -8.2, 1.3]
   ].map(([k, x, z, s]) => [k, ...F(x, z), undefined, s]),
-  ['flowers-pink', 78.8, 51.5],
-  ['flowers-pink', 65.9, 39],
-  ['flowers-pink', 93.2, 45.4],
-  ['marsh-flowers', 60.5, 32.6]
+  ['flowers-pink', 336.8, 133.5],
+  ['flowers-pink', 323.9, 121],
+  ['flowers-pink', 351.2, 127.4],
+  ['marsh-flowers', 319.6, 118.4]
 ];
 // tall trees at the edge of the clearing, close enough to need real leaves
 export const EDGE = ['pine-a', 'pine-b', 'spruce-a', 'pine-a', 'oak', 'pine-c', 'spruce-a', 'birch'];

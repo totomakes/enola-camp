@@ -1,6 +1,6 @@
 // Buildings, walkways and landmarks of Camp Enola, each sculpted from the game's own painting of it.
 // Paintings are seen from the south-east: a left-hand face is +z here, a right-hand face is +x.
-import { Ring, Tin, Tip } from './look.js';
+import { Ring, Tin, Tip, tube } from './look.js';
 import * as THREE from 'three';
 import { heap, BURST } from './heap.js';
 import { ell, cap, chain, body, both, sculpt, hue, blend, sm, fleck } from './sculpt.js';
@@ -8,6 +8,7 @@ import { MT, own } from './look.js';
 import { clump, limb } from './plants.js';
 import {
   mark,
+  brush,
   made,
   TAU,
   V,
@@ -33,6 +34,11 @@ import {
   jag,
   paint,
   crack,
+  skin,
+  onto,
+  rod,
+  aside,
+  dice,
   blot,
   drips,
   wall,
@@ -211,7 +217,7 @@ function oldTower(b) {
           0.42,
           C[k]
         );
-        wall(b, top[k], W[k][2], 0.42, C[k]);
+        const off = onto(b, () => wall(b, top[k], W[k][2], 0.42, C[k]));
         // chipped ledges between storeys
         for (const y of [9.1, 14.75])
           for (let i = 0; i < 6; i++) {
@@ -257,6 +263,7 @@ function oldTower(b) {
         crack(b, -0.2, 5.9, 1.5);
         crack(b, 0.5, 16, 1.2);
         crack(b, 2, 8.4, 1.3, -1.9);
+        off();
         // moss hanging off the ledges
         for (const [x, y, w, l] of [
           [-1.4, 14.9, 0.85, 1.7],
@@ -499,7 +506,7 @@ function gardenRuin(b) {
                 [-h, -1],
                 [h, -1]
               ];
-        wall(b, [...base, ...topEdge], W[k], 0.4, C[k], { rough: 1 });
+        const off = onto(b, () => wall(b, [...base, ...topEdge], W[k], 0.4, C[k], { rough: 1 }));
         ink(b, 0.5, () => {
           for (let i = 0; i < 7; i++) {
             if (!k && (i === 2 || i === 3)) continue;
@@ -521,6 +528,7 @@ function gardenRuin(b) {
         crack(b, -1.9, 4.6, 1.6);
         crack(b, 2.5, 2.4, 1.6);
         crack(b, -0.6, 2, 1.2, -0.8);
+        off();
       })
     );
   // packed-earth roof with grass at the edges
@@ -1653,7 +1661,8 @@ const jetty = b => {
   rope(b, [-0.4, TOP + 0.12, 2.45], [0.25, TOP + 0.1, 2.75], 0, 0.035, ROPE, 3);
   b.solid(3, TOP + 0.1, 6, 0, TOP - 0.25, 0);
 };
-export const rowboat = (b, o = {}) => {
+export const rowboat = (b, o = {}) => made(b, MT.WOOD, () => hull(b, o));
+const hull = (b, o) => {
   const C = o.wet ? ['#8a7565', '#75624f', '#95806e'] : ['#94765f', '#806450', '#a3846b'],
     L = 1.75,
     n = 12,
@@ -1676,10 +1685,42 @@ export const rowboat = (b, o = {}) => {
         },
         n,
         1,
-        u => (bk && u > 0.3 && u < 0.45 ? null : C[k % 3]),
-        { th: 0.028, vary: 0.05 }
+        u => (bk && u > 0.3 && u < 0.45 ? null : k === 4 && o.wet ? '#4f918b' : C[k % 3]),
+        { th: 0.028, vary: 0.14 }
       );
     }
+  // ribs: bent wood inside the strakes, from the keel up to the rail
+  for (const t of b.far ? [] : [-0.62, -0.28, 0.06, 0.4, 0.68])
+    for (const s of [-1, 1])
+      b.add(
+        tube(
+          [0.1, 0.35, 0.68, 0.97].map(f => [
+            (half(t) * (0.42 + 0.58 * Math.pow(f, 0.7)) - 0.045) * s,
+            sheer(t) * f + (t > 0.6 ? (t - 0.6) * 0.5 * (1 - f) : 0),
+            t * L
+          ]),
+          0.026,
+          0.02,
+          4,
+          1
+        ),
+        C[1]
+      );
+  // splinters round the hole
+  if (o.hole)
+    ink(b, 0.4, () => {
+      for (const [u, d, e] of [
+        [0.3, 0.16, 0.05],
+        [0.31, 0.1, -0.06],
+        [0.45, -0.14, 0.04],
+        [0.445, -0.09, -0.05]
+      ]) {
+        const t = u * 2 - 1,
+          x = half(t) * (0.42 + 0.58 * Math.pow(0.72, 0.7)),
+          y = sheer(t) * 0.72 + e;
+        b.beam([x + 0.01, y, t * L], [x + 0.05, y + e * 0.3, t * L + d], 0.035, '#c79f74', { r2: 0.006 });
+      }
+    });
   plate2(b, half(-1), L, sheer(-1), C[1]);
   b.beam([0, 0.28, L * 0.97], [0, sheer(1) + 0.14, L * 1.03], 0.07, C[1]);
   for (const s of [-1, 1])
@@ -1708,9 +1749,12 @@ export const rowboat = (b, o = {}) => {
     '#a3846b'
   );
   ink(b, 0.4, () => {
-    for (const s of [-1, 1]) {
-      b.beam([s * 0.8, 0.8, -0.1], [s * 0.84, 1.0, -0.1], 0.03, INK);
-    }
+    // the rowlocks: iron forks
+    for (const s of [-1, 1])
+      for (const k of [-1, 1])
+        made(b, MT.METAL, () =>
+          b.beam([s * 0.77, 0.76, -0.1 + k * 0.02], [s * 0.8, 0.95, -0.1 + k * 0.075], 0.02, '#6a4a3a', { r2: 0.015 })
+        );
   });
   if (o.water) {
     on(b, [0, 0.36, 0], [R90, 0, 0], () =>
@@ -1728,10 +1772,21 @@ export const rowboat = (b, o = {}) => {
         ],
         -0.01,
         0.01,
-        '#6d5a3c',
+        '#2f4a33',
         { vary: 0.02 }
       )
     );
+    // rain has stood in it for years: duckweed in rafts, and a clump of grass that took root in the bow
+    on(b, [0, 0.374, 0], [-R90, 0, 0], () => {
+      for (const [x, y, p, q] of [
+        [0.22, 0.95, 0.24, 0.16],
+        [-0.28, 0.05, 0.16, 0.26],
+        [0.3, -0.85, 0.13, 0.2]
+      ])
+        made(b, MT.MOSS, () => blot(b, x, y, p, q, pick(b, ['#8fb32f', '#7ba22c']), 0, { sides: 14 }));
+    });
+    tuftOf(b, 0.05, 0.4, 1.2, 14, 0.5, undefined, { r: 0.14 });
+    moss(b, -0.1, 0.56, -1.26, 0.3, 0.13, 0.2);
   }
 };
 const plate2 = (b, w, L, h, c) =>
@@ -1814,41 +1869,103 @@ function riverDock(b) {
 }
 const ropeBridge = b => {
   const L = 13,
-    f = x => 1.1 + Math.pow(x / (L / 2), 2) * 1.15;
+    N = 27,
+    f = x => 1.1 + Math.pow(x / (L / 2), 2) * 1.15,
+    // the rope sags a little between one hanger and the next
+    hand = (s, z) => [
+      s * (1.02 + 0.03 * Math.sin(z * 2.1)),
+      f(z) + 1.05 - 0.08 * Math.sin(((z + L / 2) / L) * 8 * Math.PI) ** 2,
+      z
+    ],
+    HEMP = '#b0904f',
+    DEEP = '#8d7544',
+    line = (pts, r, col, per = 1) => made(b, MT.CLOTH, () => b.tube(pts, r, r, col, { per, vary: 0.3 }));
   on(b, [0, 0, 0], R90, () => {
-    for (let i = 0; i < 27; i++) {
-      const z = -L / 2 + ((i + 0.5) * L) / 27,
-        sl = -Math.atan(z * 0.054);
+    for (let i = 0; i < N; i++) {
+      const z = -L / 2 + ((i + 0.5) * L) / N,
+        sl = -Math.atan(z * 0.054),
+        fresh = i === 7 || i === 18,
+        snapped = i === 12;
       on(
         b,
-        [(b.R() - 0.5) * 0.1, f(z), z],
-        [sl + (b.R() - 0.5) * 0.06, (b.R() - 0.5) * 0.07, (b.R() - 0.5) * 0.03],
+        [(b.R() - 0.5) * 0.14, f(z), z],
+        [sl + (b.R() - 0.5) * 0.07, (b.R() - 0.5) * 0.09, (b.R() - 0.5) * 0.04],
         () => {
-          b.box(1.85 + b.R() * 0.15, 0.1, 0.43, pick(b, ['#8d6955', '#7a5a4a', '#9a745f']));
+          const w = 1.84 + b.R() * 0.24,
+            d = 0.4 + b.R() * 0.045,
+            c = fresh ? '#d2a468' : pick(b, ['#8d6955', '#74543f', '#a27a58', '#86695a']);
+          if (snapped)
+            // one board has cracked through and hangs by its ropes
+            for (const s of [-1, 1])
+              on(b, [s * 0.47, -0.045, 0], [0, s * 0.05, s * 0.1], () => {
+                b.box(0.88, 0.09, d, c, 0, 0, 0, [0, 0, 0], { vary: 0.16 });
+                for (const e of [-0.13, 0.02, 0.14])
+                  b.beam([-s * 0.42, 0, e], [-s * (0.52 + e * 0.3), 0.01, e], 0.04, '#c79f74', { r2: 0.008 });
+              });
+          else b.box(w, 0.1, d, c, 0, 0, 0, [0, 0, 0], { vary: 0.16 });
           ink(b, 0, () => {
-            for (let k = 0; k < 3; k++)
-              b.box(rr(b, 0.3, 0.7), 0.012, 0.018, INK, (b.R() - 0.5) * 1, 0.053, (b.R() - 0.5) * 0.3);
+            if (!snapped && !fresh)
+              on(b, [0, 0.053, 0], [-R90, 0, 0], () => {
+                const x = rr(b, -0.5, 0.3),
+                  y = (b.R() - 0.5) * 0.24;
+                brush(
+                  b,
+                  [
+                    [x, y],
+                    [x + 0.22, y + 0.015],
+                    [x + rr(b, 0.35, 0.6), y - 0.01]
+                  ],
+                  0.009,
+                  '#2b1d18',
+                  0.009
+                );
+                if (i % 4 === 1)
+                  made(b, MT.MOSS, () => blot(b, rr(b, -0.6, 0.6), 0, 0.3, 0.15, '#8fa83a', 0.008, { sides: 12 }));
+              });
+            // lashed down at both ends
+            for (const s of [-1, 1])
+              made(b, MT.CLOTH, () =>
+                b.box(0.05, 0.13, d + 0.03, i % 2 ? HEMP : '#c2a35f', s * 0.84, 0, 0, [0, s * 0.08, 0])
+              );
           });
         }
       );
     }
     for (const s of [-1, 1]) {
+      const small = b.far || b.constructor.lite,
+        M = small ? 16 : 24;
+      line(
+        Array.from({ length: M + 1 }, (_, i) => hand(s, -L / 2 + (i * L) / M)),
+        0.046,
+        HEMP
+      );
+      line(
+        Array.from({ length: 9 }, (_, i) => [s * 0.95, f(-L / 2 + (i * L) / 8) - 0.09, -L / 2 + (i * L) / 8]),
+        0.04,
+        DEEP,
+        small ? 1 : 2
+      );
       let p, q;
       for (let i = 0; i <= 8; i++) {
         const z = -L / 2 + (i * L) / 8,
-          a = [s * 1.02, f(z) + 1.05, z],
+          a = hand(s, z),
           c = [s * 0.95, f(z) - 0.05, z];
         if (i > 0) {
-          const m = [s * 1.02, (a[1] + p[1]) / 2 - 0.06, (a[2] + p[2]) / 2];
-          ink(b, 0.5, () => {
-            b.beam(p, m, 0.05, '#a58a4f', { seg: 5 });
-            b.beam(m, a, 0.05, '#a58a4f', { seg: 5 });
-            b.beam(q, c, 0.04, '#8d7544', { seg: 4 });
-          });
           b.rail([q[0], q[1] + 0.05, q[2]], [c[0], c[1] + 0.05, c[2]], 1.05);
+          // thin lines, laced from the deck up to the hand rope and down again
+          const m = hand(s, z - L / 16);
+          line([q, m, c], 0.016, '#c2a35f');
         }
-        ink(b, 0.5, () => b.beam(a, c, 0.035, '#a58a4f', { seg: 4 }));
-        wrap(b, a[0], a[1], a[2], 0.07, 1, '#8d7544');
+        if (i > 0 && i < 8) {
+          line([a, [s * 1.0, (a[1] + c[1]) / 2, z + 0.02], c], 0.027, DEEP);
+          // the knot, and its loose end
+          made(b, MT.CLOTH, () => {
+            b.blob(0.075, HEMP, a[0], a[1] - 0.02, z, [1, 1.1, 1.3], { rough: 0.9, d: 1 });
+            b.beam([a[0], a[1] - 0.05, z + 0.03], [a[0] + s * 0.05, a[1] - 0.26, z + 0.07], 0.02, '#c2a35f', {
+              r2: 0.026
+            });
+          });
+        }
         p = a;
         q = c;
       }
@@ -1856,9 +1973,14 @@ const ropeBridge = b => {
         const z = (e * L) / 2,
           x = s * 1.05;
         post(b, x, z, -0.8, f(z) + 1.45, 0.22, TRUNK, { seg: 9 });
-        wrap(b, x, f(z) + 1.05, z, 0.24, 4, '#a58a4f');
-        rope(b, [x, f(z) + 1.1, z], [x + s * 0.5, f(z) - 0.9, z + e * 1.3], 0.1, 0.045, '#a58a4f', 5);
-        b.blob(0.1, '#a58a4f', x + s * 0.5, f(z) - 0.9, z + e * 1.3, [1, 1, 1], { d: 0 });
+        made(b, MT.CLOTH, () => wrap(b, x, f(z) + 1.05, z, 0.24, 4, HEMP));
+        made(b, MT.CLOTH, () =>
+          rope(b, [x, f(z) + 1.1, z], [x + s * 0.5, f(z) - 0.9, z + e * 1.3], 0.1, 0.045, HEMP, 5)
+        );
+        // pegged to the bank
+        b.beam([x + s * 0.44, f(z) - 1.15, z + e * 1.2], [x + s * 0.56, f(z) - 0.72, z + e * 1.42], 0.06, TRUNK, {
+          r2: 0.05
+        });
       }
     }
   });
@@ -2177,19 +2299,22 @@ const wallRuin = b => {
       [-2.2, 4.0],
       [-2.7, 4.05]
     ];
-  on(b, [0, 0, t / 2], 0, () => {
-    wall(b, out, [[1.0, 1.75, 0.75, 1.15]], t, '#b0aca4', { rim: '#c3beb5' });
+  const front = fn => on(b, [0, 0, t / 2], 0, fn),
+    back = fn => on(b, [0, 0, -t / 2], Math.PI, fn);
+  const marks = () => {
     for (const [x, y, rx, ry, c] of [
       [-1.9, 2.6, 0.5, 0.8, '#bfbab1'],
       [-0.2, 1, 0.6, 0.5, '#a29d95'],
       [1.8, 0.7, 0.4, 0.5, '#a29d95']
     ])
       blot(b, x, y, rx, ry, c);
-    drips(b, -0.5, 0.9, 3, 1.5, 6, '#86806a');
-    drips(b, -2.6, -1, 3.8, 1.3, 7, '#8d8779');
+    drips(b, -0.5, 0.9, 3, 1.5, 6, '#86806a', 0.02, { edge: 1 });
+    drips(b, -2.6, -1, 3.8, 1.3, 7, '#8d8779', 0.02, { edge: 1 });
     crack(b, -0.4, 2.2, 2.2, -1.5);
     crack(b, 1.7, 2.4, 1.6, -1.7);
     crack(b, -2.3, 1.8, 1.6);
+  };
+  const green = () => {
     for (const [x, y, w, l] of [
       [-1.9, 4.0, 1.1, 2.6],
       [-1.2, 2.2, 0.6, 1.8],
@@ -2197,12 +2322,22 @@ const wallRuin = b => {
       [-2.3, 1.7, 0.7, 1.4]
     ])
       ivy(b, x, y, 0.02, w, l);
-  });
-  on(b, [0, 0, -t / 2], Math.PI, () => {
-    ivy(b, 1.8, 4, 0.02, 1.2, 2.8);
-    crack(b, 0.3, 2, 1.8);
-    drips(b, -2.4, 2.4, 2, 1, 8, '#8d8779');
-  });
+  };
+  skin(
+    b,
+    () => front(() => wall(b, out, [[1.0, 1.75, 0.75, 1.15]], t, '#b0aca4', { rim: '#c3beb5' })),
+    () => {
+      front(() => {
+        marks();
+        green();
+      });
+      back(() => {
+        ivy(b, 1.8, 4, 0.02, 1.2, 2.8);
+        crack(b, 0.3, 2, 1.8);
+        drips(b, -2.4, 2.4, 2, 1, 8, '#8d8779', 0.02, { edge: 1 });
+      });
+    }
+  );
   for (const [x, z] of [
     [-2, 0.5],
     [-1.2, 0.55],
@@ -2239,16 +2374,31 @@ const wallLow = b => {
       [-2.6, 2.05],
       [-2.7, 1.95]
     ];
-  on(b, [0, 0, t / 2], 0, () => {
-    plate(b, out, -t, 0, '#b3aea6', { bevel: 0.05, vary: 0.02 });
+  const marks = () => {
     blot(b, -1.2, 0.8, 0.9, 0.4, '#a5a099');
     blot(b, 0.6, 1.2, 0.5, 0.4, '#bfbab2');
-    drips(b, -2.6, 1, 1.95, 0.9, 12, '#8a8578');
+    drips(b, -2.6, 1, 1.95, 0.9, 12, '#8a8578', 0.02, { edge: 1 });
     crack(b, 0.9, 1.9, 1.8, -1.6);
     crack(b, 1.5, 1.4, 1.2, -1.4);
     crack(b, -0.6, 1.9, 1.3);
     crack(b, -2.2, 0.9, 0.9, -0.8);
-  });
+  };
+  skin(
+    b,
+    () => on(b, [0, 0, t / 2], 0, () => plate(b, out, -t, 0, '#b3aea6', { bevel: 0.05, vary: 0.02 })),
+    () => {
+      on(b, [0, 0, t / 2], 0, marks);
+      // the back had nothing on it at all
+      aside(b, 0, dice(t, 5), () =>
+        on(b, [0, 0, -t / 2], Math.PI, () => {
+          blot(b, 1.1, 0.9, 0.8, 0.4, '#a5a099');
+          drips(b, -1, 2.5, 1.95, 0.8, 9, '#8a8578', 0.02, { edge: 1 });
+          crack(b, 0.4, 1.95, 1.7, -1.7);
+          crack(b, -1.3, 1.5, 1.1, -1.3);
+        })
+      );
+    }
+  );
   moss(b, -2.0, 2.05, 0.05, 0.75, 0.32, 0.9, { a: R90 });
   chunk(b, 0.55, 0.5, 0.5, '#a5a099', 2.05, 1.15, 0, [0, 0.3, 0.1]);
   for (const [x, z, s] of [
@@ -2278,22 +2428,30 @@ const pillarRuin = b => {
     const q = m.get(k);
     a.setXYZ(i, x + q[0] * 0.07, y + (y > 1.29 ? q[1] * 0.45 : 0), z + q[2] * 0.07);
   }
-  b.add(g, '#b8b2a7', [0, 1.65, 0], [0, 0, 0], [1, 1, 1], 0, 0, 0.04);
-  for (const [x, z] of [
-    [-0.25, -0.25],
-    [0.25, -0.25],
-    [-0.25, 0.25],
-    [0.25, 0.25]
-  ])
-    rebar(b, x, 2.85, z, 1, 1, 0.05);
-  for (let k = 0; k < 4; k++)
-    on(b, [0, 0, 0], k * R90, () =>
-      on(b, [0, 0, 0.42], 0, () => {
-        crack(b, 0.05, 2.7, 0.9, -1.6, 0.03);
-        crack(b, -0.1, 1.5, 0.55, -1.5, 0.03);
-        drips(b, -0.38, 0.38, 1, 0.5, 5, '#86806a', 0.03);
-      })
-    );
+  const iron = () => {
+    for (const [x, z] of [
+      [-0.25, -0.25],
+      [0.25, -0.25],
+      [-0.25, 0.25],
+      [0.25, 0.25]
+    ])
+      rebar(b, x, 2.85, z, 1, 1, 0.05);
+  };
+  skin(
+    b,
+    () => b.add(g, '#b8b2a7', [0, 1.65, 0], [0, 0, 0], [1, 1, 1], 0, 0, 0.04),
+    () => {
+      iron();
+      for (let k = 0; k < 4; k++)
+        on(b, [0, 0, 0], k * R90, () =>
+          on(b, [0, 0, 0.42], 0, () => {
+            crack(b, 0.05 - k * 0.07, 2.7 - k * 0.12, 1.1 - k * 0.1, -1.6, 0.03);
+            crack(b, -0.1 + k * 0.09, 1.5 + k * 0.1, 0.55, -1.5 + k * 0.1, 0.03);
+            drips(b, -0.36, 0.36, 2.6, 1.2, 5, '#97917f', 0.03, { edge: 1 });
+          })
+        );
+    }
+  );
   moss(b, 0.3, 0.42, 0.4, 0.35, 0.3, 0.2);
   moss(b, -0.4, 0.42, -0.2, 0.3, 0.35, 0.2);
   b.post(0.55, 2.8);
@@ -2315,21 +2473,27 @@ const archRuin = b => {
     o.push([Math.cos(t) * a, y + Math.sin(t) * a]);
   }
   o.push([-a, -0.6]);
-  plate(b, o, -0.38, 0.38, '#b1aca4', { bevel: 0.05, vary: 0.03 });
-  for (const s of [0, 1])
-    on(b, [0, 0, 0], s * Math.PI, () =>
-      on(b, [0, 0, 0.39], 0, () => {
-        crack(b, 1.2, 2.4, 0.6, -1.5);
-        crack(b, -1.2, 1.6, 0.5, -1.6);
-        drips(b, 0.95, 1.45, 1, 0.7, 4, '#86806a');
-        drips(b, -1.45, -0.95, 0.9, 0.7, 4, '#86806a');
-        for (const [x, yy, r] of [
-          [-0.75, 3.75, 0.12],
-          [1.2, 3.1, 0.1]
-        ])
-          blot(b, x, yy, r, r * 1.3, INK, 0.02);
-      })
-    );
+  skin(
+    b,
+    () => plate(b, o, -0.38, 0.38, '#b1aca4', { bevel: 0.05, vary: 0.03 }),
+    () => {
+      for (const s of [0, 1])
+        on(b, [0, 0, 0], s * Math.PI, () =>
+          on(b, [0, 0, 0.39], 0, () => {
+            crack(b, 1.2, 2.4 - s * 0.5, 0.8, -1.5);
+            crack(b, -1.2, 1.6 + s * 0.6, 0.7, -1.6);
+            drips(b, 1.05, 1.36, 2.6, 1.1, 4, '#8d8779', 0.02, { edge: 1 });
+            drips(b, -1.36, -1.05, 2.6, 0.9, 4, '#8d8779', 0.02, { edge: 1 });
+            // damp spots, where the lime has gone
+            for (const [x, yy, r] of [
+              [-0.72, 3.55, 0.13],
+              [1.2, 3.1, 0.1]
+            ])
+              blot(b, x, yy, r, r * 1.3, '#8f8877', 0.02);
+          })
+        );
+    }
+  );
   moss(b, 0.55, 3.92, 0, 0.6, 0.36, 0.6);
   moss(b, 1.1, 3.55, 0.1, 0.35, 0.36, 0.7);
   ivy(b, 0.1, 3.62, 0, 1.0, 1.7, 'x', { out: 0.3 });
@@ -2358,21 +2522,37 @@ const stepsRuin = b => {
   const n = 5,
     C = '#bdb6ab',
     C2 = '#a8a29a';
-  for (let i = 0; i < n; i++) {
-    const z = 1.45 - i * 0.58,
-      y = 0.42 + i * 0.44;
-    b.box(2.0, y + 0.6, 0.6, i % 2 ? C : '#b6afa4', 0, (y - 0.6) / 2, z, [0, 0, 0], { vary: 0.02 });
-    ink(b, 0.4, () => b.box(2.06, 0.1, 0.62, '#cbc5ba', 0, y - 0.03, z + 0.02, [0, 0, 0], { vary: 0.02 }));
-    ink(b, 0, () => {
-      if (i % 2) b.box(0.3, 0.02, 0.12, INK, rr(b, -0.6, 0.6), y + 0.025, z + 0.2, [0, b.R(), 0]);
+  const body = () => {
+    for (let i = 0; i < n; i++) {
+      const z = 1.45 - i * 0.58,
+        y = 0.42 + i * 0.44;
+      b.box(2.0, y + 0.6, 0.6, i % 2 ? C : '#b6afa4', 0, (y - 0.6) / 2, z, [0, 0, 0], { vary: 0.02 });
+      ink(b, 0.4, () => b.box(2.06, 0.1, 0.62, '#cbc5ba', 0, y - 0.03, z + 0.02, [0, 0, 0], { vary: 0.02 }));
+    }
+    chunk(b, 1.98, 2.7, 0.95, C2, 0, 0.84, -1.6, [0, 0, 0], 0.1);
+  };
+  skin(b, body, () => {
+    on(b, [1.02, 0, 0], R90, () => {
+      drips(b, -1.4, 1.9, 0.3, 0.8, 9, '#8a8475', 0.02, { edge: 1 });
+      crack(b, 0.8, 1.6, 1.4, -1.6, 0.02);
+      crack(b, -0.2, 0.9, 0.9, -1.2, 0.02);
+      blot(b, 1, 0.8, 0.5, 0.5, '#9a948a', 0.015);
     });
-  }
-  chunk(b, 1.98, 2.7, 0.95, C2, 0, 0.84, -1.6, [0, 0, 0], 0.1);
-  on(b, [1.02, 0, 0], R90, () => {
-    ink(b, 0, () => drips(b, -1.4, 1.6, 1, 0.8, 9, '#6d6a78', 0.02));
-    crack(b, 0.8, 1.6, 1.4, -1.6, 0.02);
-    crack(b, -0.2, 0.9, 0.9, -1.2, 0.02);
-    blot(b, 1, 0.8, 0.5, 0.5, '#8b8690', 0.015);
+    // the other side, and the risers
+    aside(b, 0, dice(n, 3), () => {
+      on(b, [-1.02, 0, 0], -R90, () => {
+        drips(b, -1.9, 1.4, 0.3, 0.8, 8, '#8a8475', 0.02, { edge: 1 });
+        crack(b, -1.2, 1.9, 1.5, -1.5);
+      });
+      on(b, [0, 0, 1.76], 0, () => crack(b, 0.35, 0.4, 0.6, -1.9));
+      // worn treads
+      on(b, [0, 1.3, 0.3], [-R90, 0, 0], () => crack(b, 0.5, -0.24, 0.5, 2.2));
+      on(b, [0, 2.18, -0.9], [-R90, 0, 0], () => crack(b, -0.4, -0.2, 0.55, 1.1));
+      on(b, [0, 0, -2.08], Math.PI, () => {
+        drips(b, -0.9, 0.9, 1.5, 1.2, 7, '#8a8475', 0.02, { edge: 1 });
+        crack(b, 0.2, 1.9, 1.6, -1.4);
+      });
+    });
   });
   rebar(b, 0.7, 2.1, -1.8, 3, 0.7, 0.4);
   moss(b, -0.8, 1.0, 1.0, 0.3, 0.25, 0.3);
@@ -2383,18 +2563,24 @@ const stepsRuin = b => {
 };
 const blockSunk = b => {
   on(b, [0, 0.55, 0], [0.32, 0.1, 0.38], () => {
-    chunk(b, 1.75, 1.75, 1.6, '#b0aaa0', 0, 0, 0, [0, 0, 0], 0.1);
-    for (let k = 0; k < 4; k++)
-      on(b, [0, 0, 0], k * R90, () =>
-        on(b, [0, 0, k % 2 ? 0.9 : 0.83], 0, () => {
-          drips(b, -0.5, 0.5, 0.72, 1.0, 9, k % 2 ? '#6d6862' : '#cdc7bb', 0.03);
-          crack(b, 0.1, 0.6, 0.8, -1.5, 0.04);
-          if (k === 1) {
-            blot(b, 0.4, -0.3, 0.25, 0.45, '#3a3634', 0.05);
-            blot(b, 0.65, 0.2, 0.15, 0.3, '#3a3634', 0.05);
-          }
-        })
-      );
+    skin(
+      b,
+      () => chunk(b, 1.75, 1.75, 1.6, '#b0aaa0', 0, 0, 0, [0, 0, 0], 0.1),
+      () => {
+        for (let k = 0; k < 4; k++)
+          on(b, [0, 0, 0], k * R90, () =>
+            on(b, [0, 0, k % 2 ? 0.9 : 0.83], 0, () => {
+              drips(b, -0.75, 0.75, 0.72, 1.0, 9, k % 2 ? '#938d80' : '#a59f92', 0.03, { edge: 1 });
+              crack(b, 0.1 - k * 0.15, 0.75 - k * 0.1, 1.2, -1.5 + k * 0.15, 0.04);
+              if (k === 1) {
+                blot(b, 0.35, -0.3, 0.25, 0.45, '#8f897b', 0.03);
+                blot(b, 0.55, 0.15, 0.15, 0.3, '#979182', 0.05);
+              }
+            })
+          );
+        aside(b, 0, dice(4, 4), () => on(b, [0, 0.9, 0], [-R90, 0, 0], () => crack(b, -0.5, 0.6, 1.5, -0.9)));
+      }
+    );
   });
   moss(b, 0.1, 1.5, -0.15, 0.75, 0.7, 0.6);
   moss(b, -0.5, 1.0, 0.5, 0.35, 0.35, 0.5);
@@ -2402,18 +2588,38 @@ const blockSunk = b => {
 };
 const slabTilt = b => {
   on(b, [0, 0.55, 0], [0.45, 0.4, 0.5], () => {
-    chunk(b, 2.1, 0.75, 1.6, '#b9b4aa', 0, 0, 0, [0, 0, 0], 0.18);
-    on(b, [0, 0.4, 0], [-R90, 0, 0], () => {
-      crack(b, -0.5, 0.5, 1.3, -0.4, 0.05);
-      crack(b, 0.5, -0.2, 0.8, 0.9, 0.05);
-    });
+    skin(
+      b,
+      () => chunk(b, 2.1, 0.75, 1.6, '#b9b4aa', 0, 0, 0, [0, 0, 0], 0.18),
+      () => {
+        on(b, [0, 0.4, 0], [-R90, 0, 0], () => {
+          crack(b, -0.5, 0.5, 1.3, -0.4, 0.05);
+          crack(b, 0.5, -0.2, 0.8, 0.9, 0.05);
+        });
+        aside(b, 0, dice(2, 8), () => {
+          on(b, [0, 0, 0.8], 0, () => {
+            drips(b, -0.9, 0.9, 0.2, 0.55, 7, '#8d8779', 0.02, { edge: 1 });
+            crack(b, 0.3, 0.3, 0.6, -1.3);
+          });
+          on(b, [1.05, 0, 0], R90, () => {
+            drips(b, -0.7, 0.7, 0.2, 0.5, 5, '#8d8779', 0.02, { edge: 1 });
+            crack(b, -0.2, 0.3, 0.6, -1.8);
+          });
+        });
+      }
+    );
     for (let i = 0; i < 4; i++) {
       const x = -0.6 + i * 0.42,
         y = 0.1 + b.R() * 0.15;
-      ink(b, 0.4, () => {
-        b.beam([x, 0.05, -0.6], [x, y, -1.1], 0.04, '#6d4a3a', { seg: 4 });
-        b.beam([x, y, -1.1], [x + 0.12, y + 0.35, -1.25], 0.035, '#6d4a3a', { seg: 4 });
-      });
+      aside(b, 2 * (1 + 4 * (b.far || b.constructor.lite ? 6 : 8)), dice(x, y), () =>
+        ink(b, 0.4, () =>
+          rod(b, [
+            [x, 0.05, -0.6],
+            [x, y, -1.1],
+            [x + 0.12, y + 0.35, -1.25 + b.R() * 0.1]
+          ])
+        )
+      );
     }
     moss(b, -0.6, 0.42, 0.1, 0.55, 0.6, 0);
     moss(b, 0.1, 0.43, -0.5, 0.5, 0.35, 0);
@@ -2425,14 +2631,40 @@ const slabTilt = b => {
 const rubble = b => {
   const br = (x, y, z, r, s = 1) => {
     on(b, [x, y, z], r, () => {
-      b.box(0.62 * s, 0.3 * s, 0.34 * s, pick(b, ['#a4574a', '#93493f', '#b0665a']), 0, 0, 0, [0, 0, 0], {
-        vary: 0.06
+      const c = pick(b, ['#b5533f', '#9c4233', '#c2694f']),
+        cut = b.R() < 0.35;
+      made(b, MT.STONE, () => {
+        // whole ones, and ones that broke across
+        if (cut) chunk(b, 0.4 * s, 0.28 * s, 0.33 * s, c, 0, 0, 0, [0, 0, 0], 0.07);
+        else b.box(0.62 * s, 0.28 * s, 0.34 * s, c, 0, 0, 0, [0, 0, 0], { vary: 0.12 });
+        // old mortar still sits on them
+        if (!cut && b.R() < 0.6)
+          b.box(0.5 * s, 0.035, 0.3 * s, '#c9c1b1', 0.03, 0.15 * s, 0, [0, 0.06, 0.02], { vary: 0.1 });
+        else ink(b, 0, () => b.box(0.22 * s, 0.01, 0.12 * s, '#6d2d22', 0, 0.143 * s, 0));
       });
-      ink(b, 0, () => b.box(0.2 * s, 0.01, 0.1 * s, '#6d332c', 0, 0.152 * s, 0));
     });
   };
-  chunk(b, 1.5, 0.55, 1.15, '#c0bbb1', -0.45, 0.3, 0.9, [0.05, 0.3, -0.03], 0.16);
-  chunk(b, 0.75, 0.8, 0.6, '#b5b0a7', -0.35, 0.75, -0.35, [0.2, 0.5, 0.2]);
+  const off = onto(b, () => {
+    chunk(b, 1.5, 0.55, 1.15, '#c0bbb1', -0.45, 0.3, 0.9, [0.05, 0.3, -0.03], 0.16);
+    chunk(b, 0.75, 0.8, 0.6, '#b5b0a7', -0.35, 0.75, -0.35, [0.2, 0.5, 0.2]);
+  });
+  // the big slab is cracked through; its iron sticks out
+  on(b, [-0.45, 0.35, 1.45], [0, 0.3, 0], () => {
+    crack(b, 0.2, 0.2, 0.6);
+    crack(b, -0.4, 0.15, 0.4);
+  });
+  on(b, [-0.45, 0.58, 0.9], [-R90, 0, 0.3], () => crack(b, 0.1, 0.5, 1.0, -1.9));
+  off();
+  for (const [x, z, k] of [
+    [-1.15, 0.95, 0],
+    [-1.05, 1.3, 0.1]
+  ])
+    rod(b, [
+      [x + 0.15, 0.36, z],
+      [x - 0.15, 0.4, z + k],
+      [x - 0.42, 0.56 + k, z + 0.05],
+      [x - 0.5, 0.8 + k, z + 0.16]
+    ]);
   chunk(b, 0.65, 0.5, 0.5, '#aaa59d', 0.3, 0.7, 0.35, [0, 0.3, 0.1]);
   chunk(b, 0.8, 0.8, 0.6, '#a5a3a6', 1.05, 0.4, -0.35, [0.2, 0.7, 0.3]);
   chunk(b, 0.5, 0.4, 0.45, '#b5b0a7', 1.65, 0.2, -0.75, [0, 0.4, 0]);
@@ -2512,34 +2744,61 @@ const pipeRuin = b => {
 const balcony = b => {
   const C = '#b0aba2';
   b.rail([0.76, 2.95, -1.45], [0.76, 2.95, 1.45], 0.9);
-  on(b, [0, 2.9, 0], [R90, 0, 0], () =>
-    plate(
-      b,
-      [
-        [0.85, -1.5],
-        [0.85, 1.5],
-        [0.1, 1.55],
-        [-0.25, 1.3],
-        [-0.55, 1.5],
-        [-0.8, 1.1],
-        [-1.0, 0.5],
-        [-0.85, -0.2],
-        [-1.05, -0.8],
-        [-0.8, -1.5]
-      ],
-      0,
-      0.36,
-      C,
-      { bevel: 0.05, vary: 0.03 }
-    )
+  const edge = [
+    [0.85, -1.5],
+    [0.85, 1.5],
+    [0.1, 1.55],
+    [-0.25, 1.3],
+    [-0.55, 1.5],
+    [-0.8, 1.1],
+    [-1.0, 0.5],
+    [-0.85, -0.2],
+    [-1.05, -0.8],
+    [-0.8, -1.5]
+  ];
+  skin(
+    b,
+    () => on(b, [0, 2.9, 0], [R90, 0, 0], () => plate(b, edge, 0, 0.36, C, { bevel: 0.05, vary: 0.03 })),
+    () => {
+      on(b, [0, 2.92, 0], [-R90, 0, 0], () => {
+        crack(b, -0.4, -0.8, 1.4, 0.8);
+        crack(b, 0.3, 0.9, 1, -1);
+      });
+      aside(b, 0, dice(3, 9), () => {
+        on(b, [0.85, 2.7, 0], R90, () => {
+          crack(b, 0.5, 0.15, 0.5, -1.9);
+          drips(b, -1.4, 1.4, 0, 0.5, 9, '#86806a', 0.02, { edge: 1 });
+        });
+        // where it broke off, the iron still sticks out
+        for (const [x, z] of [
+          [-0.72, 1.0],
+          [-0.86, 0.35],
+          [-0.8, -0.3],
+          [-0.9, -0.9]
+        ])
+          rod(b, [
+            [x + 0.25, 2.72, z],
+            [x - 0.14, 2.72, z],
+            [x - 0.32, 2.72 - b.R() * 0.22, z + (b.R() - 0.5) * 0.2]
+          ]);
+      });
+    }
   );
-  on(b, [0, 2.92, 0], [-R90, 0, 0], () => {
-    crack(b, -0.4, -0.8, 1.4, 0.8);
-    crack(b, 0.3, 0.9, 1, -1);
-  });
   for (const z of [-1.0, 1.05]) {
-    chunk(b, 0.42, 2.8, 0.42, '#a19c94', 0.55, 1.15, z, [0, 0, 0], 0.05);
-    on(b, [0.77, 0, z], R90, () => crack(b, 0, 2, 0.45, -1.5, 0.02));
+    skin(
+      b,
+      () => chunk(b, 0.42, 2.8, 0.42, '#a19c94', 0.55, 1.15, z, [0, 0, 0], 0.05),
+      () => {
+        on(b, [0.77, 0, z], R90, () => crack(b, 0, 2, 0.9, -1.5, 0.02));
+        aside(b, 0, dice(z), () => {
+          on(b, [0.55, 0, z + 0.22], 0, () => {
+            crack(b, 0.05, 1.3, 0.7, -1.7);
+            drips(b, -0.17, 0.17, 2.3, 1.1, 3, '#86806a', 0.02, { edge: 1 });
+          });
+          on(b, [0.33, 0, z], -R90, () => crack(b, 0, 2.3, 0.8, -1.5));
+        });
+      }
+    );
     moss(b, 0.6, 0.1, z + 0.1, 0.35, 0.3, 0);
   }
   ink(b, 0.6, () => {

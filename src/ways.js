@@ -1,7 +1,8 @@
 // The ways through Enola. Worn, pale earth from where you wake to the van, the tents, the fire, the tower, and out of every side of the camp: if it is pale, you can walk on it. Where the swamp comes up, the way is banked so your feet stay dry.
+import { WAYJ } from './jestmap.js';
 import * as THREE from 'three';
-import { on, board, rope, stormLamp, WOODS } from './kit.js';
-import { word } from './letters.js';
+import { on, board, rope, stormLamp, plate, brush, tuftOf, WOODS } from './kit.js';
+import { write } from './letters.js';
 const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
   sm = (a, b, v) => {
     v = cl((v - a) / (b - a));
@@ -108,7 +109,9 @@ const LINES = [
     [20.4, 43.2],
     [16, 45],
     [12, 48]
-  ]
+  ],
+  // east through the woods, towards Jesterday
+  [[46, 29.4], ...WAYJ.slice(0, 7)]
 ];
 const round = P => {
   for (let k = 0; k < 2; k++) {
@@ -134,7 +137,7 @@ const SPOTS = [
 ];
 const ENDS = [
   [112, -38],
-  [52, 30],
+  [126, 60.4],
   [-53, 9.4],
   [11.8, 57]
 ];
@@ -211,38 +214,92 @@ export const inWay = (k, x, z) =>
 // ---- along the edges
 const STONE = ['#cfc4a8', '#bdb094', '#d9cfb4', '#a79b82'];
 export const WAYKIND = {
+  // stones of every size that somebody set along the way: each one worn to its own few faces
   'way-rocks': b => {
-    const R = b.R;
+    const R = b.R,
+      few = b.far || b.constructor.lite;
     b.mt = 3;
-    for (let i = 0; i < 3; i++)
-      b.blob(
-        0.1 + R() * 0.07,
+    [
+      [-0.33, 0.02, 0.15, 1.15, 0.8],
+      [-0.02, -0.03, 0.17, 1.2, 0.72],
+      [0.31, 0.04, 0.145, 1.05, 0.95],
+      [-0.17, 0.13, 0.065, 1.2, 0.8],
+      [0.15, 0.14, 0.055, 1, 0.9],
+      [0.46, -0.08, 0.06, 1.1, 0.8]
+    ].forEach(([x, z, r, wide, high], i) => {
+      if (few && i > 3) return;
+      const cut = Array.from({ length: 9 }, (_, j) => {
+          const y = 1 - (2 * (j + 0.5)) / 9,
+            a = j * 2.4 + R() * 1.2,
+            q = Math.sqrt(1 - y * y);
+          return [Math.cos(a) * q, y, Math.sin(a) * q, 0.68 + R() * 0.3];
+        }),
+        g = new THREE.IcosahedronGeometry(1, few || i > 2 ? 1 : 2),
+        a = g.attributes.position;
+      for (let k = 0; k < a.count; k++) {
+        const p = [a.getX(k), a.getY(k), a.getZ(k)];
+        let m = 0;
+        for (const c of cut) m += Math.exp(((p[0] * c[0] + p[1] * c[1] + p[2] * c[2]) / c[3]) * 11);
+        const l = 11 / Math.log(m);
+        a.setXYZ(k, p[0] * l, p[1] * l, p[2] * l);
+      }
+      b.add(
+        g,
         STONE[Math.floor(R() * 4)],
-        (i - 1) * 0.3 + (R() - 0.5) * 0.08,
-        0.03,
-        (R() - 0.5) * 0.16,
-        [1.1 + R() * 0.4, 0.6 + R() * 0.3, 0.9 + R() * 0.3],
-        { vary: 0.14 }
+        [x + (R() - 0.5) * 0.06, r * high * 0.5, z + (R() - 0.5) * 0.06],
+        [0, R() * 6, 0],
+        [r * wide, r * high, r],
+        0,
+        0,
+        0.2
       );
-    b.mt = 9;
-    b.blob(0.09, '#8a9a45', (R() - 0.5) * 0.5, 0.05, 0.1, [1.4, 0.4, 0.9], { vary: 0.2 });
-  },
-  'way-rocks-log': b => {
-    const R = b.R;
-    b.mt = 2;
-    b.cyl(0.09, 0.11, 1, '#8a6a4c', 0, 0.06, 0, [0, 0, Math.PI / 2 + (R() - 0.5) * 0.06], {
-      seg: b.far ? 6 : 12,
-      vary: 0.16
     });
+    tuftOf(b, 0.14, 0, -0.1, 7, 0.16, ['#8fa23f', '#6f8a35'], { r: 0.05 });
+  },
+  // a length of branch, held by two pointed pegs
+  'way-rocks-log': b => {
+    const R = b.R,
+      k = (R() - 0.5) * 0.05;
+    b.mt = 8;
+    b.tube(
+      [
+        [-0.5, 0.07, 0],
+        [-0.18, 0.075, 0.025 + k],
+        [0.2, 0.06, -0.02],
+        [0.5, 0.07, 0.01]
+      ],
+      0.112,
+      0.092,
+      '#8a6a4c',
+      { per: 2, vary: 0.28 }
+    );
+    b.beam([0.17, 0.1, -0.04], [0.23, 0.24, -0.08], 0.034, '#8a6a4c', { r2: 0.026 });
+    b.mt = 2;
+    b.beam([0.229, 0.238, -0.0796], [0.231, 0.245, -0.081], 0.022, '#d6b98c');
+    // sawn ends, with their rings and the split that drying made
     for (const s of [-1, 1])
-      b.cyl(0.078, 0.078, 0.015, '#d6b98c', s * 0.505, 0.06, 0, [0, 0, Math.PI / 2], {
-        seg: b.far ? 6 : 12,
-        vary: 0.1
+      on(b, [s * 0.5, 0.07, s > 0 ? 0.01 : 0], [0, (s * Math.PI) / 2, 0], () => {
+        const r = s > 0 ? 0.085 : 0.104;
+        b.cyl(r, r, 0.012, '#dcbb88', 0, 0, 0.004, [Math.PI / 2, 0, 0], { vary: 0.1 });
+        b.cyl(r * 0.5, r * 0.5, 0.012, '#b98f5f', 0, 0, 0.007, [Math.PI / 2, 0, 0]);
+        brush(
+          b,
+          [
+            [0, 0],
+            [r * 0.5, r * 0.3],
+            [r * 0.9, r * 0.25]
+          ],
+          0.005,
+          '#4b3222',
+          0.016
+        );
       });
-    for (const s of [-0.34, 0.36])
-      b.cyl(0.025, 0.03, 0.3, '#6f543d', s, 0.08, 0.13, [0.1, 0, 0.06], { seg: 7, vary: 0.1 });
-    b.mt = 9;
-    b.blob(0.1, '#8a9a45', 0.16, 0.14, -0.02, [2, 0.34, 0.8], { vary: 0.2 });
+    for (const s of [-0.34, 0.36]) {
+      b.cyl(0.027, 0.033, 0.3, '#6f543d', s, 0.08, 0.13, [0.1, 0, 0.06], { seg: 7, vary: 0.1 });
+      b.add(new THREE.ConeGeometry(0.029, 0.05, 6), '#d6b98c', [s - 0.011, 0.253, 0.147], [0.1, 0, 0.06]);
+    }
+    b.mt = undefined;
+    tuftOf(b, -0.2, 0, -0.12, 7, 0.17, ['#8fa23f', '#6f8a35'], { r: 0.05 });
   },
   // a crooked stick with a lantern, so the next bend can be seen from this one
   'way-lamp': b => {
@@ -290,7 +347,7 @@ WAYKIND['way-post-van'] = b =>
 WAYKIND['way-post-tents'] = b =>
   fingerPost(b, [
     ['VAN', to(0.15, -1), '#f0b73c'],
-    ['ROBOT HEAD', to(1, 0.75), '#4fa7a0'],
+    ['JESTERDAY', to(1, 0.75), '#e0559a'],
     ['BAR', to(-0.2, 1), '#e2583e']
   ]);
 WAYKIND['way-post-fire'] = b =>
@@ -319,17 +376,46 @@ function fingerPost(b, arms, turn = 0) {
   b.cyl(0.03, 0.088, 0.1, '#94796a', -0.04, 2.8, 0, [0, 0, 0], { seg: 12, vary: 0.1 });
   arms.forEach(([text, a, col], i) =>
     on(b, [0, 2.45 - i * 0.44, 0], [0, a - turn, (i % 2 ? 1 : -1) * 0.03], () => {
-      const L = 0.3 + text.length * 0.2;
-      // turned to the side you come from, so that the word never reads backwards
+      // everything that is written stands clear of the post, which would hide a letter from behind
+      const L = 0.42 + text.length * 0.2;
       b.mt = 2;
-      board(b, [-0.3, 0, 0.11], [L, 0, 0.11], 0.33, 0.045, WOODS[i % WOODS.length], { vary: 0.14 });
+      board(b, [-0.24, 0, 0.11], [L, 0, 0.11], 0.33, 0.045, WOODS[i % WOODS.length], { vary: 0.14 });
       b.mt = 7;
-      board(b, [L - 0.02, 0, 0.11], [L + 0.24, 0, 0.11], 0.17, 0.045, col, { vary: 0.08 });
-      // painted thick on both sides, so that it reads from wherever you come
+      plate(
+        b,
+        [
+          [L - 0.02, -0.1],
+          [L + 0.11, -0.1],
+          [L + 0.25, 0],
+          [L + 0.11, 0.1],
+          [L - 0.02, 0.1]
+        ],
+        0.0875,
+        0.1325,
+        col,
+        { vary: 0.08 }
+      );
+      // painted on both sides, so that it reads from wherever you come
+      b.mt = 1;
       for (const q of [1, -1])
-        on(b, [0, 0, 0.11], [0, q > 0 ? 0 : Math.PI, 0], () =>
-          word(b, text, q * (L / 2 - 0.1) - text.length * 0.094, -0.1, 0.2, 0.021, '#fff3d6', 0.03)
-        );
+        on(b, [0, 0, 0.11], [0, q > 0 ? 0 : Math.PI, 0], () => {
+          for (const [x, y, l] of [
+            [0.1, 0.13, 0.5],
+            [L * 0.6, -0.135, 0.4],
+            [L * 0.8, 0.125, 0.25]
+          ])
+            brush(
+              b,
+              [
+                [q * (x - l / 2), y],
+                [q * (x + l / 2), y + 0.008]
+              ],
+              0.004,
+              '#3d332c',
+              0.028
+            );
+          write(b, text, q * (0.1 + L / 2), -0.1, 0.2, 0.021, '#fff3d6', 0.031, { mid: 1 });
+        });
       b.mt = 4;
       for (const x of [-0.06, 0.06])
         b.cyl(0.014, 0.014, 0.02, '#3d3a38', x, 0.06, 0.14, [Math.PI / 2, 0, 0], { seg: 6 });
@@ -475,6 +561,8 @@ export function wayLamps(blocked) {
         for (const q of [side, -side]) {
           const X = x + uz * (WIDTH + 0.55) * q,
             Z = z - ux * (WIDTH + 0.55) * q;
+          // further on only the dead trail lamps of the carnival stand
+          if (X > 99 && Z > 0) continue;
           if (offWay(X, Z) < 0.35 || blocked(X, Z) || T.some(o => Math.hypot(o.x - X, o.z - Z) < 7)) continue;
           // the lantern hangs over the way
           T.push({ k: 'way-lamp', x: X, z: Z, a: Math.atan2(Z - z, x - X), s: 1 });

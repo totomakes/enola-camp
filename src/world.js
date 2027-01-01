@@ -9,6 +9,7 @@ import { S, KIND, Build, ON_WATER, LONG, rng } from './models.js';
 import { fortHeight, fortGround, outside, THINGS, EDGE, scar, FIRE, TOWER, POLES, HEAD, neck } from './fortmap.js';
 import { ripioHeight, ripioGround, wayOut, trail } from './ripiomap.js';
 import { firstHeight, firstGround, firstOut, firstBox, campOut } from './firstmap.js';
+import { laneJ, jestHeight, jestGround, jestOut, jestBox } from './jestmap.js';
 import { offWay, wayHeight, inWay, layWays, wayLamps, POSTS } from './ways.js';
 import { meadow, treeHeight, treeGround, TREE, track, WIDE } from './treemap.js';
 import { relicHeight, relicGround, beyond, giantAt, path, REST, DEN, POOL } from './relicmap.js';
@@ -531,10 +532,17 @@ export async function makeWorld(scene, D, tick = () => {}) {
     );
   };
   // the First Camp lays its own, finer ground over this one
-  const sunk = (x, z) => (z < -88 && x > 40 && x < 166 ? 0.5 * cl((1.5 - campOut(x, z)) / 3, 0, 1) : 0);
+  const sunk = (x, z) =>
+    z < -88 && x > 40 && x < 166
+      ? 0.5 * cl((1.5 - campOut(x, z)) / 3, 0, 1)
+      : // and Jesterday too
+        x > 116 && z > 4
+        ? 0.5 * cl((x - 116) / 3, 0, 1)
+        : 0;
   const cell = (c, r) =>
     (c >= N - 7 && wx(r) < -36 && firstGround(wx(c + 0.5), wx(r + 0.5), ns)) ||
     (c >= N - 3 && wx(r) < 8 && wayOut(wx(c + 0.5), wx(r + 0.5)) < 2 && ripioGround(wx(c + 0.5), wx(r + 0.5), ns)) ||
+    (c >= N - 2 && wx(r) > 2 && jestOut(wx(c + 0.5), wx(r + 0.5)) < 8 && jestGround(wx(c + 0.5), wx(r + 0.5), ns)) ||
     (c >= N && fortGround(wx(c + 0.5), wx(r + 0.5), ns)) ||
     (c < 0 && track(wx(c + 0.5), wx(r + 0.5))[0] < 1.1 + ns(wx(c + 0.5) * 0.5, wx(r + 0.5) * 0.5) && 'd') ||
     (r >= N && relicGround(wx(c + 0.5), wx(r + 0.5), ns)) ||
@@ -549,7 +557,12 @@ export async function makeWorld(scene, D, tick = () => {}) {
         wayHeight(
           x,
           z,
-          ripioHeight(x, z, treeHeight(x, z, relicHeight(x, z, fortHeight(x, z, rawHeight(x, z), ns), ns), ns), ns)
+          jestHeight(
+            x,
+            z,
+            ripioHeight(x, z, treeHeight(x, z, relicHeight(x, z, fortHeight(x, z, rawHeight(x, z), ns), ns), ns), ns),
+            ns
+          )
         ),
         ns
       ),
@@ -711,7 +724,7 @@ export async function makeWorld(scene, D, tick = () => {}) {
     woods = far.filter(
       o =>
         !(o.x > 46 && wayOut(o.x, o.z) < 1.1) &&
-        !(o.x > 54 && outside(o.x, o.z) < 6.5) &&
+        !(o.x > 46 && jestOut(o.x, o.z) < (o.x > 112 ? 16 : 6.5)) &&
         !(o.z > 50 && beyond(o.x, o.z) < 6.5) &&
         !(o.x < -48 && meadow(o.x, o.z) < 2.6)
     );
@@ -722,38 +735,43 @@ export async function makeWorld(scene, D, tick = () => {}) {
     }
   for (const [k, x, z, a, s] of THINGS)
     fortT.push({ k, x, z, y: heightAt(x, z), f: 0, a: a ?? R2() * 6.28, s: s ?? 1, fort: 1 });
-  for (let a = 55; a < 130; a += 4.3)
-    for (let b = -4; b < 82; b += 4.3) {
-      const x = a + (R2() - 0.5) * 3,
-        z = b + (R2() - 0.5) * 3,
-        o = outside(x, z),
-        h = heightAt(x, z);
-      if (
-        o < 1.6 ||
-        o > 6.2 ||
-        wayOut(x, z) < 1.1 ||
-        h < 0.3 ||
-        R2() < 0.18 ||
-        fortT.some(q => Math.hypot(q.x - x, q.z - z) < (/tower|mast/.test(q.k) ? 5 : 3)) ||
-        items.some(q => Math.hypot(q.x - x, q.z - z) < 3)
-      )
-        continue;
-      fortT.push({
-        k: EDGE[Math.floor(R2() * EDGE.length)],
-        x,
-        z,
-        y: h,
-        f: 0,
-        a: R2() * 6.28,
-        s: 0.85 + R2() * 0.45,
-        fort: 1
-      });
-    }
+  // round the clearing, and along the first part of the way to Jesterday
+  for (const [a0, a1, b0, b1] of [
+    [313, 388, 78, 164],
+    [56, 118, 12, 80]
+  ])
+    for (let a = a0; a < a1; a += 4.3)
+      for (let b = b0; b < b1; b += 4.3) {
+        const x = a + (R2() - 0.5) * 3,
+          z = b + (R2() - 0.5) * 3,
+          o = Math.min(outside(x, z), jestOut(x, z)),
+          h = heightAt(x, z);
+        if (
+          o < 1.6 ||
+          o > 6.2 ||
+          wayOut(x, z) < 1.1 ||
+          h < 0.3 ||
+          R2() < 0.18 ||
+          fortT.some(q => Math.hypot(q.x - x, q.z - z) < (/tower|mast/.test(q.k) ? 5 : 3)) ||
+          items.some(q => Math.hypot(q.x - x, q.z - z) < 3)
+        )
+          continue;
+        fortT.push({
+          k: EDGE[Math.floor(R2() * EDGE.length)],
+          x,
+          z,
+          y: h,
+          f: 0,
+          a: R2() * 6.28,
+          s: 0.85 + R2() * 0.45,
+          fort: 1
+        });
+      }
   for (let c = N + M; c < N + M + 21; c += 1.5)
     for (let r = -M + 4; r < N + M + 2; r += 1.5) {
       const x = wx(c + (R2() - 0.5) * 1.1),
         z = wx(r + (R2() - 0.5) * 1.1);
-      if (outside(x, z) < 6.5 || wayOut(x, z) < 1.1) continue;
+      if (jestOut(x, z) < (x > 112 ? 16 : 6.5) || wayOut(x, z) < 1.1) continue;
       const q = ns(x * 0.053, z * 0.053);
       woods.push({
         k: ['pine-a', 'pine-b', 'spruce-a', 'pine-c'][Math.floor(R2() * 4)],
@@ -764,14 +782,19 @@ export async function makeWorld(scene, D, tick = () => {}) {
         s: 0.85 + R2() * 0.4
       });
     }
-  for (let c = N + 0.5; c < N + M; c += 1.7)
-    for (let r = 1; r < N + M; r += 1.7) {
-      const x = wx(c + (R2() - 0.5) * 1.2),
-        z = wx(r + (R2() - 0.5) * 1.2),
-        o = outside(x, z);
+  // the forest behind the clearing, and behind the trees along the way
+  const deep = [];
+  for (let c = N + 0.5; c < N + M; c += 1.7) for (let r = 1; r < N + M; r += 1.7) deep.push([wx(c), wx(r), 4.3]);
+  for (let x = 308; x < 400; x += 3.3) for (let z = 66; z < 176; z += 3.3) deep.push([x, z, 2.4]);
+  {
+    for (const [a, b, w] of deep) {
+      const x = a + (R2() - 0.5) * w,
+        z = b + (R2() - 0.5) * w,
+        o = Math.min(outside(x, z), jestOut(x, z));
       if (
         o < 6.5 ||
-        o > 16 ||
+        o > (x > 300 ? 19 : 16) ||
+        (x > 112 && x < 300) ||
         wayOut(x, z) < 1.1 ||
         heightAt(x, z) < 0.2 ||
         woods.some(q => Math.hypot(q.x - x, q.z - z) < 3)
@@ -786,6 +809,7 @@ export async function makeWorld(scene, D, tick = () => {}) {
         s: 0.85 + R2() * 0.4
       });
     }
+  }
   // ---- the relic field, past the south edge: its own dice again
   const R3 = rng(2024),
     PINES = ['pine-a', 'pine-b', 'spruce-a', 'pine-c'],
@@ -832,7 +856,7 @@ export async function makeWorld(scene, D, tick = () => {}) {
     for (let r = N + M; r < N + M + 14; r += 1.5) {
       const x = wx(c + (R3() - 0.5) * 1.1),
         z = wx(r + (R3() - 0.5) * 1.1);
-      if (beyond(x, z) < 6.5 || (x > 54 && outside(x, z) < 6.5)) continue;
+      if (beyond(x, z) < 6.5 || (x > 46 && jestOut(x, z) < (x > 112 ? 16 : 6.5))) continue;
       pine(x, z);
     }
   for (let c = -7; c < N; c += 1.7)
@@ -942,7 +966,11 @@ export async function makeWorld(scene, D, tick = () => {}) {
   items.push(...fortT);
   items.push(...wayT);
   const inFort = (x, z) =>
-    x > 55 && outside(x, z) < 1.5 && scar(x, z) > 2.6 && Math.hypot(x - FIRE[0], z - FIRE[1]) > 3.4;
+    x > 300 &&
+    outside(x, z) < 1.5 &&
+    laneJ(x, z) > 2.6 &&
+    scar(x, z) > 2.6 &&
+    Math.hypot(x - FIRE[0], z - FIRE[1]) > 3.4;
   const made = {},
     make = key => {
       const flip = key.endsWith('~'),
@@ -1209,7 +1237,7 @@ export async function makeWorld(scene, D, tick = () => {}) {
   }
   // the same in the crew fort
   const things = fortT.filter(o => !/^(e-fern|fern|flowers|marsh|reeds|cattails)/.test(o.k)),
-    spot2 = () => [52 + R2() * 72, 4 + R2() * 71],
+    spot2 = () => [310 + R2() * 72, 86 + R2() * 71],
     headD = (x, z) => Math.hypot(x - HEAD.x, z - HEAD.z);
   for (let i = 0; i < 8600 * dens; i++) {
     const [x, z] = spot2();
@@ -2071,14 +2099,20 @@ export async function makeWorld(scene, D, tick = () => {}) {
   const wm = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    uniforms: { ...U, ht: { value: ht }, span: { value: span } },
+    uniforms: {
+      ...U,
+      ht: { value: ht },
+      span: { value: span },
+      mid: { value: new THREE.Vector2(MID, 0) },
+      cut: { value: new THREE.Vector2(1e9, 1e9) }
+    },
     vertexShader: `varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
-    fragmentShader: `${COMMON}uniform sampler2D ht,surf,relief;uniform float span;varying vec3 vW;${FOG}${weak ? '' : 'uniform sampler2D mir;uniform mat4 mirM;uniform float mirOn;'}
+    fragmentShader: `${COMMON}uniform sampler2D ht,surf,relief;uniform float span;uniform vec2 mid,cut;varying vec3 vW;${FOG}${weak ? '' : 'uniform sampler2D mir;uniform mat4 mirM;uniform float mirOn;'}
     float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}
     float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+1.),f.x),f.y);}
     float wv(vec2 p){return ns(p*.7+vec2(time*.16,time*.1))+ns(p*1.7-vec2(time*.13,-time*.2))*.5;}
     vec3 env(vec3 r){float y=max(r.y,.004);vec2 a=normalize(r.xz+1e-4)*7.;float t=.17+.13*ns(a)+.07*ns(a*3.7)+.035*ns(a*11.);vec3 tr=mix(vec3(.006,.022,.02),fogC*.5,.55),sk=mix(fogC*1.1+sky*.1,sky*.42,smoothstep(.1,.8,y));return mix(tr,sk,smoothstep(t-.05,t+.05,y));}
-    void main(){float d=-(texture2D(ht,(vW.xz-vec2(${MID}.,0.))/span+.5).r*3.-2.2);vec2 p=vW.xz;float D=length(eye-vW),am=.3/(1.+D*.035),e=.25,w0=wv(p);vec2 rp=(texture2D(relief,p*.09+vec2(time*.006,time*.004)).zw+texture2D(relief,p*.23-vec2(time*.009,-time*.012)).zw-1.004)*1.3+vec2(w0-wv(p+vec2(e,0.)),w0-wv(p+vec2(0.,e)))*.5;{vec2 q=p-puff.xz;float l=length(q);rp+=q/max(l,.08)*(cos(l*5.2-time*6.)+.5*cos(l*9.-time*8.5))*exp(-l*.5)*smoothstep(4.2,.6,puff.y)*puff.w*1.5;}vec3 n=normalize(vec3(rp.x*am,1.,rp.y*am));
+    void main(){if(vW.x>cut.x&&vW.z>cut.y)discard;float d=-(texture2D(ht,(vW.xz-mid)/span+.5).r*3.-2.2);vec2 p=vW.xz;float D=length(eye-vW),am=.3/(1.+D*.035),e=.25,w0=wv(p);vec2 rp=(texture2D(relief,p*.09+vec2(time*.006,time*.004)).zw+texture2D(relief,p*.23-vec2(time*.009,-time*.012)).zw-1.004)*1.3+vec2(w0-wv(p+vec2(e,0.)),w0-wv(p+vec2(0.,e)))*.5;{vec2 q=p-puff.xz;float l=length(q);rp+=q/max(l,.08)*(cos(l*5.2-time*6.)+.5*cos(l*9.-time*8.5))*exp(-l*.5)*smoothstep(4.2,.6,puff.y)*puff.w*1.5;}vec3 n=normalize(vec3(rp.x*am,1.,rp.y*am));
     vec3 v=normalize(eye-vW),r=reflect(-v,n);r.y=abs(r.y);float nv=max(dot(n,v),0.),fr=.035+.8*pow(1.-nv,4.2);
     vec3 c=mix(vec3(.062,.068,.03),vec3(.008,.026,.026),smoothstep(.05,1.5,d));c*=.75+.5*texture2D(surf,p*.045).b;vec3 rf=env(r);float mk=0.;
     ${weak ? '' : `if(mirOn>.001){vec4 q=mirM*vec4(vW,1.);vec2 u=q.xy/q.w,o=n.xz*vec2(.2,.26)*(1.-exp(-D*.35));vec2 g=clamp(u+o,.002,.998);vec3 m=texture2D(mir,g).rgb*.4+texture2D(mir,clamp(u+o*1.35,.002,.998)).rgb*.3+texture2D(mir,clamp(u+o*.7,.002,.998)).rgb*.3;mk=mirOn;rf=mix(rf,min(m,vec3(3.)),mk);fr=mix(fr,.15+.8*pow(1.-max(v.y,0.),2.1),mk);c*=mix(1.,.62,mk);}`}
@@ -2096,6 +2130,43 @@ export async function makeWorld(scene, D, tick = () => {}) {
   const wmesh = new THREE.Mesh(wg, wm);
   wmesh.renderOrder = 1;
   scene.add(wmesh);
+  // a river far off gets a sheet of its own, with its own picture of the depth, put together a few rows at a time
+  const pool = async ({ x0, x1, z0, z1, n, rest }) => {
+    const s = Math.max(x1 - x0, z1 - z0),
+      mx = (x0 + x1) / 2,
+      mz = (z0 + z1) / 2,
+      px = new Uint8Array(n * n * 4);
+    for (let j = 0; j < n; j++) {
+      const z = ((j + 0.5) / n - 0.5) * s + mz;
+      for (let i = 0; i < n; i++) {
+        const x = ((i + 0.5) / n - 0.5) * s + mx,
+          v = x < x0 || x > x1 || z < z0 || z > z1 ? 255 : cl(((heightAt(x, z) + 2.2) / 3) * 255, 0, 255);
+        px.set([v, v, v, 255], (j * n + i) * 4);
+      }
+      if (j % 12 === 11) await rest();
+    }
+    const tx = new THREE.DataTexture(px, n, n),
+      pm = wm.clone();
+    tx.magFilter = tx.minFilter = THREE.LinearFilter;
+    tx.needsUpdate = true;
+    // clone() copies every value: the shared ones are handed back, so that time and light move here too
+    for (const k in U) pm.uniforms[k] = U[k];
+    pm.uniforms.ht = { value: tx };
+    pm.uniforms.span = { value: s };
+    pm.uniforms.mid = { value: new THREE.Vector2(mx, mz) };
+    pm.uniforms.cut = { value: new THREE.Vector2(1e9, 1e9) };
+    const pg = new THREE.PlaneGeometry(x1 - x0, z1 - z0);
+    pg.rotateX(-Math.PI / 2);
+    pg.translate(mx, 0, mz);
+    const m = new THREE.Mesh(pg, pm);
+    m.renderOrder = 1;
+    m.userData.always = m.userData.pool = true;
+    m.visible = false;
+    scene.add(m);
+    wmesh.userData.pools.push(m);
+    return m;
+  };
+  wmesh.userData.pools = [];
   // ---- sky
   const skyM = new THREE.ShaderMaterial({
     side: THREE.BackSide,
@@ -2333,6 +2404,7 @@ export async function makeWorld(scene, D, tick = () => {}) {
   // the highest firm thing below a point: { y, level }, or the ground
   const shelves2 = [],
     shelves3 = [],
+    shelves4 = [],
     key2 = {};
   const shelves = [];
   for (const key in by) {
@@ -2353,7 +2425,13 @@ export async function makeWorld(scene, D, tick = () => {}) {
   function below(x, y, z) {
     let h = heightAt(x, z),
       lv = 1;
-    for (const [o, key] of firstBox(x, z) ? shelves3 : x > 130 ? shelves2 : shelves) {
+    for (const [o, key] of firstBox(x, z)
+      ? shelves3
+      : jestBox(x, z)
+        ? shelves4
+        : x > 130 && z < 60
+          ? shelves2
+          : shelves) {
       const dx = x - o.x,
         dz = z - o.z;
       if (dx * dx + dz * dz > 400) continue;
@@ -2383,6 +2461,7 @@ export async function makeWorld(scene, D, tick = () => {}) {
     ripGround: (x, z) => ripioGround(x, z, ns),
     shelves2,
     shelves3,
+    shelves4,
     key2,
     tops,
     lods,
@@ -2399,6 +2478,7 @@ export async function makeWorld(scene, D, tick = () => {}) {
     land,
     tile,
     water: wmesh,
+    pool,
     ground: gm,
     keepTops,
     below,

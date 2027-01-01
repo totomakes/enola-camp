@@ -5,6 +5,7 @@ import { FIELD, WAY, YARD, GATE, DEN } from './relicmap.js';
 import { TREE, LANE as TREELANE, track, WIDE } from './treemap.js';
 import { trail, wayOut, pitOut, HALFW } from './ripiomap.js';
 import { nearFirst, firstEdge } from './firstmap.js';
+import { jestEdge } from './jestmap.js';
 const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
   EASE = 1.5;
 const seg = (x, z, a, b) => {
@@ -24,13 +25,14 @@ const box = (x, z, lim, r = 3.5) => {
     b = Math.abs(z) - lim + r;
   return Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - r;
 };
-// o: { shut: only the camp, den: only the kat's den, tree: the treehouse meadow is open, rip: the junkyard stands, first: the First Camp stands }
+// o: { shut: only the camp, den: only the kat's den, tree: the treehouse meadow is open, rip: the junkyard stands, first: the First Camp stands, jest: Jesterday stands }
 export function edge(x, z, o, lim = 55.8) {
   if (o.den) return Math.hypot(x - DEN.x, z - DEN.z) - DEN.r - 3;
   if (o.pit) return pitOut(x, z) + 0.9;
   let d = box(x, z, lim);
   if (o.shut) return d;
-  if (x > 40 && z > -12) {
+  if (x > 40 && z > -4) d = melt(d, jestEdge(x, z, o.jest));
+  if (o.jest && x > 290 && z > 60) {
     d = melt(d, seg(x, z, FORTLANE[0], FORTLANE[1]) - FORTLANE[2] - 2);
     d = melt(d, Math.hypot(x - RING.x, z - RING.z) - RING.r - 2);
   }

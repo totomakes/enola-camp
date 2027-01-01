@@ -1,5 +1,6 @@
 // What every far place needs to be put together while you walk towards it: many copies of one shape, walls that turn with the thing, ground in strips, and shadows of its own. The First Camp is built with it, the same way as Ripio.
 import * as THREE from 'three';
+import { weldNow } from './weld.js';
 import { Build, KIND } from './models.js';
 import { YARD } from './yard.js';
 import { litMat, pack, U } from './world.js';
@@ -136,6 +137,7 @@ export function areaKit({ scene, W, small, pre, shelves, shapes = {}, on }) {
   // a shape nobody reads again: phones drop their own copy as soon as the graphics chip has it
   const spare = g => {
     if (!small) return;
+    weldNow(g);
     thinner(g);
     for (const n of ['position', 'fx']) {
       const a = g.attributes[n];
@@ -214,7 +216,7 @@ export function areaKit({ scene, W, small, pre, shelves, shapes = {}, on }) {
   function things(k, list, o = {}) {
     let A = shape(k, 4000 + info.kinds * 31),
       F = A.n > 2200 ? shape(k, 4000 + info.kinds * 31, 1) : null;
-    if (small && F && F.n < A.n * 0.72 && A.n > 9000) {
+    if (small && F && F.n < A.n * 0.72 && A.n > (o.most ?? 9000)) {
       F.col = A.col;
       F.rl = A.rl;
       A = F;
@@ -232,6 +234,7 @@ export function areaKit({ scene, W, small, pre, shelves, shapes = {}, on }) {
       if (A.col.length || o.up) shelves.push([q, key]);
       stand.push({ k, ...q });
     }
+    if (small) for (const g of [A.g, two && F.g]) if (g) info.saved = (info.saved || 0) + weldNow(g, true);
     thinner(A.g, two ? F.g : null);
   }
   // one empty triangle of each material, so that they can be compiled before the first thing stands
@@ -330,7 +333,7 @@ export function areaKit({ scene, W, small, pre, shelves, shapes = {}, on }) {
       }
   }
   // its own shadows, a helping at a time, and every shape shown once to the graphics chip so that the first look round does not stutter
-  async function shade(renderer, S, { near, moonD, group, cam }) {
+  async function shade(renderer, S, { near, moonD, group, cam, warm = 1 }) {
     for (const o of W.still) {
       if (
         o.isInstancedMesh &&
@@ -389,6 +392,10 @@ export function areaKit({ scene, W, small, pre, shelves, shapes = {}, on }) {
       }
     }
     if (part.length) await send(cast.length);
+    if (!warm) {
+      cast.length = 0;
+      return;
+    }
     // ---- shown once to the graphics chip, so the first look round does not stutter
     const t = new THREE.WebGLRenderTarget(8, 8),
       flat = new THREE.Scene();
@@ -429,6 +436,7 @@ export function areaKit({ scene, W, small, pre, shelves, shapes = {}, on }) {
     crowd,
     heights,
     shape,
+    has: k => !!(shapes[k] || YARD[k] || KIND[k]),
     things,
     probe,
     land,
