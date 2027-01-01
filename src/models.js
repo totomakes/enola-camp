@@ -449,6 +449,13 @@ export class Build {
     return this;
   }
   finish() {
+    const it = this.finishing();
+    let r;
+    while (!(r = it.next()).done);
+    return r.value;
+  }
+  // the same with pauses, for big things made while you walk about
+  *finishing() {
     const pos = new Float32Array(this.p),
       g = new THREE.BufferGeometry(),
       N = pos.length / 3,
@@ -462,6 +469,7 @@ export class Build {
     g.setAttribute('lc', new THREE.BufferAttribute(new Float32Array(this.l), 4));
     // round where the bend is gentle, crisp where it is sharp; big faces weigh more, so knocked-off edges look rounded
     for (let i = 0; i < N; i += 3) {
+      if (i % 9000 === 8997) yield;
       const a = i * 3,
         ux = pos[a + 3] - pos[a],
         uy = pos[a + 4] - pos[a + 1],
@@ -488,6 +496,7 @@ export class Build {
     }
     const out = new Float32Array(pos.length);
     for (let i = 0; i < N; i++) {
+      if (i % 9000 === 8999) yield;
       const q = i * 3;
       let x = nr[q],
         y = nr[q + 1],

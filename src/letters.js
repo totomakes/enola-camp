@@ -1,7 +1,7 @@
 // Lettering. `word` is a brush; `scrap` is what the kids do when there is no paint: every letter is nailed, tied or screwed together out of whatever was lying about.
 import * as THREE from 'three';
-import { Ring } from './look.js';
-import { on, paint, brush, board, WOODS, ROPE, TRUNK } from './kit.js';
+import { light, Ring } from './look.js';
+import { on, paint, brush, board, raw, WOODS, ROPE, TRUNK } from './kit.js';
 const GLY = {
   J: [
     [0.7, 1],
@@ -246,6 +246,102 @@ export const write = (b, t, x, y, h, r, col, z = 0.012, o = {}) => {
     }
   });
 };
+// ---- letters cut out of one piece: every stroke is a band with proper corners, so they stay clear from across a yard and cost less than sticks would
+export const band = (b, pts, r, z0, z1, col, o = {}) => {
+  // where a stroke turns back sharply, as in an N, a new piece begins, or the letter would grow thin there
+  for (let i = 1; i < pts.length - 1; i++) {
+    const [p, q, t] = [pts[i - 1], pts[i], pts[i + 1]],
+      c = (q[0] - p[0]) * (t[0] - q[0]) + (q[1] - p[1]) * (t[1] - q[1]);
+    if (c < -0.25 * Math.hypot(q[0] - p[0], q[1] - p[1]) * Math.hypot(t[0] - q[0], t[1] - q[1])) {
+      band(b, pts.slice(0, i + 1), r, z0, z1, col, o);
+      return band(b, pts.slice(i), r, z0, z1 + 0.002, col, o);
+    }
+  }
+  const n = pts.length,
+    shut = n > 3 && Math.hypot(pts[0][0] - pts[n - 1][0], pts[0][1] - pts[n - 1][1]) < 1e-4,
+    dir = i => {
+      const [p, q] = [pts[i], pts[i + 1]],
+        l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+      return [(q[0] - p[0]) / l, (q[1] - p[1]) / l];
+    },
+    L = [],
+    R = [],
+    a = [],
+    quad = (p, q, s, t) => a.push(...p, ...q, ...s, ...p, ...s, ...t),
+    at = (p, z) => [p[0], p[1], z];
+  for (let i = 0; i < n; i++) {
+    const u = i ? dir(i - 1) : shut ? dir(n - 2) : null,
+      v = i < n - 1 ? dir(i) : shut ? dir(0) : null,
+      e = u && v ? 0 : (u ? 1 : -1) * r * (o.end ?? 0.9),
+      d = u || v;
+    let x = -((u || v)[1] + (v || u)[1]) / 2,
+      y = ((u || v)[0] + (v || u)[0]) / 2;
+    const k = r / Math.max(0.3, x * x + y * y);
+    x *= k;
+    y *= k;
+    L.push([pts[i][0] + x + d[0] * e, pts[i][1] + y + d[1] * e]);
+    R.push([pts[i][0] - x + d[0] * e, pts[i][1] - y + d[1] * e]);
+  }
+  for (let i = 1; i < n; i++) {
+    quad(at(R[i - 1], z1), at(R[i], z1), at(L[i], z1), at(L[i - 1], z1));
+    if (o.flat) continue;
+    quad(at(R[i - 1], z0), at(R[i], z0), at(R[i], z1), at(R[i - 1], z1));
+    quad(at(L[i], z0), at(L[i - 1], z0), at(L[i - 1], z1), at(L[i], z1));
+  }
+  if (!shut && !o.flat)
+    for (const [p, q] of [
+      [L[0], R[0]],
+      [R[n - 1], L[n - 1]]
+    ])
+      quad(at(p, z0), at(q, z0), at(q, z1), at(p, z1));
+  raw(b, a, col, { vary: 0, glow: o.glow });
+};
+// a word of such letters between x and x + long. r: half the width of a stroke. back: [r, colour], a darker letter behind each. thick, tilt: how crooked, mt: what it is made of
+export const carve = (b, t, x, y, h, long, r, col, z = 0.02, o = {}) => {
+  const size = c =>
+      GLY[c]
+        ? Math.max(...GLY[c].filter(Boolean).map(q => q[0])) - Math.min(...GLY[c].filter(Boolean).map(q => q[0]))
+        : 0.45,
+    W = [...t].map(size),
+    wide = (o.back ? o.back[0] : r) * 2,
+    gap = o.gap ?? 0.35 * wide,
+    k = Math.min(h * 0.95, (long - t.length * wide - (t.length - 1) * gap) / W.reduce((a, c) => a + c, 0)),
+    thick = o.thick ?? r * 0.7,
+    was = b.mt,
+    cols = [].concat(col);
+  b.mt = o.mt ?? 1;
+  let u = x + wide / 2;
+  [...t].forEach((c, i) => {
+    const g = GLY[c],
+      w = W[i] * k;
+    if (g) {
+      const x0 = Math.min(...g.filter(Boolean).map(q => q[0])),
+        s = Math.sin(i * 2.3 + t.length),
+        put = (R, z0, z1, C, e, glow) => {
+          let n = 0;
+          for (const p of strokes(c)) {
+            const d = n++ * 0.0025;
+            band(
+              b,
+              p.map(q => [(q[0] - x0) * k - w / 2, (q[1] - 0.5) * h]),
+              R,
+              z0,
+              z1 + d,
+              C,
+              { end: e, flat: o.flat, glow }
+            );
+          }
+        };
+      on(b, [u + w / 2, y + h / 2 + s * h * 0.03 * (o.tilt ?? 1), z], [0, 0, s * 0.045 * (o.tilt ?? 1)], () => {
+        if (o.back) put(o.back[0], 0, thick, o.back[1], 1, 0);
+        const f = o.back ? thick : 0;
+        put(r, f, f + (o.back ? Math.min(thick, 0.03) : thick), cols[i % cols.length], 0.9, o.glow);
+      });
+    }
+    u += w + wide + gap;
+  });
+  b.mt = was;
+};
 const rnd = s => () => (s = (s * 16807) % 2147483647) / 2147483647,
   HOT = ['#e2503c', '#f6c33c', '#3fa79d', '#fff0d2', '#f08a3c', '#8fbf5a', '#e58ab0'];
 // the strokes of a letter as lists of points, in letter space (0..1)
@@ -281,7 +377,8 @@ const MAKE = [
   (b, S, h, t, R, c) => {
     S.forEach(p => {
       b.mt = 7;
-      for (let i = 1; i < p.length; i++) b.beam([...p[i - 1], 0], [...p[i], 0], t * 0.42, c, { seg: 10 });
+      for (let i = 1; i < p.length; i++)
+        b.beam([...p[i - 1], 0], [...p[i], 0], t * 0.42, c, { seg: light.on ? 6 : 10 });
       b.mt = 4;
       for (const q of p) b.blob(t * 0.55, '#b0a89a', q[0], q[1], 0, [1, 1, 0.9], { rough: 0 });
     });
@@ -295,7 +392,7 @@ const MAKE = [
         const A = p[i - 1],
           B = p[i],
           L = Math.hypot(B[0] - A[0], B[1] - A[1]),
-          n = Math.max(1, Math.round(L / (t * 0.98)));
+          n = Math.max(1, Math.round(L / (t * (light.on ? 1.2 : 0.98))));
         for (let j = i > 1 ? 1 : 0; j <= n; j++) {
           const u = j / n;
           b.cyl(
@@ -307,7 +404,7 @@ const MAKE = [
             A[1] + (B[1] - A[1]) * u,
             (k % 2) * 0.004,
             [Math.PI / 2 + (R() - 0.5) * 0.3, 0, (R() - 0.5) * 0.3],
-            { seg: 12, vary: 0.06 }
+            { seg: light.on ? 7 : 12, vary: 0.06 }
           );
         }
       }
@@ -370,7 +467,7 @@ const MAKE = [
           L = Math.hypot(B[0] - A[0], B[1] - A[1]),
           n = Math.max(1, Math.round(L / (t * 1.25)));
         b.mt = 2;
-        b.beam([...A, -t * 0.1], [...B, -t * 0.1], t * 0.3, TRUNK, { seg: 7 });
+        b.beam([...A, -t * 0.1], [...B, -t * 0.1], t * 0.3, TRUNK, { seg: light.on ? 4 : 7 });
         b.mt = 1;
         for (let j = i > 1 ? 1 : 0; j <= n; j++)
           b.blob(
