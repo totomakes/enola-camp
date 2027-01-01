@@ -3644,7 +3644,7 @@ function ripMap() {
 function toggleMap() {
   if (panel === 'map') return closePanel();
   open('map');
-  if (camp1.map($('#mapc'), $('#mapc').getContext('2d'), P => mapMe($('#mapc').getContext('2d'), P, 0.8))) return;
+  if (camp1.map($('#mapc'), $('#mapc').getContext('2d'), P => mapMe($('#mapc').getContext('2d'), P, 1.15))) return;
   if (rip.ready && me.p.x > 120) return ripMap();
   const c = $('#mapc'),
     x = c.getContext('2d'),
@@ -4467,6 +4467,7 @@ function step(dt) {
   tinker.tick(dt, T, go);
   nights.tick(dt, T, go);
   extras.tick(dt, T, go);
+  first.tick(dt);
   camp1.tick(dt, T, go);
   chat.tick(dt, T, go);
   ripSign.tick(dt, T, cam.position);

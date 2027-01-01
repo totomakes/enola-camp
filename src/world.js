@@ -534,7 +534,7 @@ export async function makeWorld(scene, D, tick = () => {}) {
     );
   };
   // the First Camp lays its own, finer ground over this one
-  const sunk = (x, z) => (z < -88 && x > 40 && x < 166 ? 0.5 * cl((1.5 - campOut(x, z)) / 3) : 0);
+  const sunk = (x, z) => (z < -88 && x > 40 && x < 166 ? 0.5 * cl((1.5 - campOut(x, z)) / 3, 0, 1) : 0);
   const cell = (c, r) =>
     (c >= N - 7 && wx(r) < -36 && firstGround(wx(c + 0.5), wx(r + 0.5), ns)) ||
     (c >= N - 3 && wx(r) < 8 && wayOut(wx(c + 0.5), wx(r + 0.5)) < 2 && ripioGround(wx(c + 0.5), wx(r + 0.5), ns)) ||

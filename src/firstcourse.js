@@ -89,6 +89,11 @@ export function makeLampLine(X, at) {
         b.cyl(0.045, 0.045, 0.9, '#8d867c', c * h, s.y - 0.08, n * h, [Math.PI / 2, 0, -s.a + Math.PI / 2], {
           seg: 10
         });
+        // the hook that holds the rope to hold on to
+        b.beam([c * (e - 0.08), s.y + 1.72, n * (e - 0.08)], [c * 2.47, s.y + 1.92, n * 2.47], 0.024, '#57524c', {
+          seg: 7
+        });
+        b.blob(0.045, '#8d867c', c * 2.46, s.y + 1.91, n * 2.46, [1, 1, 1], { rough: 0 });
         if (i < N - 1) {
           const t = steps[i + 1];
           b.mt = 5;

@@ -43,7 +43,9 @@ const COL = {
 const MOVE = {
   'shack~108': [115, -86.2, 2.64],
   'dock-rope': [126.6, -108.4, Math.PI / 2],
-  'rowboat-a': [131.4, -104.6, 0.5]
+  'rowboat-a': [131.4, -104.6, 0.5],
+  // room to swing between the trail and the treehouse
+  'tire-swing': [86.6, -119.2, 0]
 };
 // what a memory brings, in the order the old map had it
 export const LATE = ['rowboat-a', 'a-frame', 'tarp-tent', 'radio-hut', 'watch-tower', 'shack'];

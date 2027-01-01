@@ -281,7 +281,7 @@ export function makeFirstQuest(X, first) {
     }
     keep = taken.map(t => [t[0], t[1], t[2] + 0.35]).concat([[place.fires[0].x, place.fires[0].z, 1.4]]);
     // room to swing, to slide, and to sit down
-    for (const z of [-112, -114.5, -117.8, -121, -124]) keep.push([87.9, z, 1.3]);
+    for (const z of [-113, -115.4, -117.6, -120, -122.4]) keep.push([87.4, z, 1.3]);
     for (const z of [-105, -106.5, -108]) keep.push([91.8, z, 1]);
     return keep;
   };
@@ -1160,7 +1160,7 @@ export function makeFirstQuest(X, first) {
           'There she is! Seven lights on the water. Row through them all, and mind the lilies.',
           'There is a hole in her. It is above the water. Mostly.'
         ];
-      if (s.lap > 38) return [`${s.lap} seconds. Good. My grandmother does it in 38, and she is a tadpole.`];
+      if (s.lap > 28) return [`${s.lap} seconds. Good. My grandmother does it in 28, and she is a tadpole.`];
       if (!s.ace) {
         s.ace = 1;
         X.pay(M.folk.ploop.p.clone(), 40);
@@ -1349,6 +1349,7 @@ export function makeFirstQuest(X, first) {
     get boat() {
       return boat;
     },
+    bobs,
     get swing() {
       return swing;
     },
@@ -1372,6 +1373,7 @@ export function makeFirstQuest(X, first) {
       return !!ride || !!hop || !!nap || !!stick;
     },
     has: bitten,
+    glow: i => glowOf(T1, i),
     blow,
     remember,
     todo,
@@ -1596,7 +1598,7 @@ export function makeFirstQuest(X, first) {
         on(
           place.st[i],
           2.7,
-          s.seen.includes(STORIES[i][0]) ? 2.4 : 0.3,
+          s.seen.includes(STORIES[i][0]) ? 2.4 : 0,
           () => story(+i),
           s.seen.includes(STORIES[i][0]) ? 'Look again' : 'Look closer'
         );
@@ -1823,8 +1825,8 @@ export function makeFirstQuest(X, first) {
       swing.w += (-g * Math.sin(swing.a) - swing.w * (ride?.k === 'swing' ? 0.06 : 0.45)) * dt;
       if (ride?.k !== 'swing') swing.w += Math.sin(T * 0.7) * 0.012 * dt * 6;
       swing.a += swing.w * dt;
-      if (Math.abs(swing.a) > 1.3) {
-        swing.a = 1.3 * Math.sign(swing.a);
+      if (Math.abs(swing.a) > 1.15) {
+        swing.a = 1.15 * Math.sign(swing.a);
         swing.w *= 0.4;
       }
       if (ride) {
@@ -2455,7 +2457,7 @@ export function makeFirstQuest(X, first) {
       if (!ready || eye.z > -62 || eye.x > 172 || eye.x < 36) return false;
       const F = 1 + Math.sin(T * 9) * 0.09 + Math.sin(T * 17) * 0.06,
         L = [];
-      place.fires.forEach((p, i) => L.push([p, 17, FIREC, 2 * p.f.k * F + (1 - p.f.k) * 0.35 * glowOf(T, i), 0]));
+      place.fires.forEach((p, i) => L.push([p, 17, FIREC, 1.55 * p.f.k * F + (1 - p.f.k) * 0.35 * glowOf(T, i), 0]));
       L.push([place.jar, 11, AMBER, 1.1, 0]);
       for (const [p, r, c, k] of lampsAt()) L.push([p, r, c, k, 0]);
       for (const w of FIRSTWIRES) L.push([w.p, 10, WARM, 1.15, 0]);
@@ -2525,20 +2527,20 @@ export function makeFirstQuest(X, first) {
           x.stroke();
           if (t) {
             x.fillStyle = '#fff3dc';
-            x.font = '700 14px system-ui,sans-serif';
+            x.font = '700 20px system-ui,sans-serif';
             x.textAlign = 'center';
-            x.fillText(t, a, b + 5);
+            x.fillText(t, a, b + 7);
           }
         },
         name = (p, t) => {
           const [a, b] = P(p);
-          x.font = '700 15px system-ui,sans-serif';
+          x.font = '700 23px system-ui,sans-serif';
           x.textAlign = 'center';
-          x.lineWidth = 4;
+          x.lineWidth = 6;
           x.strokeStyle = '#1c130d';
           x.fillStyle = '#ffd98a';
-          x.strokeText(t, a, b - 13);
-          x.fillText(t, a, b - 13);
+          x.strokeText(t, a, b - 19);
+          x.fillText(t, a, b - 19);
         };
       const six = {
         snow: place.globe,
@@ -2549,10 +2551,10 @@ export function makeFirstQuest(X, first) {
         kid: place.home
       };
       MEMORIES.forEach((m, i) =>
-        disc(six[m[0]], 11, has(m[0]) ? '#ffcf7a' : '#2b211d', '#ffb27a', has(m[0]) ? '' : String(i + 1))
+        disc(six[m[0]], 16, has(m[0]) ? '#ffcf7a' : '#2b211d', '#ffb27a', has(m[0]) ? '' : String(i + 1))
       );
-      place.fires.forEach((p, i) => disc(p, 7, s.fires.includes(i) ? '#ff8a2a' : '#30343c', '#ffd0a0'));
-      if (course) disc(course, 9, course.done ? '#ffcf7a' : '#8a6a3a', '#efe4cd');
+      place.fires.forEach((p, i) => disc(p, 10, s.fires.includes(i) ? '#ff8a2a' : '#30343c', '#ffd0a0'));
+      if (course) disc(course, 13, course.done ? '#ffcf7a' : '#8a6a3a', '#efe4cd');
       name(place.hatch, 'GOODNEEDS');
       name(place.cart, 'Hot dogs');
       name(place.market, 'Market');
