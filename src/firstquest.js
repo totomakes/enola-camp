@@ -128,7 +128,7 @@ const LATEN = {
   ],
   // where the smiling cubes sit: x, how high to look from, z
   CUBED = [
-    [92.6, 5, -113.6, 'up in the treehouse'],
+    [90, 5.6, -111.6, 'up in the treehouse'],
     [121, 12, -141.6, 'on a flat roof with a lit window'],
     [68.6, 2.2, -137.2, 'under the tower that says what it thinks'],
     [112.3, 2, -161.6, 'inside a house with whiskers'],

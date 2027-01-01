@@ -1,4 +1,5 @@
 // The workbench, the bus that never ran, and a dog made of tins. Scrap goes in at the bench; what comes out follows you about, or takes you home.
+import { BAY } from './ways.js';
 import * as THREE from 'three';
 import { Build } from './models.js';
 import { Ring } from './look.js';
@@ -43,7 +44,7 @@ const w = along(127);
 // where the bus stops: name, where it stands, which way it points
 export const STOPS = [
   ['The path to Ripio', [w[0] + Math.cos(w[2]) * 2.5, w[1] - Math.sin(w[2]) * 2.5], w[2]],
-  ['Camp, by the ice cream van', [49.5, -28.1], -1.57],
+  ['Camp, by the ice cream van', [BAY[0], BAY[1]], -1.57],
   ['The relic field', [12.9, 76.7], Math.PI],
   ['The giant helmet', [89.2, 39.8], 2.75],
   ['The middle of Ripio', [255.9, -73.4], 1.57],

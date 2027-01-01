@@ -220,7 +220,14 @@ const weedy = (b, hx, hz, n, h, ...doors) => {
       u = rr(b, -w, w),
       f = a === 0 ? 1 : a === Math.PI ? -1 : 0;
     if ((f === 1 || (doors.length && f)) && Math.abs(u) < 1.5) continue;
-    tuftOf(b, x + Math.cos(a) * u + Math.sin(a) * 0.14, 0, z - Math.sin(a) * u + Math.cos(a) * 0.14, 10, rr(b, 0.5, 1) * h);
+    tuftOf(
+      b,
+      x + Math.cos(a) * u + Math.sin(a) * 0.14,
+      0,
+      z - Math.sin(a) * u + Math.cos(a) * 0.14,
+      10,
+      rr(b, 0.5, 1) * h
+    );
   }
 };
 const logPile = (b, x0, x1, z, rows, r = 0.24) =>
@@ -500,42 +507,6 @@ const bikeFrame = (b, c, x0 = 0) =>
     wheelSpoke(b, A[0], R, 0, R);
     wheelSpoke(b, F[0], R, 0, R);
   });
-// the board at the mouth of each way in, for main path and camp alike
-export const signpost = (b, a) => {
-  made(b, MT.BARK, () => b.cyl(0.07, 0.1, 2.7, '#7a5038', 0, 1.3, 0, [0.02, 0, -0.03], { seg: 10 }));
-  for (let i = 0; i < 5; i++) {
-    const t = (i * TAU) / 5;
-    St(b, () =>
-      b.blob(0.17, pick(b, ['#8d877c', '#9c958a']), Math.cos(t) * 0.24, 0.05, Math.sin(t) * 0.24, [1.1, 0.8, 1], {
-        vary: 0.1
-      })
-    );
-  }
-  on(b, [0, 2.1, 0], [0, a, 0.04], () => {
-    W(b, () =>
-      plate(
-        b,
-        [
-          [-0.35, -0.26],
-          [2.5, -0.26],
-          [2.86, 0],
-          [2.5, 0.27],
-          [-0.35, 0.25]
-        ],
-        0.08,
-        0.14,
-        '#a9774a',
-        { bevel: 0.01 }
-      )
-    );
-    foxFace(b, -0.06, 0, 0.4, 0.14);
-    for (const q of [1, -1])
-      on(b, [q > 0 ? 0 : 2.45, 0, q > 0 ? 0.14 : 0.08], [0, q > 0 ? 0 : Math.PI, 0], () =>
-        P(b, () => word(b, 'FIRST CAMP', q > 0 ? 0.26 : 0.0, -0.13, 0.25, 0.026, '#fff0d0', 0.012, 0.93))
-      );
-  });
-  stormLamp(b, 0.16, 2.62, 0.14, 0.7, 1.5);
-};
 // two poles of four legs: a folding table of boards
 const picnic = (b, c = PLANK) => {
   W(b, () => {
@@ -2452,13 +2423,17 @@ export const FIRSTYARD = {
           [1.7, H]
         ])
           pane([s * hx, y0, z], [s * 0.6, y0, z], [s * 0.6, y1, z], [s * hx, y1, z]);
-    for (const [q, z, a] of [[-0.58, hz + 0.03, -1.9], [0.58, -hz - 0.03, Math.PI - 1.9]]) on(b, [q, 0, z], [0, a, 0], () => {
-      W(b, () => {
-        for (const x of [0.04, 1.08]) b.box(0.09, 2.3, 0.06, '#c0885c', x, 1.15, 0);
-        for (const y of [0.1, 0.9, 1.6, 2.25]) b.box(1.1, 0.09, 0.06, '#c0885c', 0.56, y, 0);
+    for (const [q, z, a] of [
+      [-0.58, hz + 0.03, -1.9],
+      [0.58, -hz - 0.03, Math.PI - 1.9]
+    ])
+      on(b, [q, 0, z], [0, a, 0], () => {
+        W(b, () => {
+          for (const x of [0.04, 1.08]) b.box(0.09, 2.3, 0.06, '#c0885c', x, 1.15, 0);
+          for (const y of [0.1, 0.9, 1.6, 2.25]) b.box(1.1, 0.09, 0.06, '#c0885c', 0.56, y, 0);
+        });
+        GL(b, () => b.box(0.95, 0.62, 0.02, '#bcd9c4', 0.56, 1.93, 0, [0, 0, 0], { glow: 0.3 }));
       });
-      GL(b, () => b.box(0.95, 0.62, 0.02, '#bcd9c4', 0.56, 1.93, 0, [0, 0, 0], { glow: 0.3 }));
-    });
     for (const s of [-1, 1]) {
       W(b, () => {
         slab(b, s * 1.6 - 0.45, s * 1.6 + 0.45, 0.5, 0.78, -2.8, 2.4, '#8a5c40');
@@ -2792,7 +2767,13 @@ export const FIRSTYARD = {
           b.blob(0.36, '#8d4a40', 1.72, hood - 0.04, 0, [2.3, 0.42, 1.35], { rough: 0 });
           for (const q of [-1, 1]) {
             b.blob(0.42, '#9a5448', 1.7, 0.78, q * 0.94, [1.5, 0.85, 0.42], { rough: 0 });
-            b.add(new THREE.TorusGeometry(0.5, 0.11, 7, 18, Math.PI), '#9a5448', [-1.65, 0.5, q * 1.02], [0, 0, 0], [1.1, 0.95, 1.1]);
+            b.add(
+              new THREE.TorusGeometry(0.5, 0.11, 7, 18, Math.PI),
+              '#9a5448',
+              [-1.65, 0.5, q * 1.02],
+              [0, 0, 0],
+              [1.1, 0.95, 1.1]
+            );
             slab(b, -2.58, -0.32, 0.64, 1.2, q > 0 ? w - 0.16 : -w + 0.06, q > 0 ? w - 0.06 : -w + 0.16, '#8d4a40');
             b.box(1.1, 0.06, 0.3, '#5d332c', 0.1, 0.42, q * 1.08);
           }

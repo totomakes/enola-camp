@@ -35,7 +35,7 @@ const P = (b, f) => made(b, MT.PAINT, f),
 const hoop = (b, r, t, col, p, rot = [Math.PI / 2, 0, 0], o = {}) =>
   b.add(new Ring(r, t, o.n || 6, o.m || 24), col, p, rot, [1, 1, 1], 0, o.glow || 0, 0.02);
 // glass is only the light that runs along it
-const glass = (b, r, y, n = 9) =>
+const glass = (b, r, y, n = 6) =>
   GL(b, () => {
     for (let i = 0; i < n; i++) {
       const a = (i * TAU) / n + 0.2,
@@ -44,7 +44,7 @@ const glass = (b, r, y, n = 9) =>
         const e = -0.9 + (k / 7) * 2.3;
         L.push([Math.cos(a) * Math.cos(e) * r, y + Math.sin(e) * r, Math.sin(a) * Math.cos(e) * r]);
       }
-      b.tube(L, i % 4 ? 0.0035 : 0.011, 0.002, '#dcefe9', { per: 1, glow: 0.35 });
+      b.tube(L, i % 3 ? 0.002 : 0.006, 0.001, '#dcefe9', { per: 1, glow: 0.35 });
     }
   });
 
@@ -88,7 +88,7 @@ export const machine = b => {
     b.box(1.38, 0.12, 0.98, '#e9d9b0', 0, 2.06, 0, [0, 0, 0], { bevel: 0.03 });
     b.box(1.38, 0.14, 0.98, '#6b2a22', 0, 0.12, 0, [0, 0, 0], { bevel: 0.03 });
     b.box(1.02, 0.5, 0.03, '#f0e2bd', 0, 1.68, 0.455, [0, 0, 0], { bevel: 0.01 });
-    word(b, 'SIGNS', -0.42, 1.56, 0.24, 0.026, '#a3301f', 0.478, 0.98);
+    word(b, 'SIGNS', -0.39, 1.58, 0.21, 0.024, '#a3301f', 0.478, 0.95);
     // five tubs of paint behind a window
     b.box(1.02, 0.34, 0.02, '#2a1f1b', 0, 1.18, 0.452);
   });
@@ -356,7 +356,7 @@ export const table = b => {
   const X0 = 104,
     Z0 = -126,
     q = 1 / 76,
-    T = (x, z) => [(x - X0) * q, 0.868 + 0.006 * Math.sin(x * 0.4), (z - Z0) * q];
+    T = (x, z) => [(x - X0) * q, 0.883, (z - Z0) * q];
   cloth(b, (u, v) => [(u - 0.5) * 1.72, 0.864 + 0.006 * Math.sin(u * 9 + v * 5), (v - 0.5) * 1.3], 14, 10, '#e6d3a4', {
     th: 0.008,
     under: '#bfa878'
@@ -366,8 +366,8 @@ export const table = b => {
       if (l.length > 1)
         b.tube(
           l.map(([x, z]) => T(x, z)),
-          0.009,
-          0.009,
+          0.011,
+          0.011,
           '#a8462c',
           { per: 1 }
         );
@@ -379,7 +379,7 @@ export const table = b => {
       [62, -93, '#2b211d']
     ]) {
       const p = T(x, z);
-      b.blob(0.035, c, p[0], p[1] + 0.008, p[2], [1, 0.4, 1], { rough: 0 });
+      b.blob(0.035, c, p[0], p[1] + 0.006, p[2], [1, 0.4, 1], { rough: 0 });
     }
   });
   St(b, () => {
@@ -520,7 +520,22 @@ export const numberBoard = b => {
     for (let i = 0; i < 3; i++)
       b.beam([0.7 + i * 0.35, 1.3, 0.03], [0.7 + i * 0.35, 1.3, 0.1], 0.012, '#d8cdb8', { seg: 6 });
   });
-  // painted on the stool, where nobody looks: how it goes
+  // three dials, waiting for three numbers
+  for (let i = 0; i < 3; i++) {
+    const x = 0.7 + i * 0.35;
+    M(b, () => {
+      b.cyl(0.14, 0.15, 0.04, '#8a8f8c', x, 1.14, 0.045, [Math.PI / 2, 0, 0], { seg: 24 });
+      hoop(b, 0.135, 0.012, '#c8923c', [x, 1.14, 0.07], [0, 0, 0]);
+    });
+    P(b, () => {
+      b.cyl(0.118, 0.118, 0.012, '#f4ead2', x, 1.14, 0.068, [Math.PI / 2, 0, 0], { seg: 24 });
+      for (let k = 0; k < 10; k++) {
+        const a = (k * TAU) / 10;
+        b.box(0.008, 0.024, 0.006, '#3a2a22', x + Math.sin(a) * 0.095, 1.14 + Math.cos(a) * 0.095, 0.077, [0, 0, -a]);
+      }
+      b.box(0.014, 0.085, 0.008, '#c8321f', x + 0.02, 1.16, 0.08, [0, 0, -0.5 - i], { bevel: 0.003 });
+    });
+  }
   b.post(0.32, 0.6);
   b.post(0.1, 1.7, 0.5, -0.05);
   b.post(0.1, 1.7, 1.6, -0.05);
@@ -654,7 +669,7 @@ export const FOLK = {
 const fur = (b, o, x, y, z, r, s, c, n = 60) => {
   C(b, () => b.blob(r, c || o.fur[0], x, y, z, s, { rough: o.frog ? 0.01 : 0.04, vary: 0.05 }));
   if (!o.frog && !b.far)
-    fuzz(b, x, y, z, r * s[0] * 0.98, r * s[1] * 0.98, r * s[2] * 0.98, n, r * 0.34, c ? [c] : o.fur, { sway: 0 });
+    fuzz(b, x, y, z, r * s[0] * 0.98, r * s[1] * 0.98, r * s[2] * 0.98, n, r * 0.34, [c || o.fur[0]], { sway: 0 });
 };
 export const ANIMAL = {
   body(b, o) {
@@ -711,10 +726,27 @@ export const ANIMAL = {
           )
         );
     } else {
-      C(b, () => b.box(0.46, 0.5, 0.05, o.wear, 0, 0.38, 0.29, [-0.06, 0, 0], { bevel: 0.02 }));
+      // an apron that goes round the belly, tied behind
+      cloth(
+        b,
+        (u, v) => {
+          const a = (u - 0.5) * (1.5 + 0.9 * v);
+          return [
+            Math.sin(a) * (0.27 + 0.07 * v),
+            0.72 - 0.54 * v,
+            Math.cos(a) * (0.25 + 0.1 * Math.sin(Math.min(1, v * 1.3) * 2.4)) + 0.02 + 0.008 * Math.sin(u * 19) * v
+          ];
+        },
+        18,
+        9,
+        (u, v) => (v > 0.86 ? '#c8402f' : o.wear),
+        { th: 0.014 }
+      );
+      for (const s of [-1, 1])
+        C(b, () => b.beam([s * 0.15, 0.71, 0.2], [s * 0.12, 0.79, 0.0], 0.018, '#c8402f', { seg: 6 }));
       P(b, () => {
-        b.blob(0.05, '#e0a52a', 0.1, 0.44, 0.325, [1, 0.6, 0.3], { rough: 0 });
-        b.blob(0.04, '#c8402f', -0.09, 0.3, 0.325, [0.7, 1, 0.3], { rough: 0 });
+        b.blob(0.05, '#e0a52a', 0.1, 0.44, 0.36, [1, 0.6, 0.3], { rough: 0 });
+        b.blob(0.04, '#c8402f', -0.09, 0.3, 0.355, [0.7, 1, 0.3], { rough: 0 });
       });
     }
   },

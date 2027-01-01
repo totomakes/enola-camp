@@ -5,8 +5,8 @@ import { areaKit, cutSheet } from './areakit.js';
 import { letGo, U } from './world.js';
 import { shadowSet, wearShadows, addShadow } from './look.js';
 import { on, rope } from './kit.js';
-import { FIRSTYARD, signpost } from './firstyard.js';
-import { trail, HALFW } from './ripiomap.js';
+import { FIRSTYARD } from './firstyard.js';
+import { trail } from './ripiomap.js';
 import {
   FIRST,
   F1,
@@ -75,23 +75,6 @@ export function makeFirst(X) {
     hushed = false;
   const late = {},
     at = {};
-  // the two fingerposts on the path to Ripio are there from the start
-  {
-    const b = new Build(31);
-    Build.lite = small;
-    for (const [x, z, tx, tz] of [
-      [64.4, -36.9, 62, -60],
-      [115.9, -41.6, 110, -60]
-    ]) {
-      on(b, [x, W.heightAt(x, z), z], 0, () => signpost(b, Math.atan2(tx - x, tz - z) - Math.PI / 2));
-      W.addCol([{ t: 0, x, z, r: 0.2, y0: 0, y1: 3 }]);
-    }
-    Build.lite = false;
-    const m = new THREE.Mesh(b.finish().geo, W.lit);
-    m.matrixAutoUpdate = false;
-    scene.add(m);
-    spare(m.geometry);
-  }
   async function build() {
     const t0 = performance.now(),
       R = rng(4711),
@@ -166,35 +149,23 @@ export function makeFirst(X) {
         B = new THREE.Color('#bd9f72'),
         E = new THREE.Color('#9a7a52'),
         K = new THREE.Color('#40301f'),
+        W0 = new THREE.Color('#b0905f'),
         rim = [];
       await cutSheet(box, val(0.36), 0.03 + up, t => t.copy(K));
       await cutSheet(
         box,
         val(0),
-        0.05 + up,
+        0.056 + up,
         (t, x, z) => {
           t.copy(A)
             .lerp(B, cl(ns(x * 0.8, z * 0.8) * 1.5 - 0.35))
             .lerp(E, cl((lane1(x, z) / LW1 - 0.7) * 2.2) * 0.7);
           if (ns(x * 0.3 + 40, z * 0.3) > 0.68) t.multiplyScalar(0.9);
+          // and where it comes in from the camps outside it has their darker earth
+          if (z > -92) t.lerp(W0, cl((z + 92) / 9));
         },
         rim
       );
-      // the two ways in, from the path to Ripio to the camp, in the same pale earth
-      for (const [x0, w] of [
-        [55, 16],
-        [100, 19]
-      ]) {
-        const q = { W, group, rest, x0, z0: -84, nx: Math.ceil(w / s), nz: Math.ceil(50 / s), s },
-          way = o => (x, z) => Math.min(1.15 + o + wob(x, z) - wayDist(x, z), trail(x, z)[0] - HALFW + 1.4);
-        await cutSheet(q, way(0.3), 0.045 + up, t => t.copy(K));
-        await cutSheet(q, way(0), 0.07 + up, (t, x, z) => {
-          t.copy(A)
-            .lerp(B, cl(ns(x * 0.8, z * 0.8) * 1.5 - 0.35))
-            .lerp(E, cl((wayDist(x, z) / 1.15 - 0.6) * 2) * 0.8)
-            .multiplyScalar(0.86);
-        });
-      }
       info.rim = rim.length;
       // half-sunk sticks and round stones along the edge, a stride apart
       const seen = [],
