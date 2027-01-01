@@ -11,14 +11,20 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z),
   cl = (v, a, b) => Math.max(a, Math.min(b, v));
 // id, name, what it does, caps
 export const JUNK = [
-    ['tyres', 'Tractor tyres', 'For the juice kart. It holds the road, and turns tighter in every bend.', 60],
-    ['mango', 'Mango concentrate', 'For the juice kart. Stir into the jug: a higher top speed, all the time.', 80],
-    ['soup', 'Family-size soup tins', 'For the juice kart. A bigger exhaust: every push lasts half as long again.', 50],
-    ['horn', 'Goat horn', 'For the juice kart. Honk, and Nine-Bolt loses his nerve for two seconds.', 40],
-    ['bolts', 'A tin of bolts', 'For the slingshot. They hit twice as hard. Anything made of junk will feel it.', 55],
-    ['tape', 'Duct tape', 'Holds you together: one more life in every boss fight.', 45]
+    ['tyres', 'Tractor tyres', 'It holds the road, and turns tighter in every bend.', 14, 'kart'],
+    ['mango', 'Mango concentrate', 'Stir into the jug: a higher top speed, all the time.', 18, 'kart'],
+    ['soup', 'Family-size soup tins', 'A bigger exhaust: every push lasts half as long again.', 12, 'kart'],
+    ['horn', 'Goat horn', 'Honk, and Nine-Bolt loses his nerve for two seconds.', 10, 'kart'],
+    [
+      'bolts',
+      'A tin of bolts',
+      'For the slingshot. They hit twice as hard. Anything made of junk will feel it.',
+      55,
+      'slings'
+    ],
+    ['tape', 'Duct tape', 'Holds you together: one more life in every boss fight.', 45, 'junk']
   ],
-  JUICE = 8,
+  TIP = 10,
   KILO = 4,
   BITS = 14;
 export function makeJunk(X, rip) {
@@ -81,81 +87,34 @@ export function makeJunk(X, rip) {
       }
       b.cyl(r * 0.2, r * 0.2, t * 1.3, '#6b655c', 0, 0, 0, [Math.PI / 2, 0, 0], { seg: 14 });
     });
-  const MAKE = {
-    tyres: b => {
-      b.mt = 8;
-      for (const [x, z, a] of [
-        [0.05, 3.24, -0.22],
-        [0.62, 3.28, -0.25]
-      ])
-        tire(b, x, 0.41, z, [a, 0, 0], 0.42);
-    },
-    mango: b => {
-      b.mt = 1;
-      b.cyl(0.13, 0.14, 0.3, '#ffab2e', -0.48, 1.26, 2.72, [0, 0, 0], { seg: 26, glow: 0.45 });
-      b.mt = 4;
-      b.cyl(0.135, 0.135, 0.05, '#7a5534', -0.48, 1.44, 2.72, [0, 0, 0], { seg: 26 });
-      b.mt = 7;
-      b.cyl(0.146, 0.146, 0.13, '#f4e6c6', -0.48, 1.25, 2.72, [0, 0, 0], { seg: 26 });
-      b.blob(0.05, '#f28a1e', -0.48, 1.25, 2.87, [1.1, 1, 0.4]);
-      b.blob(0.018, '#5e8a3a', -0.45, 1.305, 2.875, [1.8, 0.8, 0.5]);
-    },
-    soup: b => {
-      tin(b, -0.08, 1.1, 2.8, 0.1, 0.24, '#c8402f');
-      tin(b, 0.15, 1.1, 2.82, 0.1, 0.24, '#3f7f8a', 1);
-      tin(b, 0.035, 1.34, 2.81, 0.1, 0.24, '#d8a62e', 2);
-    },
-    horn: b => {
-      b.mt = 1;
-      const P = [];
-      for (let i = 0; i <= 14; i++) {
-        const u = i / 14,
-          a = -0.4 + u * 2.5;
-        P.push([0.5 + Math.cos(a) * 0.17, 1.19 + Math.sin(a) * 0.17 + u * 0.02, 2.72 + u * 0.06]);
+  const SHOW = ['tape'],
+    MAKE = {
+      tape: b => {
+        b.mt = 7;
+        for (const [x, y, r] of [
+          [1.26, 1.14, 0],
+          [1.28, 1.215, 0.3]
+        ]) {
+          b.add(
+            new THREE.LatheGeometry(
+              [
+                [0.075, -0.035],
+                [0.13, -0.035],
+                [0.135, 0],
+                [0.13, 0.035],
+                [0.075, 0.035],
+                [0.075, -0.035]
+              ].map(p => new THREE.Vector2(...p)),
+              30
+            ),
+            '#8d949a',
+            [x, y, 2.78],
+            [0, r, 0]
+          );
+          b.add(new Ring(0.075, 0.008, 5, 26), '#b08c62', [x, y + 0.034, 2.78], [Math.PI / 2, 0, 0]);
+        }
       }
-      for (let i = 0; i < 14; i++)
-        b.beam(P[i], P[i + 1], 0.085 - i * 0.0052, i % 3 ? '#d9c49a' : '#a98d62', { seg: 14 });
-      b.mt = 4;
-      b.add(new Ring(0.088, 0.014, 6, 24), '#c9962c', P[0], [Math.PI / 2 - 0.2, 0.3, 0]);
-    },
-    bolts: b => {
-      tin(b, 0.88, 1.1, 2.78, 0.13, 0.17, '#4f7d86');
-      b.mt = 4;
-      for (let i = 0; i < 9; i++) {
-        const a = i * 2.4,
-          r = 0.03 + (i % 3) * 0.035;
-        on(b, [0.88 + Math.cos(a) * r, 1.285 + (i % 2) * 0.02, 2.78 + Math.sin(a) * r], [1.1 + i, i, 0.4], () => {
-          b.cyl(0.016, 0.016, 0.12, '#a59a90', 0, 0, 0, [0, 0, 0], { seg: 8 });
-          b.cyl(0.032, 0.032, 0.022, '#8f887d', 0, 0.06, 0, [0, 0, 0], { seg: 6 });
-        });
-      }
-    },
-    tape: b => {
-      b.mt = 7;
-      for (const [x, y, r] of [
-        [1.26, 1.14, 0],
-        [1.28, 1.215, 0.3]
-      ]) {
-        b.add(
-          new THREE.LatheGeometry(
-            [
-              [0.075, -0.035],
-              [0.13, -0.035],
-              [0.135, 0],
-              [0.13, 0.035],
-              [0.075, 0.035],
-              [0.075, -0.035]
-            ].map(p => new THREE.Vector2(...p)),
-            30
-          ),
-          '#8d949a',
-          [x, y, 2.78],
-          [0, r, 0]
-        );
-        b.add(new Ring(0.075, 0.008, 5, 26), '#b08c62', [x, y + 0.034, 2.78], [Math.PI / 2, 0, 0]);
-      }
-    }
-  };
+    };
   // what hangs and stands behind the counter: too much, as it should be
   function shelves(b) {
     for (const y of [0.62, 1.22, 1.82]) {
@@ -295,7 +254,7 @@ export function makeJunk(X, rip) {
     head.add(mesh(face, 7203));
     head.position.set(kx, 1.6, kz - 0.04);
     root.add(head);
-    for (const [i, id] of Object.keys(MAKE).entries()) {
+    for (const [i, id] of SHOW.entries()) {
       goods[id] = mesh(MAKE[id], 7210 + i);
       root.add(goods[id]);
     }
@@ -375,18 +334,11 @@ export function makeJunk(X, rip) {
     get keeper() {
       return keeper;
     },
-    get speed() {
-      return zip > 0 ? 1.45 : 1;
-    },
     get power() {
       return has('bolts') ? 2 : 1;
     },
     get lives() {
       return has('tape') ? 1 : 0;
-    },
-    drink() {
-      zip = 30;
-      snd.chord([4, 7, 9, 12], 0.07, 0.05);
     },
     sold(n) {
       nod = 1;

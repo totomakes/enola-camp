@@ -72,6 +72,8 @@ const PLAIN = {
   calm: false,
   head: false,
   slow: false,
+  assist: true,
+  grain: 1,
   step: 'auto'
 };
 export function makeMods(X) {
@@ -201,6 +203,7 @@ export function makeMods(X) {
         slide('Your light', 'light', 0.3, 3, 0.1),
         slide('Mist', 'fog', 0, 2.5, 0.1),
         slide('Colour', 'colour', 0, 1.8, 0.1),
+        slide('Film grain', 'grain', 0, 2, 0.1),
         slide('Kid size', 'size', 0.5, 4, 0.1)
       ),
       group(
@@ -211,6 +214,7 @@ export function makeMods(X) {
         flip('Big head', 'head'),
         flip('Slow motion', 'slow')
       ),
+      group('Driving', flip('Steering help', 'assist')),
       group(
         'Finish a quest',
         ...X.quests.map(([n, f]) =>
@@ -242,6 +246,17 @@ export function makeMods(X) {
         'Ripio junkyard',
         btn('Race Nine-Bolt', () => X.race()),
         btn('Open the junk store', () => X.junk.shop()),
+        btn('Packs', () => X.night.shop('packs')),
+        btn('Slings', () => X.night.shop('slings')),
+        btn('Mango drinks', () => X.night.shop('bar')),
+        btn('Bulb colours', () => X.night.shop('lights')),
+        btn('Play a record', () => X.night.shop('discs')),
+        btn('All six records', b => {
+          X.night.all();
+          b.textContent = 'All home';
+        }),
+        btn('Go to the beds', () => X.night.go('bed')),
+        btn('Go to the mattresses', () => X.night.go('pile')),
         btn('Talk to Ginger', () => X.ginger.shop()),
         btn('Use the workbench', () => X.tinker.shop()),
         btn('The dog and a working bus', b => {
@@ -253,7 +268,7 @@ export function makeMods(X) {
           X.ginger.all();
           b.textContent = 'All built';
         }),
-        btn('Every junk store item', b => {
+        btn('Every part and upgrade', b => {
           X.junk.all();
           b.textContent = 'All yours';
         }),

@@ -21,6 +21,9 @@ import {
   lapOut,
   LHW
 } from './ripiomap.js';
+import { bunks, OUT, PLACES } from './bunks.js';
+import { NIGHTKEEP } from './nights.js';
+import { street, streets, inTheWay, HW as SW, GONE } from './streets.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z),
   cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
   TAU = Math.PI * 2;
@@ -235,15 +238,23 @@ export function makeRipio(X) {
       put = (k, x, z, a = 0, s = 1) => {
         (by[k] ||= []).push({ x: RIP.x + x, z: RIP.z + z, a, s });
       };
-    for (const [k, x, z, a] of [...Y.things, ...Y.lines, ...Y.walks])
-      if (k === 'mask-wall') put(k, x + 5.6, z, a);
+    let huts = 0;
+    for (const [k0, x, z, a] of [...Y.things, ...Y.lines, ...Y.walks]) {
+      const k =
+        k0 === 'junk-store'
+          ? ['hut-shut', 'hut-shut', 'hut-slings', 'junk-store', 'hut-packs'][huts++] || 'hut-shut'
+          : k0;
+      /* three of them are open, and no two sell the same */ if (k === 'mask-wall') put(k, x + 5.6, z, a);
       else if (Math.abs(RIP.x + x - 218.3) < 3.9 && Math.abs(RIP.z + z + 55) < 3.9) continue; /* Ginger builds here */
+      else if (inTheWay(k, RIP.x + x, RIP.z + z) || OUT.some(q => Math.hypot(q[0] - RIP.x - x, q[1] - RIP.z - z) < 0.6))
+        continue; /* a street runs here */
       else if (
-        /^(warehouse|container|office|garage|chimney|workshop|crane|water|stacked|junk-store)/.test(k) ||
+        /^(warehouse|container|office|garage|chimney|workshop|crane|water|stacked|junk-store|hut)/.test(k) ||
         lapOut(RIP.x + x, RIP.z + z) >
           LHW + (/^(car|flat|van|pick|oops|shack|shed|camo|radio|excav|conv)/.test(k) ? 2.1 : 0.9)
       )
-        put(k, x, z, a); // nothing stands on the kart track
+        put(k, x, z, a);
+    } // nothing stands on the kart track
     for (const k in by) for (const o of by[k]) o.y = /^walk/.test(k) ? 0.6 : heights(o.x, o.z, 1.2, 1.2);
     const dark = [];
     for (const k in by)
@@ -296,7 +307,7 @@ export function makeRipio(X) {
           w2 = (ns(x * 0.9 + 9, z * 0.9 + 4) - 0.5) * 2.2;
         t1.copy(pal[g1(x + w, z + w2)] || pal.d)
           .lerp(t2.copy(pal[g1(x + w + 1.1, z + w2 + 1.1)] || pal.d), 0.5)
-          .multiplyScalar(Math.max(0.4, sh[q]) * (0.9 + 0.2 * ns(x * 1.7, z * 1.7)));
+          .multiplyScalar(Math.max(0.4, sh[q]) * (0.9 + 0.2 * ns(x * 1.7, z * 1.7)) * (x > 190 ? 0.8 : 1));
         C.set([t1.r, t1.g, t1.b], q * 3);
       }
       if (j % 10 === 9) await step((0.12 * j) / nz);
@@ -395,7 +406,7 @@ export function makeRipio(X) {
         const o = { x: RIP.x + x, z: RIP.z + z, a, s: 1 },
           h = W.below(o.x, 12, o.z);
         o.y = h.y;
-        if (h.y > 0.9 && h.level > 0.85) (u[k] ||= []).push(o);
+        if (street(o.x, o.z) > SW + 0.6 && h.y > 0.9 && h.level > 0.85) (u[k] ||= []).push(o);
       }
       for (const k in u) {
         things(k, u[k], { up: 1 });
@@ -404,6 +415,10 @@ export function makeRipio(X) {
     }
     // ---- plants: the same ones that grow in the camp
     const pl = {},
+      soft = PLACES.map(p => [p[1], p[2], p[0] === 'bunk-house' ? 5 : 2.5]).concat([
+        [242, -52.2, 2.9],
+        [252.6, -48.4, 1.6]
+      ]),
       room = (x, z, r) =>
         stand.every(
           o =>
@@ -419,7 +434,8 @@ export function makeRipio(X) {
       grow = (k, x, z, s = 1) => {
         if (
           lapOut(x, z) < LHW + (/pine|spruce|oak|birch|dead/.test(k) ? 2.6 : 1.3) ||
-          (Math.abs(x - 218.3) < 3.6 && z > -58.4 && z < -50.6)
+          (Math.abs(x - 218.3) < 3.6 && z > -58.4 && z < -50.6) ||
+          soft.some(q => Math.hypot(q[0] - x, q[1] - z) < q[2])
         )
           return;
         /* Ginger's garage */ if (!W.made[k]) k = W.made[k + '~'] ? k + '~' : 'bush-green';
@@ -434,11 +450,15 @@ export function makeRipio(X) {
       };
     for (const [k, x, z, s] of Y.plants)
       if (
+        street(RIP.x + x, RIP.z + z) > SW + (/pine|spruce|oak|birch|dead|bush/.test(k) ? 1 : 0.35) &&
         !pitWay(RIP.x + x, RIP.z + z) &&
         (trail(RIP.x + x, RIP.z + z)[0] > 3.6 || !/pine|spruce|oak|birch|dead/.test(k))
       )
         grow(k, RIP.x + x, RIP.z + z, s * (0.85 + R() * 0.3));
-    const keep = X.keeps();
+    const keep = X.keeps().concat(
+      PLACES.map(p => [p[1], p[2]]),
+      NIGHTKEEP
+    );
     const PINE = ['pine-a', 'pine-b', 'spruce-a', 'pine-c'],
       trees = [],
       tree = (x, z) => {
@@ -498,6 +518,7 @@ export function makeRipio(X) {
         l = g1(x, z);
       if (
         isRoad(x, z) ||
+        street(x, z) < SW + 0.5 ||
         (pitWay(x, z) && R() < 0.8) ||
         !/[gfmldAU6]/.test(l) ||
         R() > (/[gfm]/.test(l) ? 1 : 0.3) ||
@@ -542,6 +563,10 @@ export function makeRipio(X) {
       await step(0.82);
     }
     W.addCol(cols);
+    api.bunks = bunks({ W, things, small });
+    await step(0.705);
+    info.streets = streets({ W, group, step, things, small, cast });
+    await step(0.71);
     await X.furnish?.({ group, stand, step, shape, walls, cast, things, heights });
     // ---- its own shadows
     S = shadowSet(112, V(222, 0, -58), small ? 1536 : 3072, small ? 640 : 1152);

@@ -44,7 +44,8 @@ import { makeGinger, RIGS, MADE, COSTK, GARAGE } from './ginger.js';
 import { makeFinds, CASES } from './finds.js';
 import { makeTinker, PARTS, DOG, STOPS, KEEP } from './tinker.js';
 import { LOOKS } from './kartlooks.js';
-import { makeJunk, JUNK, JUICE, KILO } from './junk.js';
+import { makeNights, DRINKS, LIGHTS, DISCS } from './nights.js';
+import { makeJunk, JUNK, TIP, KILO } from './junk.js';
 import { heap } from './heap.js';
 import { makeRadio, TINS } from './radio.js';
 import { makeAsks, ASKS } from './asks.js';
@@ -142,14 +143,22 @@ await W.bake(renderer, () => tick(0.82, 'Casting shadows'));
 await tick(0.84, 'Casting shadows');
 // leaf edges carry see-through values; the finished picture never should
 const RICH = { value: 1.45 },
+  GRAIN = { value: 1 },
+  DOTP = { value: 1 },
   solidOut = () => {
     const o = new OutputPass();
     o.uniforms.rich = o.material.uniforms.rich = RICH;
+    o.uniforms.time = o.material.uniforms.time = U.time;
+    o.uniforms.grain = o.material.uniforms.grain = GRAIN;
+    o.uniforms.dotp = o.material.uniforms.dotp = DOTP;
     o.material.fragmentShader = o.material.fragmentShader
-      .replace('void main()', 'uniform float rich;\n\t\tvoid main()')
+      .replace(
+        'void main()',
+        'uniform float rich, time, grain, dotp;\nfloat gh(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }\nfloat gv(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(gh(i), gh(i + vec2(1., 0.)), f.x), mix(gh(i + vec2(0., 1.)), gh(i + vec2(1., 1.)), f.x), f.y); }\n\t\tvoid main()'
+      )
       .replace(
         /}\s*$/,
-        '{vec3 c = gl_FragColor.rgb; float l = dot(c, vec3(.299, .587, .114)), m = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)); c = mix(vec3(l), c, rich * (1. + .25 * (1. - m))); c = mix(c, c * c * (3. - 2. * c), .3); gl_FragColor = vec4(clamp(c, 0., 1.), 1.); } }'
+        '{vec3 c = gl_FragColor.rgb; float l = dot(c, vec3(.299, .587, .114)), m = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)); c = mix(vec3(l), c, rich * (1. + .25 * (1. - m))); c = mix(c, c * c * (3. - 2. * c), .3); if (grain > 0.) { float y = dot(c, vec3(.299, .587, .114)); c *= mix(vec3(1.), mix(vec3(.9, 1.02, 1.07), vec3(1.06, 1., .9), smoothstep(.08, .62, y)), .8 * grain); vec2 v = vUv - .5; c *= 1. - .5 * grain * smoothstep(.34, .86, length(v * vec2(1.05, 1.))); float k = floor(mod(time * 12., 64.)); vec2 o = vec2(gh(vec2(k, 3.1)), gh(vec2(k, 7.7))) * 400., p = gl_FragCoord.xy / dotp; float n = (gv(p * .8 + o) - .5) * .62 + (gh(floor(p) + o) - .5) * .3 + (gv(p * .31 + o.yx) - .5) * .42, w = (gv(p * vec2(.16, .05) + 9.) - .5) * .5 + (gv(p * vec2(.045, .15)) - .5) * .5; c += (n * (.05 + .1 * sqrt(y) * (1. - y)) + w * .035 * (1. - y * .5)) * grain * vec3(1.04, 1., .95); } gl_FragColor = vec4(clamp(c, 0., 1.), 1.); } }'
       );
     return o;
   };
@@ -179,6 +188,7 @@ function size() {
   renderer.setSize(w, h, false);
   comp.setPixelRatio(pr);
   comp.setSize(w, h);
+  DOTP.value = Math.max(1, pr * 1.15);
   PM.uniforms.px.value = ((h * pr) / Math.tan((cam.fov * Math.PI) / 360)) * 0.5;
 }
 
@@ -1206,7 +1216,7 @@ const stall = makeStall({ scene, W, snd, me, kids, small: touch, G: () => G, hid
 const aimD = V(),
   wilds = makeWilds({
     bolts: () => !!(G.rip && G.rip.junk && G.rip.junk.includes('bolts')),
-    twice: () => stall.is('crown') || fishing.has('caps'),
+    twice: () => stall.is('crown') || fishing.has('caps') || nights.has('luck'),
     extra: () => stall.is('chain'),
     paint: () => stall.is('paint'),
     busy: () => fishing.on,
@@ -1294,6 +1304,7 @@ const aimD = V(),
             }
           ];
       yield* rq.marks();
+      yield* nights.marks();
       for (const l of lamps)
         yield [
           l.p,
@@ -1506,6 +1517,7 @@ const kart = makeKart(
       ...climbX,
       part: id => junk.has(id),
       shy: () => junk.shy > 5,
+      help: () => mods.M.assist,
       small: touch,
       touch,
       hud: () => hud(),
@@ -1557,6 +1569,24 @@ const tinker = makeTinker(
   junk,
   finds
 );
+const nightX = {
+    ...climbX,
+    small: touch,
+    touch,
+    hud: () => hud(),
+    jump: () => keys.has('Space') || up > 0,
+    pop: p => wilds.burst(p),
+    model: id => stall.model(id),
+    open: () => !!panel,
+    dress: () => {},
+    shop: k => ({ bar: showBar, slings: showSlings, packs: showPacks, lights: showLights, discs: showDiscs })[k](),
+    again: () => {},
+    dream: i => {
+      const l = rq.lore.find(o => o.id === 'd' + i);
+      if (l) rq.read(l);
+    }
+  },
+  nights = makeNights(nightX, rip, junk);
 const ripSign = makeRipSign({ scene, W, small: touch }, rip),
   chat = makeHeap({
     ...climbX,
@@ -1757,6 +1787,18 @@ function showBook() {
             'There is a workbench across from Ginger\u2019s garage.'
           ]
     ),
+    sec('Who sells what', [
+      'Sprite\u2019s stall in the relic field: masks and hats. The Burukatz machine: tricks for the slingshot and for your feet.',
+      ...(G.told?.ripio || G.rip?.junk || rip.ready
+        ? [
+            'In Ripio: the junk store buys scrap and sells tape, Packs sews things to carry, Slings has bolts and the tin game, the mango stand pours drinks, the cat\u2019s counter changes the bulbs, and Ginger builds karts.'
+          ]
+        : [])
+    ]),
+    sec(
+      `Records: ${nights.st().discs.length} of ${DISCS.length}`,
+      nights.hints().length ? nights.hints() : ['All six are home.']
+    ),
     sec(
       `Lost suitcases: ${finds.n} of ${CASES.length}`,
       finds.n === CASES.length
@@ -1815,11 +1857,14 @@ function showCook() {
 const t3 = V(),
   dress = () => {
     kids.gear.spring =
-      (stall.is('feather') ? 1.3 : 1) * (wilds.own('spring') ? 2 : 1) * (fishing.has('jump') ? 1.5 : 1);
+      (stall.is('feather') ? 1.3 : 1) *
+      (wilds.own('spring') ? 2 : 1) *
+      (fishing.has('jump') || nights.has('jump') ? 1.5 : 1);
     kids.gear.cloak = stall.is('moth') ? 1 : 0;
     kids.gear.twice = stall.is('rocket') ? 1 : 0;
     kids.gear.hover = stall.is('propeller') ? 1 : 0;
   };
+nightX.dress = dress;
 dress();
 // something new: it goes on, and it says what it does
 const give = id => {
@@ -1970,45 +2015,22 @@ function showShop() {
   $('#plr').replaceChildren(btn('Back to the swamp', closePanel, 1));
   if (panel !== 'play') open('play');
 }
-// the junk store: scrap in, parts out
+// the junk store: it buys everything, and sells what holds you together
 function showJunk() {
-  const el = (t, c, x) => {
-      const e = document.createElement(t);
-      if (c) e.className = c;
-      if (x !== undefined) e.textContent = x;
-      return e;
-    },
-    btn = (x, f, ok, hot = ok) => {
-      const b = el('button', 'b' + (hot ? ' hot' : ''), x);
-      b.onclick = f;
-      b.disabled = !ok;
-      return b;
-    },
-    box = $('#plb'),
+  const { el, btn, box, row, again } = panelKit(showJunk),
     s = junk.state(),
-    caps = () => G.caps || 0,
-    redo = () => {
-      store();
-      hud();
-      const t = $('#play').scrollTop;
-      showJunk();
-      $('#play').scrollTop = t;
-    },
-    row = (h, p, b) => {
-      const d = el('div', 'gm'),
-        t = el('div'),
-        r = el('div', 'gb');
-      t.append(el('h3', '', h), el('p', '', p));
-      r.append(b);
-      d.append(t, r);
-      box.append(d);
-    };
+    caps = () => G.caps || 0;
   $('#plt').textContent = 'The junk store';
   box.replaceChildren(
     el(
       'p',
       '',
       `The till looks you over, pocket by pocket. You have ${caps()} bottle caps${s.scrap ? ` and ${s.scrap} ${s.scrap === 1 ? 'piece' : 'pieces'} of scrap` : ''}.`
+    ),
+    el(
+      'p',
+      'by',
+      'Packs is next door. Slings is down in the corner, and cold drinks are at the mango stand. Kart parts only at Ginger\u2019s.'
     )
   );
   row(
@@ -2020,49 +2042,223 @@ function showJunk() {
         G.caps = caps() + s.scrap * KILO;
         s.scrap = 0;
         junk.sold();
-        redo();
+        again();
       },
       s.scrap > 0
     )
   );
+  const lost = nights.lost(finds.marks());
   row(
-    'Juice box',
-    'Drink it here. For half a minute you run half as fast again.',
+    'Ask the till',
+    'It sees every pocket in town. It sends up a light over the closest lost thing.',
     btn(
-      junk.zip > 0 ? 'Still fizzing' : `${JUICE} caps`,
+      lost ? `${TIP} caps` : 'Nothing is lost',
       () => {
-        if (caps() < JUICE || junk.zip > 0) return;
-        G.caps -= JUICE;
-        junk.drink();
+        if (caps() < TIP || !lost) return;
+        G.caps -= TIP;
         junk.sold();
-        redo();
+        nights.point(lost);
+        store();
+        hud();
+        closePanel();
       },
-      kids.on && junk.zip <= 0 && caps() >= JUICE
+      !!lost && caps() >= TIP
     )
   );
-  for (const [id, n, how, cost] of JUNK) {
-    const has = junk.has(id);
+  forSale('junk', row, btn, again);
+  $('#plr').replaceChildren(btn('Back to the yard', closePanel, true));
+  if (panel !== 'play') open('play');
+  $('#play').classList.add('side');
+}
+function forSale(where, row, btn, again) {
+  const s = junk.state();
+  for (const [id, n, how, cost, at] of JUNK) {
+    if (at !== where) continue;
+    const has = junk.has(id),
+      k = where === 'kart',
+      own = () => (k ? s.scrap : G.caps || 0);
     row(
       n,
       how,
       btn(
-        has ? 'Yours' : `${cost} caps`,
+        has ? 'Yours' : `${cost} ${k ? 'scrap' : 'caps'}`,
         () => {
-          if (junk.has(id) || caps() < cost) return;
-          G.caps -= cost;
+          if (junk.has(id) || own() < cost) return;
+          k ? (s.scrap -= cost) : (G.caps -= cost);
           s.junk.push(id);
           if (id === 'bolts') wilds.parade();
+          if (k) kart.fresh();
           junk.sold();
           snd.chord([2, 5, 7, 9], 0.08, 0.08);
-          redo();
+          again();
         },
-        !has && caps() >= cost
+        !has && own() >= cost
       )
     );
   }
-  $('#plr').replaceChildren(btn('Back to the yard', closePanel, true));
-  if (panel !== 'play') open('play');
-  $('#play').classList.add('side');
+}
+const sideShop = btn => {
+    $('#plr').replaceChildren(btn('Back to the yard', closePanel, true));
+    if (panel !== 'play') open('play');
+    $('#play').classList.add('side');
+  },
+  capLine = () => `You have ${G.caps || 0} bottle caps.`;
+// the mango stand: everything in a cup, and nothing lasts
+function showBar() {
+  const { el, btn, box, row, again } = panelKit(showBar);
+  $('#plt').textContent = 'The mango stand';
+  box.replaceChildren(el('p', '', `One cup at a time. ${capLine()}`));
+  for (const [id, n, how, cost, t] of DRINKS) {
+    const on = nights.has(id);
+    row(
+      n,
+      `${how} ${t} seconds.`,
+      btn(
+        on ? `${nights.left} s left` : `${cost} caps`,
+        () => {
+          if ((G.caps || 0) < cost || nights.has(id)) return;
+          G.caps -= cost;
+          snd.coin(1);
+          nights.drink(id);
+          store();
+          hud();
+          closePanel();
+        },
+        kids.on && !on && (G.caps || 0) >= cost
+      )
+    );
+  }
+  if (!kids.on) box.append(el('p', 'by', 'Only the kids can drink. Press Y and choose one.'));
+  sideShop(btn);
+}
+// slings: what flies, and something to fire it at
+function showSlings() {
+  const { el, btn, box, row, again } = panelKit(showSlings),
+    b = junk.state().tins || 0;
+  $('#plt').textContent = 'Slings';
+  box.replaceChildren(el('p', '', `Everything here leaves your hand fast. ${capLine()}`));
+  row(
+    'Ten tins',
+    `Knock down ten in ${25} seconds. ${b ? `Your best is ${b}.` : 'The prize is a record.'}`,
+    btn(
+      'Play',
+      () => {
+        closePanel();
+        nights.start();
+      },
+      kids.on
+    )
+  );
+  forSale('slings', row, btn, again);
+  if (!kids.on) box.append(el('p', 'by', 'You need a kid\u2019s hands for this. Press Y and choose one.'));
+  sideShop(btn);
+}
+// packs: three things a kid can carry, made out of scrap
+function showPacks() {
+  const { el, btn, box, row, again } = panelKit(showPacks),
+    s = junk.state(),
+    bits = s.scrap;
+  $('#plt').textContent = 'Packs';
+  box.replaceChildren(
+    el(
+      'p',
+      '',
+      bits
+        ? `Everything is sewn from scrap, and paid in it. You have ${bits} ${bits === 1 ? 'piece' : 'pieces'}.`
+        : 'Everything is sewn from scrap, and paid in it. It glints all over the yard.'
+    )
+  );
+  for (const [id, cost] of MADE) {
+    const w = WEAR.find(o => o[0] === id),
+      has = stall.has(id),
+      on = stall.is(id);
+    row(
+      w[2],
+      w[3],
+      btn(
+        has ? (on ? 'Take it off' : 'Wear it') : `${cost} scrap`,
+        () => {
+          if (stall.has(id)) {
+            stall.toggle(id);
+            dress();
+            again();
+            return;
+          }
+          if (s.scrap < cost) return;
+          s.scrap -= cost;
+          snd.clunk(0.8);
+          closePanel();
+          give(id);
+        },
+        kids.on && (has || bits >= cost),
+        !on
+      )
+    );
+  }
+  sideShop(btn);
+}
+// the counter under the big house: the cat knows about light
+function showLights() {
+  const { el, btn, box, row, again } = panelKit(showLights),
+    s = nights.st();
+  $('#plt').textContent = 'The cat\u2019s counter';
+  box.replaceChildren(el('p', '', `The cat looks after every bulb in Ripio, and only that. ${capLine()}`));
+  for (const [id, n, cost, how] of LIGHTS) {
+    const has = !cost || s.bulbs.includes(id),
+      on = s.bulb === id;
+    row(
+      n,
+      how,
+      btn(
+        on ? 'Burning now' : has ? 'Light them' : `${cost} caps`,
+        () => {
+          if (!has) {
+            if ((G.caps || 0) < cost) return;
+            G.caps -= cost;
+            snd.coin(1);
+          }
+          nights.lights(id);
+          again();
+        },
+        !on && (has || (G.caps || 0) >= cost)
+      )
+    );
+  }
+  sideShop(btn);
+}
+function showDiscs() {
+  const { el, btn, box, row, again } = panelKit(showDiscs),
+    s = nights.st(),
+    now = nights.playing;
+  $('#plt').textContent = 'The pink player';
+  box.replaceChildren(
+    el(
+      'p',
+      '',
+      s.discs.length === DISCS.length
+        ? 'All six are home. The whole yard can hear it.'
+        : `${s.discs.length} of ${DISCS.length} records are home. The bulbs in the yard move with the music.`
+    )
+  );
+  DISCS.forEach((d, i) => {
+    const has = s.discs.includes(i),
+      on = now && now.i === i;
+    row(
+      has ? d[0] : 'An empty sleeve',
+      has ? 'It crackles, and then it starts.' : d[2],
+      btn(
+        has ? (on ? 'Stop' : 'Play') : 'Lost',
+        () => {
+          on ? nights.hush() : nights.play(i);
+          if (on) again();
+          else closePanel();
+        },
+        has,
+        !on
+      )
+    );
+  });
+  sideShop(btn);
 }
 // Ginger's garage: scrap in, a kart of your own out
 function showGinger(line) {
@@ -2106,7 +2302,7 @@ function showGinger(line) {
       'p',
       '',
       bits
-        ? `You have ${bits} ${bits === 1 ? 'piece' : 'pieces'} of scrap. She takes nothing else.`
+        ? `You have ${bits} ${bits === 1 ? 'piece' : 'pieces'} of scrap. She builds karts, she takes scrap, and that is all.`
         : 'She only takes scrap. It glints all over the yard, and there is more along the way here.'
     )
   );
@@ -2168,33 +2364,7 @@ function showGinger(line) {
       )
     );
   }
-  for (const [id, cost] of MADE) {
-    const w = WEAR.find(o => o[0] === id),
-      has = stall.has(id),
-      on = stall.is(id);
-    row(
-      w[2],
-      w[3],
-      btn(
-        has ? (on ? 'Take it off' : 'Wear it') : `${cost} scrap`,
-        () => {
-          if (stall.has(id)) {
-            stall.toggle(id);
-            dress();
-            redo();
-            return;
-          }
-          if (junk.state().scrap < cost) return;
-          pay(cost);
-          snd.clunk(0.8);
-          closePanel();
-          give(id);
-        },
-        kids.on && (has || bits >= cost),
-        !on
-      )
-    );
-  }
+  forSale('kart', row, btn, redo);
   $('#plr').replaceChildren(btn('Back to the yard', closePanel, true));
   if (panel !== 'play') open('play');
   $('#play').classList.add('side');
@@ -2403,6 +2573,7 @@ const mods0 = {
     be: id => be(id),
     changed: m => {
       if (m) RICH.value = 1.45 * m.colour;
+      if (m) GRAIN.value = m.grain;
     },
     more: n => {
       setSwarm(Math.min(limit(), swarm.length + n));
@@ -2535,6 +2706,20 @@ const mods0 = {
         const [x, z] = o.at ? [o.at.x, o.at.z] : o.c[1];
         mods0.go(V(x + 2.6, W.heightAt(x + 2.6, z) + 1.2, z + 1), V(x, W.heightAt(x, z) + 0.4, z), 0);
       }
+    },
+    night: {
+      shop: k => nightX.shop(k),
+      all: () => {
+        const s = nights.st();
+        s.discs = DISCS.map((_, i) => i);
+        s.bulbs = ['rose', 'sea', 'party'];
+        store();
+        snd.chord([0, 3, 5, 7], 0.06, 0.08);
+      },
+      go: k =>
+        k === 'bed'
+          ? mods0.go(V(251, 2.4, -109.5), V(250.6, 2.5, -118), 0)
+          : mods0.go(V(242, 2.4, -46.8), V(242, 2, -52.2), 0)
     },
     tinker: {
       shop: () => showBench(),
@@ -3194,6 +3379,7 @@ function ripMap() {
   junk.map(x, P);
   ginger.map(x, P);
   tinker.map(x, P);
+  nights.map(x, P);
   chat.map(x, P);
   const disc = (p, r, f, s, t) => {
     const [a, b] = P(p);
@@ -3672,15 +3858,18 @@ const light = (i, p, r, c, k) => {
   U.C.value[i].copy(c).multiplyScalar(k);
 };
 
-const BL = {
-  fog: new THREE.Color().setRGB(0.075, 0.003, 0.004),
-  sky: new THREE.Color().setRGB(0.022, 0.004, 0.008),
-  gnd: new THREE.Color().setRGB(0.012, 0.001, 0.002),
-  gnd0: U.gnd.value.clone(),
-  moon: new THREE.Color().setRGB(1.25, 0.045, 0.035),
-  dusk: new THREE.Color().setRGB(0.42, 0.012, 0.01),
-  zen: new THREE.Color().setRGB(0.012, 0, 0.002)
-};
+const TEAL = ['#0d2b31', '#2c5660', '#5d757c']
+    .map(c => new THREE.Color(c))
+    .concat(new THREE.Color().setRGB(0.03, 0.12, 0.125), new THREE.Color().setRGB(0.008, 0.04, 0.05)),
+  BL = {
+    fog: new THREE.Color().setRGB(0.075, 0.003, 0.004),
+    sky: new THREE.Color().setRGB(0.022, 0.004, 0.008),
+    gnd: new THREE.Color().setRGB(0.012, 0.001, 0.002),
+    gnd0: U.gnd.value.clone(),
+    moon: new THREE.Color().setRGB(1.25, 0.045, 0.035),
+    dusk: new THREE.Color().setRGB(0.42, 0.012, 0.01),
+    zen: new THREE.Color().setRGB(0.012, 0, 0.002)
+  };
 let topK = 0;
 // what holds you up: earth, the boards, a deck you can step onto, or the water. A kid wades where it is shallow
 const moved = (what, hit) => {
@@ -3764,7 +3953,7 @@ function step(dt) {
       (onFoot && stall.is('skates') ? 1.33 : 1) *
       (stall.is('tube') && W.heightAt(me.p.x, me.p.z) < -0.35 && me.p.y < 2.2 ? 1.6 : 1) *
       (!onFoot && stall.is('propeller') ? 1.25 : 1) *
-      junk.speed *
+      (nights.has('run') ? 1.45 : 1) *
       (me.rush > 0 ? 1 + 0.45 * Math.min(1, (me.rush = Math.max(0, me.rush - dt))) : 1) *
       (onFoot
         ? ((me.jog = push > 0.1 ? Math.min(1, (me.jog || 0) + dt / 1.4) : 0),
@@ -3991,6 +4180,7 @@ function step(dt) {
   ginger.tick(dt, go);
   finds.tick(dt, T, go);
   tinker.tick(dt, T, go);
+  nights.tick(dt, T, go);
   chat.tick(dt, T, go);
   ripSign.tick(dt, T, cam.position);
   radio.tick(dt, T, go);
@@ -4300,6 +4490,7 @@ function step(dt) {
     if (!kart.on && !play.run) {
       finds.see(see);
       tinker.see(see);
+      nights.see(see);
     }
     if (!play.run) chat.see(see);
     see(stall.spot, 3, 0, { x: showWear, say: 'Look at the masks', p: stall.spot });
@@ -4449,7 +4640,7 @@ function step(dt) {
       dk * 1.5 +
       (stall.is('bulb') ? 7.5 : 0) +
       (stall.is('lantern') ? 5 : 0) +
-      (fishing.has('glow') ? 8 : 0) +
+      (fishing.has('glow') || nights.has('glow') ? 8 : 0) +
       me.blink * 9 -
       (me.glow ?? 7)) *
       damp(3, dt);
@@ -4475,6 +4666,16 @@ function step(dt) {
     U.zen.value.lerp(BL.zen, look46 * damp(2.5, dt));
   }
   U.gnd.value.lerpColors(BL.gnd0, BL.gnd, look46);
+  {
+    const q = THREE.MathUtils.smoothstep(cam.position.x, 160, 196) * (1 - look46);
+    if (q > 0) {
+      U.fogC.value.lerp(TEAL[0], q);
+      U.sky.value.lerp(TEAL[1], q);
+      U.moonC.value.lerp(TEAL[2], q * 0.85);
+      U.dusk.value.lerp(TEAL[3], q * damp(2.5, dt));
+      U.zen.value.lerp(TEAL[4], q * damp(2.5, dt));
+    }
+  }
   const thick = dk > 0.02 ? 1 : mods.sky(dt, renderer);
   play.glow(mine);
   const fg = playing ? 0.029 - Math.min(n, 15) * 0.0006 - wk * 0.004 + dk * 0.008 : 0.013;
@@ -4667,6 +4868,7 @@ function step(dt) {
   ginger.draw(dot, T, cam.position);
   finds.draw(dot, T, cam.position);
   tinker.draw(dot, T, cam.position);
+  nights.draw(dot, T, cam.position);
   if (stall.is('goggles'))
     for (const b of junk.bits)
       if (b.t <= 0) {
@@ -4707,6 +4909,7 @@ function step(dt) {
   ginger.show(dt, T, cam.position);
   finds.show(dt, T, cam.position);
   tinker.show(dt, T, cam.position);
+  nights.show(dt, T, cam.position);
   kids.seat = kart.on ? kart.seat(seatO) : null;
   {
     const w = kart.on && !calmMotion ? kart.rush : 0,
@@ -5156,6 +5359,12 @@ if (/[?&]debug/.test(location.search) && /[?&]ripio/.test(location.search))
 if (new URLSearchParams(location.search).has('debug'))
   window.ENOLA = {
     tinker,
+    nights,
+    showBar,
+    showLights,
+    showDiscs,
+    showPacks,
+    showSlings,
     showBench,
     showStops,
     finds,
