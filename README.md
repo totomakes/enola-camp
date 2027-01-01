@@ -39,6 +39,8 @@ The 18 keepsakes are 3D models from Fort Gotten, reduced in size for the web and
 - **Race juice karts.** Karts the kids nailed together from crates, bicycle wheels and bottles of juice, on a track round the edge of the junkyard that is made the same way: painted tins and tyres for kerbs, signs spelled in scrap, banked bends, ramps, and a full loop. Race Nine-Bolt for two laps. Hold the jump key in a bend to drift, let go for a push.
 - **Have a kart built.** Ginger's garage stands beside the track. Bring her scrap and she welds a kart for whoever you are, one for each of the four characters, each with its own way of driving. She also fits mattress springs (Space makes the kart jump) and a beach umbrella (every jump floats). Parts from the junk stores show on the kart.
 - **Find the lost suitcases.** Eight of them, in the swamp, the meadow, the relic field, the clockmaker's yard, the helmet field, the woods path and Ripio. Each holds one thing to wear: rubber boots, roller skates, a propeller beanie, a saucepan, a rubber ring, a paint belt, a scout whistle or a lantern pack. The notebook gives a hint for each. Ginger makes three more: a soda rocket for a second jump, a magnet rucksack, and welding goggles.
+- **Fix the bus that never ran.** It stands by the path just before Ripio, missing a wheel, a battery and something to steer with. Make the three parts from scrap at the workbench across from Ginger's garage, fit them, and ride on the roof between six stops, from camp to the junk pit. Ring for it at any stop.
+- **Build a dog.** The same workbench turns scrap into Tofu, a dog made of tins. It follows you, sits when you stop and can be petted. Give it a nose and it leads you to lost suitcases; give it a basket and it fetches scrap in Ripio.
 - **Dress up.** Twenty-eight things to wear in six places on the body, and every one changes how you play. What you add to the slingshot shows on the slingshot.
 - **Shop at the junk stores.** Pick up scrap round Ripio, sell it for bottle caps, and buy tyres, mango concentrate, a goat horn, bolts or tape. Each one changes how you drive or fight.
 - **Fight Chatarrón.** A giant cat made of junk sleeps in the pit past Ripio. Shoot the juice bottles that power it: it walks, then drives, then spins.
@@ -129,6 +131,7 @@ A copy goes to `web/`, the folder that is put online.
 | `src/kartlooks.js`, `ginger.js` | The four karts and their parts, and Ginger's garage |
 | `src/trash.js`, `letters.js` | The track edges, loop and signs, built out of scrap |
 | `src/finds.js` | The lost suitcases |
+| `src/tinker.js` | The workbench, the bus and its stops, and the dog |
 | `src/junk.js` | Scrap, the junk stores and what they sell |
 | `src/chatarron.js` | The junk giant and its three shapes |
 | `src/cars.js`, `yard.js` | The vehicles and everything else that stands in the junkyard |
