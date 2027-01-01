@@ -41,6 +41,8 @@ const FADE = weak ? [13, 22] : [24, 36];
 export const U = {
   time: { value: 0 },
   fade: { value: new THREE.Vector2(...FADE) },
+  // where things far off dissolve: from, to, and 1 to measure to each point instead of to the middle of the thing
+  gone: { value: new THREE.Vector3(1e8, 1e9, 0) },
   L: { value: Array.from({ length: NL }, () => new THREE.Vector4(0, -99, 0, 1)) },
   C: { value: Array.from({ length: NL }, () => new THREE.Color(0, 0, 0)) },
   wake: { value: 0 },
@@ -161,20 +163,20 @@ export const litMat = (ground = false, mod = null) =>
     defines: ground ? { GROUND: 1 } : {},
     side: ground ? THREE.FrontSide : THREE.DoubleSide,
     alphaToCoverage: !ground,
-    vertexShader: `${mod?.lod ? 'varying float vF;uniform vec2 fade;' : ''}uniform float time;attribute vec3 color;attribute vec2 fx;varying vec3 vC,vW,vN;varying float vG,vS;varying vec4 vL;${mod?.map ? 'varying vec2 vU;' : ''}${SWAY}${mod?.dec?.includes('attribute vec4 lc') ? '' : 'attribute vec4 lc;'}${mod?.dec || ''}${mod?.pose || ''}
+    vertexShader: `${mod?.lod ? 'varying float vF;uniform vec2 fade;' : ''}${mod?.lod || mod?.out ? 'varying float vO;uniform vec3 gone;' : ''}uniform float time;attribute vec3 color;attribute vec2 fx;varying vec3 vC,vW,vN;varying float vG,vS;varying vec4 vL;${mod?.map ? 'varying vec2 vU;' : ''}${SWAY}${mod?.dec?.includes('attribute vec4 lc') ? '' : 'attribute vec4 lc;'}${mod?.dec || ''}${mod?.pose || ''}
   void main(){mat4 m=modelMatrix;
   #ifdef USE_INSTANCING
   m=m*instanceMatrix;
   #endif
-  ${POSED(mod)}vec4 w=m*vec4(P,1.);${(mod?.world || '').replace('OUT', '.06')}w.xyz=sway(w.xyz,fx.x*${mod?.gust || '1.'});vW=w.xyz;vN=normalize(mat3(m)*Q);${mod?.map ? 'vU=uv;' : ''}vC=color;vG=fx.y;vS=fx.x;vL=lc;gl_Position=projectionMatrix*viewMatrix*w;${mod?.lod ? `vF=smoothstep(fade.x,fade.y,distance(eye.xz,m[3].xz));if(${mod.lod > 0 ? 'vF>=1.' : 'vF<=0.'})gl_Position=vec4(2.,2.,2.,1.);` : ''}}`,
-    fragmentShader: `${COMMON}${mod?.fdec || ''}${mod?.lod ? 'varying float vF;' : ''}${weak ? 'uniform vec2 fine;' : 'uniform float wet;'}uniform sampler2D leaves,surf,relief;varying vec3 vC,vW,vN;varying float vG,vS;varying vec4 vL;${mod?.map ? 'varying vec2 vU;uniform sampler2D map;' : ''}${CUT}${FOG}${SHADE}
+  ${POSED(mod)}vec4 w=m*vec4(P,1.);${(mod?.world || '').replace('OUT', '.06')}w.xyz=sway(w.xyz,fx.x*${mod?.gust || '1.'});vW=w.xyz;vN=normalize(mat3(m)*Q);${mod?.map ? 'vU=uv;' : ''}vC=color;vG=fx.y;vS=fx.x;vL=lc;gl_Position=projectionMatrix*viewMatrix*w;${mod?.lod ? `vF=smoothstep(fade.x,fade.y,distance(eye.xz,m[3].xz));if(${mod.lod > 0 ? 'vF>=1.' : 'vF<=0.'})gl_Position=vec4(2.,2.,2.,1.);` : ''}${mod?.lod || mod?.out ? 'vO=1.-smoothstep(gone.x,gone.y,distance(eye.xz,gone.z>.5?w.xz:m[3].xz));' : ''}}`,
+    fragmentShader: `${COMMON}${mod?.fdec || ''}${mod?.lod ? 'varying float vF;' : ''}${mod?.lod || mod?.out ? 'varying float vO;' : ''}${weak ? 'uniform vec2 fine;' : 'uniform float wet;'}uniform sampler2D leaves,surf,relief;varying vec3 vC,vW,vN;varying float vG,vS;varying vec4 vL;${mod?.map ? 'varying vec2 vU;uniform sampler2D map;' : ''}${CUT}${FOG}${SHADE}
   const mat3 TW=mat3(.76,.41,-.5,-.56,.81,-.18,.33,.42,.85);
   // grain wrapped round a thing from its three sides
   vec4 tri(vec3 p,vec3 a){return texture2D(surf,p.zy)*a.x+texture2D(surf,p.xz)*a.y+texture2D(surf,p.xy)*a.z;}
   vec3 ta(vec3 p,vec3 a){return vec3(0.,texture2D(relief,p.zy).yx-.502)*a.x+vec3(texture2D(relief,p.xz).x-.502,0.,texture2D(relief,p.xz).y-.502)*a.y+vec3(texture2D(relief,p.xy).xy-.502,0.)*a.z;}
   vec3 tg(vec3 p,vec3 a){return vec3(0.,texture2D(relief,p.zy).wz-.502)*a.x+vec3(texture2D(relief,p.xz).z-.502,0.,texture2D(relief,p.xz).w-.502)*a.y+vec3(texture2D(relief,p.xy).zw-.502,0.)*a.z;}
   float scale(vec2 u){vec2 r=vec2(1.,1.73),h=r*.5,a=mod(u,r)-h,b=mod(u-h,r)-h;return min(dot(a,a),dot(b,b));}
-  void main(){${mod?.lod ? `if(vF>0.&&vF<1.){vec3 q=floor(vW*14.);float s=fract(sin(dot(q,vec3(12.9898,78.233,37.719)))*43758.5);if(${mod.both ? (mod.lod > 0 ? 's<vF*2.-1.' : 's>=vF*2.') : mod.lod > 0 ? 's<vF' : 's>=vF'})discard;}` : ''}vec3 gL=vec3(0.);vec3 V=normalize(eye-vW),n=normalize(vN);float dist=length(eye-vW),dq=${weak ? 'dist*fine.x*(1.+fine.y*(dith(gl_FragCoord.xy)-.5))' : 'dist'},mt=vL.w,alpha=1.,rough=.85,thin=0.,bump=0.;vec3 b=vC;
+  void main(){${mod?.lod || mod?.out ? 'if(vO<.999&&dith(gl_FragCoord.xy)>=vO)discard;' : ''}${mod?.lod ? `if(vF>0.&&vF<1.){vec3 q=floor(vW*14.);float s=fract(sin(dot(q,vec3(12.9898,78.233,37.719)))*43758.5);if(${mod.both ? (mod.lod > 0 ? 's<vF*2.-1.' : 's>=vF*2.') : mod.lod > 0 ? 's<vF' : 's>=vF'})discard;}` : ''}vec3 gL=vec3(0.);vec3 V=normalize(eye-vW),n=normalize(vN);float dist=length(eye-vW),dq=${weak ? 'dist*fine.x*(1.+fine.y*(dith(gl_FragCoord.xy)-.5))' : 'dist'},mt=vL.w,alpha=1.,rough=.85,thin=0.,bump=0.;vec3 b=vC;
   vec2 dx=dFdx(vL.xy),dy=dFdy(vL.xy);vec3 gx=dFdx(vL.xyz),gy=dFdy(vL.xyz);
   ${mod?.map ? 'vec4 tx=texture2D(map,vec2(clamp(vU.x,.002,.998)*.5+(gl_FrontFacing?0.:.5),vU.y));if(tx.a<.5)discard;b=pow(tx.rgb/max(tx.a,.01),vec3(2.2));' : ''}
   #ifdef GROUND
@@ -1593,11 +1595,15 @@ export async function makeWorld(scene, D, tick = () => {}) {
     tend(e);
     if (Q.all) return;
     U.fade.value.set(FADE[0] * Q.fade, FADE[1] * Q.fade);
-    const [f0, f1] = U.fade.value.toArray();
-    for (const { a, f, P, yard, to } of lods) {
+    const [f0, f1] = U.fade.value.toArray(),
+      cut = Math.min(Q.far < 900 ? Q.far * 1.7 : 1e9, e.x > 120 ? 150 : 1e9);
+    U.gone.value.set(cut * 0.72, cut, 0);
+    for (const { a, f, P, yard, to, gone } of lods) {
+      const end = gone ? Math.min(to, cut) : cut;
+      gone?.value.set(end * 0.72, end, 0);
       let n = 0,
         m = 0;
-      if (yard ? e.x < 88 : e.x > 176) {
+      if (yard ? e.x < 24 : e.x > 245) {
         a.visible = false;
         if (f) f.visible = false;
         continue;
@@ -1606,9 +1612,8 @@ export async function makeWorld(scene, D, tick = () => {}) {
         ball.center.set(p.x, p.y, p.z);
         ball.radius = p.r;
         if (!fru.intersectsSphere(ball)) continue;
-        if (Q.far < 900 && Math.hypot(e.x - p.ox, e.z - p.oz) > Q.far * 1.7) continue;
         const d = Math.hypot(e.x - p.ox, e.z - p.oz);
-        if (to && d - p.r > to) continue;
+        if (d > end) continue;
         if (d < f1 || !f) p.m.toArray(a.instanceMatrix.array, n++ * 16);
         if (f && d > f0) p.m.toArray(f.instanceMatrix.array, m++ * 16);
       }
@@ -2288,6 +2293,8 @@ export async function makeWorld(scene, D, tick = () => {}) {
     lods,
     thin,
     nearM,
+    // the same two looks, and the plain one, each with its own distance to dissolve at
+    leafOut: (lod, gone) => litMat(false, { ...LEAFY, lod, uni: { gone } }),
     farM,
     grd,
     bodyOf,

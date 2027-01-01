@@ -468,6 +468,7 @@ export function makeTowers(X, M) {
     foot: [-7.2, -6],
     line: 1,
     view: 1,
+    lane: 0.1,
     side: 5.4,
     reach: 12,
     drop: 2.6,

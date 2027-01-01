@@ -26,16 +26,27 @@ export const PATH = [
 const LEN = PATH.slice(1).reduce((a, p, i) => [...a, a[i] + Math.hypot(p[0] - PATH[i][0], p[1] - PATH[i][1])], [0]);
 // distance to the middle of the path, the nearest point on it, and how far along that is
 export function trail(x, z) {
-  let best = [1e9, 0, 0, 0];
+  let q = 1e18,
+    px = 0,
+    pz = 0,
+    s = 0;
   for (let i = 0; i < PATH.length - 1; i++) {
-    const [a, b] = PATH[i],
+    const a = PATH[i][0],
+      b = PATH[i][1],
       u = PATH[i + 1][0] - a,
       v = PATH[i + 1][1] - b,
       t = cl(((x - a) * u + (z - b) * v) / (u * u + v * v)),
-      d = Math.hypot(x - a - u * t, z - b - v * t);
-    if (d < best[0]) best = [d, a + u * t, b + v * t, LEN[i] + (LEN[i + 1] - LEN[i]) * t];
+      ex = a + u * t,
+      ez = b + v * t,
+      d = (x - ex) * (x - ex) + (z - ez) * (z - ez);
+    if (d < q) {
+      q = d;
+      px = ex;
+      pz = ez;
+      s = LEN[i] + (LEN[i + 1] - LEN[i]) * t;
+    }
   }
-  return best;
+  return [Math.sqrt(q), px, pz, s];
 }
 export const along = s => {
     s = cl(s, 0, LEN[LEN.length - 1]);
@@ -195,25 +206,43 @@ export const LAP = [
     [214.6, -45.6]
   ],
   LHW = 3.6;
+// Asked hundreds of thousands of times, so each square of ground keeps the few pieces of track that can be nearest to anything in it
+const CELL = 4,
+  HALF = (CELL * Math.SQRT2) / 2 + 1e-6,
+  SEG = LAP.map(([a, b], i) => {
+    const [c, d] = LAP[(i + 1) % LAP.length];
+    return [a, b, c - a, d - b, (c - a) ** 2 + (d - b) ** 2];
+  }),
+  cells = new Map(),
+  nearest = (x, z, list) => {
+    let q = 1e18,
+      px = 0,
+      pz = 0;
+    for (const [a, b, u, v, l] of list) {
+      const t = cl(((x - a) * u + (z - b) * v) / l),
+        ex = a + u * t,
+        ez = b + v * t,
+        d = (x - ex) * (x - ex) + (z - ez) * (z - ez);
+      if (d < q) {
+        q = d;
+        px = ex;
+        pz = ez;
+      }
+    }
+    return [Math.sqrt(q), px, pz];
+  };
 const lapAt = (x, z) => {
-  let m = [1e9, 0, 0];
   if (x < 176 || x > 336 || z > 9 || z < -145) return [99, x, z];
-  for (let i = 0; i < LAP.length; i++) {
-    const [a, b] = LAP[i],
-      [c, d] = LAP[(i + 1) % LAP.length];
-    if (
-      Math.min(a, c) - x > m[0] ||
-      x - Math.max(a, c) > m[0] ||
-      Math.min(b, d) - z > m[0] ||
-      z - Math.max(b, d) > m[0]
-    )
-      continue;
-    const u = c - a,
-      v = d - b,
-      t = cl(((x - a) * u + (z - b) * v) / (u * u + v * v)),
-      q = Math.hypot(x - a - u * t, z - b - v * t);
-    if (q < m[0]) m = [q, a + u * t, b + v * t];
+  const i = Math.floor((x - 176) / CELL),
+    j = Math.floor((z + 145) / CELL),
+    k = i * 64 + j;
+  let list = cells.get(k);
+  if (!list) {
+    const cx = 176 + (i + 0.5) * CELL,
+      cz = -145 + (j + 0.5) * CELL,
+      far = nearest(cx, cz, SEG)[0] + 2 * HALF;
+    cells.set(k, (list = SEG.filter(q => nearest(cx, cz, [q])[0] <= far)));
   }
-  return m;
+  return nearest(x, z, list);
 };
 export const lapOut = (x, z) => lapAt(x, z)[0];

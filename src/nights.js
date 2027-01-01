@@ -445,7 +445,7 @@ export function makeNights(X, rip, junk) {
     },
     tick(dt, T, go) {
       if (!ready) {
-        if (rip.ready && rip.bunks) build();
+        if (rip.bunks && rip.turn()) build();
         else return;
       }
       const s = st();
