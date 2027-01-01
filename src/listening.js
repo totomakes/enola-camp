@@ -7,7 +7,8 @@ import { Fine, stand, skinOf, onto, stroke } from './jestfolk.js';
 const ROPE = '#cbb48a',
   BARK = '#7a5a46';
 export function makeListening(X, pos) {
-  const S = stand(X, pos),
+  // everything a step forward, so that the horn has room behind it
+  const S = stand(X, { ...pos, x: pos.x + 0.22 * Math.sin(pos.a || 0), z: pos.z + 0.22 * Math.cos(pos.a || 0) }),
     b = new Fine(9600);
   // ---- the log: lying as it fell, hollow at one end, worn flat where people sit
   const L = [
@@ -328,6 +329,7 @@ export function makeListening(X, pos) {
   S.show(b);
   // the horn itself
   const TURN = 0.5,
+    SZ = 0.85,
     ear = S.group(PO[0], 1.37, PO[1]),
     e = new Fine(9605);
   on(e, [0, 0, 0], [-0.32, 0, 0], () => {
@@ -396,9 +398,11 @@ export function makeListening(X, pos) {
   });
   S.show(e, ear);
   ear.rotation.y = TURN;
+  ear.scale.setScalar(SZ);
   // the hose hangs from the horn's throat to a hook on the log, with a funnel for your ear
   const h = new Fine(9606),
     throat = new THREE.Vector3(0, -0.06, 0.52)
+      .multiplyScalar(SZ)
       .applyEuler(new THREE.Euler(-0.32, 0, 0))
       .applyAxisAngle(new THREE.Vector3(0, 1, 0), TURN)
       .add(new THREE.Vector3(PO[0], 1.37, PO[1]));
