@@ -65,8 +65,9 @@ export function makeFirst(X) {
   const { scene, W, renderer, small } = X,
     group = new THREE.Group(),
     near = e => Math.hypot(e.x - 104, e.z + 124) < 175,
-    kit = areaKit({ scene, W, small, pre: 'fc-', shelves: W.shelves3, shapes: FIRSTYARD, on: near }),
-    { meshes, cast, stand, info, step, rest, walls, spare, crowd, heights, shape, things, plain } = kit,
+    kit = areaKit({ scene, W, small, pre: 'fc-', shelves: W.shelves3, shapes: FIRSTYARD, on: near, lean: 1 }),
+    { meshes, cast, stand, info, step, rest, walls, spare, crowd, heights, making, putting, slowly, things, plain } =
+      kit,
     // single large pieces dissolve the same way as the crowds do
     fade = plain({ value: V(84, 112, 1) });
   group.name = 'first camp';
@@ -202,10 +203,10 @@ export function makeFirst(X) {
     // ---- everything people built and dragged here
     const ks = Object.keys(by);
     for (const [i, k] of ks.entries()) {
-      things(k, by[k], { to: 84 });
+      await slowly(putting(k, by[k], { to: 84 }));
       await step(0.15 + (0.5 * (i + 1)) / ks.length);
     }
-    for (const k in kerb) things(k, kerb[k], { to: small ? 34 : 60 });
+    for (const k in kerb) await slowly(putting(k, kerb[k], { to: small ? 34 : 60 }));
     await step(0.67);
     // ---- plants: the same ones that grow in the swamp camp
     const pl = {},
@@ -339,6 +340,25 @@ export function makeFirst(X) {
         0.7 + R() * 0.7
       );
     }
+    // no tree stands in front of a name: [kind, metres in front of it, half as far to the sides]
+    const clear = [];
+    for (const [k, d, w, q = 1] of [
+      ['junk-store', 9, 4.5],
+      ['trailer-truck', 9, 6.5],
+      ['trailer-truck', 9, 6.5, -1],
+      ['goodneeds', 12, 6]
+    ]) {
+      const o = stand.find(o => o.k === k);
+      if (o) clear.push([o.x, o.z, Math.sin(o.a) * q, Math.cos(o.a) * q, d, w]);
+    }
+    for (const k in pl)
+      if (BIG.test(k) || k === 'sapling')
+        pl[k] = pl[k].filter(o =>
+          clear.every(([x, z, s, c, d, w]) => {
+            const f = (o.x - x) * s + (o.z - z) * c;
+            return f < 0 || f > d || Math.abs((o.x - x) * c - (o.z - z) * s) > w;
+          })
+        );
     await step(0.74);
     // the plants' own surfaces are made ready here, so the first look at them costs nothing
     {
@@ -442,8 +462,8 @@ export function makeFirst(X) {
     }
     await step(0.79);
     // ---- what a memory can bring: made now, kept out of sight
-    const made = (id, k, o) => {
-      const A = shape(k, 900 + Object.keys(late).length * 17),
+    const made = async (id, k, o) => {
+      const A = await slowly(making(k, 900 + Object.keys(late).length * 17)),
         key = 'fc-late-' + id,
         m = new THREE.Mesh(A.g, fade);
       A.g.computeBoundingSphere();
@@ -456,19 +476,18 @@ export function makeFirst(X) {
       late[id] = { id, k, o, A, m, key, on: 0, t: 1 };
       info.tris += A.n;
     };
-    for (const k of LATE) if (late[k]) made(k, k, late[k].o);
+    for (const k of LATE) if (late[k]) await made(k, k, late[k].o);
     const C = at['cube-stack'];
     for (const [k, x, y, z, a] of CUBES) {
       const c = Math.cos(C.a),
         s = Math.sin(C.a);
-      made(k, k, { x: C.x + x * c + z * s, y: C.y + y, z: C.z + z * c - x * s, a: C.a + a, s: 1 });
+      await made(k, k, { x: C.x + x * c + z * s, y: C.y + y, z: C.z + z * c - x * s, a: C.a + a, s: 1 });
       await step(0.8);
     }
     await X.furnish?.({
       group,
       stand,
       step,
-      shape,
       walls,
       cast,
       things,

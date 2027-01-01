@@ -56,10 +56,12 @@ import {
   oildrum,
   stairs,
   radioBox,
-  pallet
+  pallet,
+  hut,
+  hoard
 } from './yard.js';
 import { car, pickup, wheel, tyre, shell, quad, rust, rack, weeds } from './cars.js';
-import { word, scrap } from './letters.js';
+import { word, carve, band } from './letters.js';
 import { bed } from './bunks.js';
 
 const RUST = '#7c4a35',
@@ -94,16 +96,23 @@ const turned = (b, pts, col, n = 22, p = [0, 0, 0], o = {}) =>
     o.glow || 0,
     0.03
   );
-// fat painted letters with a dark line round them
-const bubble = (b, t, x, y, h, col, z = 0.02, step = 0.95, edge = '#2b211d') => {
-  word(b, t, x, y, h, h * 0.2, edge, z, step);
-  word(b, t, x, y, h, h * 0.125, col, z + h * 0.1, step);
-};
 // a tag nobody can read
 const scrawl = (b, x, y, w, h, col, z = 0.02, r = 0.018) => {
   const p = [];
   for (let i = 0; i < 9; i++) p.push([x + (w * i) / 8, y + (i % 2 ? h : 0) * rr(b, 0.5, 1) + rr(b, -0.03, 0.03)]);
   ink(b, 0, () => paint(b, p, r, col, z));
+};
+// an apple or an orange: a round top with a dimple and a stalk. Its underside lies in the tray
+const fruit = (b, r, col, x, y, z) => {
+  const [n, m] = b.far ? [6, 3] : b.constructor.lite ? [7, 4] : [14, 8],
+    g = new THREE.SphereGeometry(r, n, m, 0, TAU, 0, 2.1),
+    a = g.attributes.position;
+  for (let i = 0; i < a.count; i++) {
+    const q = Math.hypot(a.getX(i), a.getZ(i)) / r;
+    if (a.getY(i) > 0) a.setY(i, a.getY(i) * (0.8 + 0.15 * q));
+  }
+  b.add(g, col, [x, y, z], [rr(b, -0.25, 0.25), 0, rr(b, -0.25, 0.25)], [1, 1, 1], 0, 0, 0.14);
+  if (!b.far) b.beam([x, y + r * 0.7, z], [x + r * 0.2, y + r * 1.15, z], r * 0.07, '#5b3a22', { seg: 3 });
 };
 // the camp's own fox, seen from the front. s: how wide
 export const foxFace = (b, x, y, s, z = 0.02, c = ['#d9642e', '#f4e6cc', '#2b211d'], d = 0.03) =>
@@ -186,29 +195,24 @@ export const smile = (b, r, col, z = 0.02) =>
           Math.cos(a0 + ((a1 - a0) * i) / n) * R,
           Math.sin(a0 + ((a1 - a0) * i) / n) * R
         ]);
+    const line = (p, w = t) => band(b, p, w, z - 0.008, z + w * 0.5, col);
     ink(b, 0, () => {
-      paint(b, c(r, 0, TAU, b.far ? 12 : 30), t, col, z);
-      paint(b, c(r * 0.58, Math.PI + 0.25, TAU - 0.25, b.far ? 5 : 14), t, col, z);
+      line(c(r, 0, TAU, b.far ? 14 : 30));
+      line(c(r * 0.58, Math.PI + 0.25, TAU - 0.25, b.far ? 6 : 14));
       for (const k of [-1, 1]) {
-        paint(
-          b,
+        line(
           [
-            [k * r * 0.14, r * 0.12],
-            [k * r * 0.14, r * 0.55]
+            [k * r * 0.17, r * 0.12],
+            [k * r * 0.15, r * 0.52]
           ],
-          t * 1.1,
-          col,
-          z
+          t * 1.15
         );
-        paint(
-          b,
+        line(
           [
             [k * r * 0.5, -r * 0.05],
             [k * r * 0.66, -r * 0.2]
           ],
-          t * 0.8,
-          col,
-          z
+          t * 0.8
         );
       }
     });
@@ -244,8 +248,19 @@ const logPile = (b, x0, x1, z, rows, r = 0.24) =>
             [a, -1],
             [c, 1]
           ]) {
-            b.cyl(r * 0.84, r * 0.84, 0.02, '#c39a68', X + k * 0.006, Y, Z, [0, 0, Math.PI / 2], { seg: 12 });
-            ring(b, r * 0.5, 0.012, '#8d6642', [X + k * 0.018, Y, Z], [0, Math.PI / 2, 0], { m: 12, n: 4 });
+            b.add(
+              new THREE.CircleGeometry(r * 0.86, b.constructor.lite ? 9 : 16),
+              '#c39a68',
+              [X + k * 0.008, Y, Z],
+              [0, (k * Math.PI) / 2, 0]
+            );
+            for (const q of b.constructor.lite ? [0.55] : [0.3, 0.62])
+              b.add(
+                new THREE.RingGeometry(r * q - 0.014, r * q + 0.014, b.constructor.lite ? 9 : 16),
+                '#8d6642',
+                [X + k * 0.018, Y, Z],
+                [0, (k * Math.PI) / 2, 0]
+              );
           }
         });
       }
@@ -296,7 +311,7 @@ const Q = 1.65,
       if (o.hollow) slab(b, -Q, Q, 0, 0.08, -Q, Q, cols[0]);
     });
     made(b, MT.METAL, () => {
-      const c = o.edge || '#3c332e',
+      const c = o.edge || '#' + new THREE.Color(cols[0]).lerp(new THREE.Color('#3a241c'), 0.55).getHexString(),
         e = 0.035;
       for (const s of [-1, 1])
         for (const r of [-1, 1]) {
@@ -305,6 +320,20 @@ const Q = 1.65,
             b.box(Q * 2, e * 2, e * 2, c, 0, y, s * Q);
             b.box(e * 2, e * 2, Q * 2, c, s * Q, y, 0);
           }
+          for (const y of [0.16, Q * 2 - 0.15])
+            b.box(
+              0.3,
+              0.3,
+              0.3,
+              pick(b, ['#6b4a38', '#5a4034', '#7a5340']),
+              s * (Q - 0.1),
+              y,
+              r * (Q - 0.1),
+              [0, 0, 0],
+              {
+                vary: 0.12
+              }
+            );
         }
     });
     if (!b.far && o.worn !== 0)
@@ -359,7 +388,8 @@ const awning = (b, x, z, hx, hz, lo, hi, col, o = {}) => {
       z + Z * hz * (1.03 - 0.05 * (1 - X * X))
     ];
   };
-  cloth(b, f, 18, 18, col, { th: 0.014, sway: 0.015, under: o.under || '#8f7a5c' });
+  const fine = b.constructor.lite ? 12 : 18;
+  cloth(b, f, fine, fine, col, { th: 0.014, sway: 0.015, under: o.under || '#8f7a5c' });
   W(b, () => {
     for (const s of o.only || [-1, 1])
       for (const q of [-1, 1]) {
@@ -382,8 +412,8 @@ const awning = (b, x, z, hx, hz, lo, hi, col, o = {}) => {
               lo - v * (0.45 + i * 0.25),
               z + q * (hz * 1.02 + 0.03 * Math.sin(v * 5))
             ],
-            2,
-            5,
+            b.constructor.lite ? 1 : 2,
+            b.constructor.lite ? 3 : 5,
             '#a08a68',
             { th: 0.008, sway: 0.08 }
           );
@@ -525,6 +555,11 @@ const picnic = (b, c = PLANK) => {
 };
 
 export const FIRSTYARD = {
+  'junk-store': function* (b) {
+    hut('JUNK STORE', 0.015, 0.42, '#c79a7c', 0, 1)(b);
+    yield;
+    hoard(b);
+  },
   'kerb-log': b =>
     made(b, MT.BARK, () => {
       b.cyl(0.07, 0.075, 0.95, pick(b, BARK), 0, 0.03, 0, [0, 0, Math.PI / 2 + 0.03], { seg: 9 });
@@ -558,7 +593,7 @@ export const FIRSTYARD = {
     }
   },
   // ---- GOODNEEDS: a store on posts over stacks of logs, with a hatch to sell from
-  goodneeds: b => {
+  goodneeds: function* (b) {
     const X0 = -5.4,
       X1 = 5.4,
       Z0 = -3.5,
@@ -578,6 +613,7 @@ export const FIRSTYARD = {
       b.box(hx * 2, 0.24, 0.22, STILT, 0, 1.78, Z0 + 0.4);
       b.box(hx * 2, 0.24, 0.22, STILT, 0, 1.78, Z1 - 0.4);
     });
+    yield;
     logPile(b, -1.5, 4.9, 0.9, 3, 0.25);
     logPile(b, -4.6, 1.2, -1.6, 3, 0.24);
     logPile(b, 1.8, 5.2, -1.9, 2, 0.25);
@@ -634,11 +670,12 @@ export const FIRSTYARD = {
           }
         });
     });
+    yield;
     // what people wrote on the front, and a poster with two cats on it
     on(b, [0, 0, Z1 + 0.04], 0, () => {
       P(b, () => {
-        word(b, 'WHAT YOU NEED', -0.3, 5.05, 0.2, 0.02, '#4b2b1e', 0.01, 0.95);
-        word(b, 'IS GOOD', 1.5, 4.66, 0.26, 0.026, '#4b2b1e', 0.01, 0.95);
+        carve(b, 'WHAT YOU NEED', -0.8, 4.78, 0.42, 5.3, 0.034, '#4b2b1e', 0.012, { thick: 0.012 });
+        carve(b, 'IS GOOD', -0.75, 3.7, 0.72, 2.75, 0.062, '#b8452a', 0.012, { thick: 0.012 });
       });
       b.box(1.35, 1.95, 0.03, '#f0e2c2', 2.9, 3.45, 0.01, [0, 0, -0.02]);
       ink(b, 0, () => {
@@ -688,6 +725,7 @@ export const FIRSTYARD = {
         0.025
       );
     });
+    yield;
     // the hatch: a lower hut in front, a counter, and a sheet of orange tin held open over it
     const H0 = -5.3,
       H1 = -1.7,
@@ -698,11 +736,13 @@ export const FIRSTYARD = {
       slab(b, H0, H1, 0, 1.15, HZ - 0.14, HZ, '#e0c596');
       slab(b, H0, H1, 0, 2.95, Z1 - 0.1, Z1 + 0.06, '#57402f');
     });
+    yield;
     W(b, () => {
       slab(b, H0 - 0.1, H1 + 0.12, 1.15, 1.26, HZ - 0.45, HZ + 0.28, '#a9774a');
       for (const x of [H0 + 0.08, H1 - 0.08]) b.box(0.16, 3.4, 0.16, STILT, x, 1.7, HZ - 0.08);
       for (const y of [1.55, 2.2]) b.box(3.3, 0.06, 0.34, '#8a5c40', (H0 + H1) / 2, y, Z1 + 0.24);
     });
+    yield;
     for (let i = 0; i < 9; i++) {
       const x = H0 + 0.5 + i * 0.34;
       if (i % 3 === 1) crateBox(b, 0.3, x, 1.58, Z1 + 0.24, 0.2);
@@ -714,24 +754,29 @@ export const FIRSTYARD = {
           })
         );
     }
+    yield;
     pitch(b, H0 - 0.35, H1 + 0.55, 2.55, HZ + 1.25, 5.45, Z1 + 0.05, [ORANGE, '#c75f33', '#d97a48'], {
       sheet: 0.72,
       deep: 0.05
     });
+    yield;
     W(b, () => {
       for (const x of [H0 - 0.2, H1 + 0.4]) {
         b.beam([x, 1.3, HZ - 0.05], [x, 2.62, HZ + 1.15], 0.045, STILT);
       }
       b.beam([H0 - 0.45, 2.55, HZ + 1.22], [H1 + 0.65, 2.55, HZ + 1.22], 0.06, '#5d3626');
     });
+    yield;
     made(b, 1, () => {
       b.cyl(0.02, 0.02, 0.5, '#2f2a26', -3.5, 2.9, HZ - 0.2, [0, 0, 0], { seg: 5 });
       b.blob(0.11, '#ffd58a', -3.5, 2.6, HZ - 0.2, [1, 1.2, 1], { glow: 6, vary: 0 });
     });
+    yield;
     on(b, [(H0 + H1) / 2, 0, HZ], 0, () => {
       P(b, () => word(b, 'OPEN', -1.15, 0.35, 0.5, 0.05, '#4b2b1e', 0.02));
       scrawl(b, 0.9, 0.3, 0.5, 0.3, '#7d4b36', 0.02);
     });
+    yield;
     radioBox(b, H1 - 0.55, 1.26, HZ - 0.05, -0.2);
     // the roof garden: letters, a fence that has lost half its wire, a box, an aerial
     St(b, () => {
@@ -741,6 +786,7 @@ export const FIRSTYARD = {
         b.box(0.2, 0.2, hz * 2 + 0.2, '#b9875a', q * hx, Y1 + 0.05, mz);
       }
     });
+    yield;
     M(b, () => {
       const c = '#4a3a32';
       for (const [x0, z0, x1, z1] of [
@@ -772,6 +818,7 @@ export const FIRSTYARD = {
           c
         );
     });
+    yield;
     for (const [x, z, n] of [
       [1.5, -1.8, 20],
       [3.9, 0.9, 16],
@@ -797,21 +844,27 @@ export const FIRSTYARD = {
           b.beam([0.4 + i * 1.08, 0, -0.75], [0.4 + i * 1.08, 0.8, -0.16], 0.022, '#4a3a32', { seg: 5 });
       });
       P(b, () => {
-        for (const z of [-0.14, -0.04]) word(b, 'GOODNEEDS', 0, 0.12, 1.12, 0.17, '#c75f33', z, 0.965);
-        word(b, 'GOODNEEDS', 0, 0.12, 1.12, 0.13, '#f6e1bb', 0.1, 0.965);
+        carve(b, 'GOODNEEDS', -0.1, 0.14, 1.12, 10, 0.1, '#fff0cc', -0.1, {
+          back: [0.15, '#a8401f'],
+          thick: 0.2,
+          gap: 0.1,
+          glow: 0.5
+        });
       });
     });
+    yield;
     W(b, () => {
       b.box(0.1, 2.3, 1.5, '#a8663f', hx + 0.14, 4.2, -2.3);
       b.box(0.12, 0.1, 1.8, STILT, hx + 0.2, 3.02, -2.3);
     });
+    yield;
     b.solid(hx * 2, Y1, hz * 2, 0, -1, mz);
     b.solid(H1 - H0, 1.26, HZ - Z1 + 0.3, (H0 + H1) / 2, -1, (Z1 + HZ) / 2 + 0.1);
     b.solid(0.2, 3, HZ - Z1, H0 + 0.08, 0, (Z1 + HZ) / 2);
     weedy(b, hx, hz, 14, 0.6);
   },
   // ---- the tower of cubes that smiles
-  'cube-tower': b => {
+  'cube-tower': function* (b) {
     CUBE(b, ['#6f8f74', '#7d9a7c', '#688a72', '#86a083'], { top: '#b5896a' });
     face(b, 0, 0, Q, () => {
       slab(b, -0.15, 0.95, 0.05, 2.35, -0.3, 0.012, '#241c19');
@@ -834,15 +887,16 @@ export const FIRSTYARD = {
             })
           );
       });
-      P(b, () => word(b, 'AMOR', -1.52, 0.5, 0.01, 0.01, DARK));
-      on(b, [-0.55, 0.3, 0.012], [0, 0, Math.PI / 2], () =>
-        P(b, () => word(b, 'KIDZ', 0, 0, 0.42, 0.045, '#2f4a42', 0.01))
+      on(b, [-0.52, 0.86, 0.012], [0, 0, Math.PI / 2], () =>
+        carve(b, 'KIDZ', 0, 0, 0.78, 2.15, 0.08, '#ffe9bf', 0.01, { back: [0.11, '#274238'], thick: 0.014, glow: 0.25 })
       );
     });
+    yield;
     face(b, -Math.PI / 2, -Q, 0, () => {
       slab(b, 0.1, 0.75, 0.05, 1.5, 0, 0.03, '#2c2320');
       scrawl(b, -1.2, 1.6, 0.8, 0.3, '#3d5a4c', 0.012);
     });
+    yield;
     feet(b);
     on(b, [0.05, 3.55, 0.03], 0.13, () => {
       CUBE(b, ['#4a3e33'], { worn: 0 });
@@ -870,11 +924,13 @@ export const FIRSTYARD = {
         });
       feet(b);
     });
+    yield;
     on(b, [-0.06, 7.1, 0], -0.1, () => {
       CUBE(b, ['#3a302a'], { worn: 0 });
       chequer(b, 4, ['#7d9a5c', '#d98a4a', '#241d1b', '#ead9b0', '#e59a8e', '#241d1b', '#a8b070']);
       feet(b);
     });
+    yield;
     on(b, [0.04, 10.65, 0.02], 0.08, () => {
       CUBE(b, ['#e3cf7c', '#eda9a4', '#d9c36c', '#eebcae'], { top: '#dd9a35' });
       for (const [a, x, z] of sides4(Q, Q))
@@ -882,11 +938,12 @@ export const FIRSTYARD = {
           on(b, [0, Q, 0.012], [0, 0, rr(b, -0.05, 0.05)], () => smile(b, 1.12, '#a02a5c', 0.012))
         );
     });
+    yield;
     b.solid(3.3, 14, 3.3);
     weedy(b, Q, Q, 9);
   },
   // ---- the shop at the bottom of the other stack
-  'cube-stack': b => {
+  'cube-stack': function* (b) {
     CUBE(b, ['#a39d96', '#b0a9a0', '#98928b', '#a8a198'], { mt: MT.STONE, top: '#b3ada3', edge: '#7f7972' });
     St(b, () => {
       for (const s of [-1, 1]) {
@@ -894,6 +951,7 @@ export const FIRSTYARD = {
         b.box(0.2, 0.24, 3.3, '#b3ada3', s * 1.55, 3.36, 0);
       }
     });
+    yield;
     face(b, 0, 0, Q, () => {
       slab(b, -1.45, 0.3, 0.55, 2.05, 0, 0.06, '#4c3a30');
       GL(b, () => b.box(1.6, 1.36, 0.02, '#a8cfe0', -0.57, 1.3, 0.066, [0, 0, 0], { glow: 0.35, vary: 0.02 }));
@@ -931,6 +989,7 @@ export const FIRSTYARD = {
         for (const x of [-1.6, 1.6]) b.beam([x, 2.2, 1.1], [x, 2.4, 0.02], 0.02, '#4a3a32');
       });
     });
+    yield;
     face(b, -Math.PI / 2, -Q, 0, () => {
       P(b, () => {
         word(b, 'SHOP', -0.95, 1.75, 0.46, 0.07, '#c2b3b0', 0.006);
@@ -965,6 +1024,7 @@ export const FIRSTYARD = {
         });
       });
     });
+    yield;
     ivy(b, -Q, 3.3, 0.6, 1.3, 1.6, 'z', { out: -1 });
     pots(b, 1.95, 1.95, 1, 1.2);
     pots(b, -1.95, 1.9, 0, 1.2);
@@ -1009,7 +1069,9 @@ export const FIRSTYARD = {
           );
         })
       );
-    face(b, -Math.PI / 2, -Q, 0, () => bubble(b, 'SNOW', -1.15, 1.2, 0.62, '#fff6e0', 0.014, 0.9, '#7d4a2a'));
+    face(b, -Math.PI / 2, -Q, 0, () =>
+      carve(b, 'SNOW', -1.25, 1.15, 0.85, 2.5, 0.09, '#fff6e0', 0.014, { back: [0.135, '#7d4a2a'], thick: 0.014 })
+    );
     feet(b);
     b.solid(3.3, 3.42, 3.3);
   },
@@ -1110,7 +1172,7 @@ export const FIRSTYARD = {
     made(b, 1, () => b.blob(0.34, '#ffd58a', 0, 4.75, 0, [1, 1, 1], { glow: 4, vary: 0, rough: 0 }));
     b.solid(3.3, 3.32, 3.3);
   },
-  'cube-garden': b => {
+  'cube-garden': function* (b) {
     CUBE(b, ['#86a05a', '#78934f', '#90aa64', '#78934f'], { top: '#5a4630' });
     face(b, 0, 0, Q, () => {
       slab(b, -0.9, 0.9, 1.1, 2.4, 0, 0.05, '#f0e2c2');
@@ -1120,6 +1182,7 @@ export const FIRSTYARD = {
         slab(b, -1.05, 1.05, 0.7, 1.0, 0.02, 0.36, '#a9774a');
       });
     });
+    yield;
     for (let i = 0; i < 8; i++)
       flower5(
         b,
@@ -1172,12 +1235,14 @@ export const FIRSTYARD = {
       foxFace(b, 0.7, 2.2, 0.8, 0.01);
     });
     C(b, () => b.cyl(0.85, 0.85, 0.02, '#c8503a', 0.75, 0.1, 0.6, [0, 0, 0], { seg: 24 }));
-    P(b, () => face(b, Math.PI / 2, Q, 0, () => bubble(b, 'WOKE UP', -1.45, 1.2, 0.44, '#d9642e', 0.014, 0.92)));
+    face(b, Math.PI / 2, Q, 0, () =>
+      carve(b, 'WOKE UP', -1.45, 1.15, 0.66, 2.9, 0.062, '#e0602c', 0.014, { back: [0.095, '#4a2418'], thick: 0.014 })
+    );
     b.solid(3.3, 3.32, 0.14, 0, 0, -Q + 0.06);
     for (const s of [-1, 1]) b.solid(0.14, 3.32, 3.3, s * (Q - 0.06), 0, 0);
   },
   // ---- the gas shop with a tower on its back
-  'gas-tower': b => {
+  'gas-tower': function* (b) {
     const hx = 2.7,
       hz = 2.5,
       H = 3;
@@ -1235,12 +1300,14 @@ export const FIRSTYARD = {
         P(b, () => word(b, 'DREAM ON', 0, -0.1, 0.22, 0.02, '#5b2f1c', 0.01))
       );
     });
+    yield;
     // the side with the workshop door, and a canopy that came down years ago
     face(b, Math.PI / 2, hx, 0, () => {
       roller(b, 0.2, 0, 2.7, 2.1, '#7c6a5a', 0.25);
       P(b, () => word(b, 'TOILETS', -2.3, 2.2, 0.2, 0.02, '#5b2f1c', 0.03));
       scrawl(b, 1.3, 2.25, 0.9, 0.3, '#3a2a22', 0.03, 0.022);
     });
+    yield;
     on(b, [hx + 1.15, 1.95, 0.1], [0, 0, -0.28], () => {
       P(b, () => {
         slab(b, -1.25, 1.25, -0.1, 0.3, -1.9, 1.9, '#cf7340');
@@ -1252,6 +1319,7 @@ export const FIRSTYARD = {
         blot(b, -0.7, -1, 0.4, 0.5, '#e0935c', 0.007);
       });
     });
+    yield;
     P(b, () => {
       b.box(0.9, 1.5, 1.1, '#c77848', hx + 1.95, 0.72, -1.2, [0, 0.2, 0.06]);
       M(b, () => {
@@ -1259,6 +1327,7 @@ export const FIRSTYARD = {
         b.beam([hx + 0.2, 0, 1.75], [hx + 0.15, 2.3, 1.75], 0.06, '#5b4338');
       });
     });
+    yield;
     on(b, [hx + 1.95, 0, -0.62], 0.2, () => scrawl(b, -0.3, 0.5, 0.6, 0.5, '#3a2a22', 0.02, 0.022));
     // the old pump, still waiting
     on(b, [-1.9, 0, 3.15], 0, () => {
@@ -1283,6 +1352,7 @@ export const FIRSTYARD = {
         )
       );
     });
+    yield;
     b.post(0.36, 1.4, -1.9, 3.15);
     // the tower
     M(b, () => {
@@ -1292,6 +1362,7 @@ export const FIRSTYARD = {
         b.beam([q * 1.3, H + 0.1, 1.3], [q * 1.3, H + 0.95, -1.3], 0.03, '#3a2c26');
       }
     });
+    yield;
     const T0 = H + 0.95,
       T1 = 9.5,
       t = 1.8;
@@ -1320,7 +1391,11 @@ export const FIRSTYARD = {
         });
         if (!i)
           on(b, [0.62, T0 + 0.35, 0.05], [0, 0, Math.PI / 2], () =>
-            bubble(b, 'ROAM', 0, 0, 1.3, '#f0dca6', 0.02, 0.93, '#1f1512')
+            carve(b, 'ROAM', 0, 0, 1.25, 4.3, 0.13, '#ffe9b5', 0.02, {
+              back: [0.19, '#a8401f'],
+              thick: 0.02,
+              glow: 0.3
+            })
           );
         if (i === 1) {
           b.box(0.9, 2.1, 0.02, '#3f8f8f', 0.5, T0 + 1.5, 0.06);
@@ -1336,6 +1411,7 @@ export const FIRSTYARD = {
       for (let k = 0; k < 15; k++) b.box(0.1, 0.07, t * 2, '#3f3936', -t + 0.13 + k * 0.255, T1 + 0.92, 0);
       b.beam([1.3, T1 + 0.8, -1.3], [1.3, T1 + 2.6, -1.3], 0.03, '#5b4f48');
     });
+    yield;
     made(b, 1, () => b.blob(0.1, '#ff6a4a', 1.3, T1 + 2.65, -1.3, [1, 1, 1], { glow: 5, vary: 0 }));
     b.solid(hx * 2, H + 0.08, hz * 2);
     b.solid(t * 2, T1 + 0.9, t * 2, 0, H + 0.9, 0);
@@ -1344,7 +1420,7 @@ export const FIRSTYARD = {
     weedy(b, hx, hz, 10, 0.6);
   },
   // ---- the garage with the painted board
-  'billboard-garage': b => {
+  'billboard-garage': function* (b) {
     const hx = 6.1,
       hz = 2.8,
       H = 3.9,
@@ -1525,19 +1601,23 @@ export const FIRSTYARD = {
         GL(b, () => b.blob(0.16, '#ffe0a0', x, H + 0.03, 1, [1.3, 0.6, 1], { glow: 2.2, rough: 0 }));
       }
     });
+    yield;
     face(b, Math.PI / 2, hx, 0, () => {
       roller(b, 0, 0, 3.7, 2.7, '#8d8a92', 0);
       scrawl(b, -2.55, 1.2, 0.5, 0.5, '#4a3f4d', 0.03, 0.02);
     });
+    yield;
     face(b, -Math.PI / 2, -hx, 0, () => {
       door(b, 1.3, 0, 0.95, 2.05, '#7a6a78');
       win(b, -0.9, 1.9, 1.3, 0.9, '#4a3f4d', 0.6);
     });
+    yield;
     M(b, () => {
       slab(b, -hx, hx, H - 0.06, H + 0.02, -hz, hz, R1);
       for (let i = 1; i < 8; i++) b.box(0.05, 0.05, hz * 2, '#3b323e', -hx + i * 1.52, H + 0.03, 0);
       b.box(hx * 2, 0.05, 0.05, '#3b323e', 0, H + 0.03, 0.2);
     });
+    yield;
     on(b, [0, H + 0.03, 0], [-Math.PI / 2, 0, 0], () => {
       for (let i = 0; i < 7; i++)
         blot(
@@ -1550,6 +1630,7 @@ export const FIRSTYARD = {
           0.03 + i * 0.002
         );
     });
+    yield;
     // the glass box on the roof, leaning
     on(b, [1.2, H, -0.5], 0, () => {
       St(b, () => b.box(5.2, 0.7, 2.6, '#c0a796', 0, 0.3, 0));
@@ -1571,6 +1652,7 @@ export const FIRSTYARD = {
         })
       );
     });
+    yield;
     b.solid(hx * 2, H + 0.25, hz * 2);
     b.solid(5.6, H + 1.7, 3, 1.2, H, -0.5);
     oildrum(b, -6.7, 1.6, '#4f7f86');
@@ -1579,7 +1661,7 @@ export const FIRSTYARD = {
     weedy(b, hx, hz, 13, 0.55);
   },
   // ---- the treehouse with a temple's hat on
-  treehouse: b => {
+  treehouse: function* (b) {
     const D = 3.3,
       h = 2.1,
       c = '#b3643a',
@@ -1622,6 +1704,7 @@ export const FIRSTYARD = {
         });
       for (const q of [-1, 1]) b.box(2.5, 0.16, 0.16, c2, 0, T - 0.06, q * 1.2);
     });
+    yield;
     // the curved roof, scale by scale
     const rf = (u, v) => {
       const k = Math.floor(u * 4) % 4,
@@ -1713,6 +1796,7 @@ export const FIRSTYARD = {
         [0, T + 2.2, 0]
       );
     });
+    yield;
     made(b, 1, () => b.blob(0.13, '#ffcf7a', 0, T - 0.35, 0, [1, 1.3, 1], { glow: 6, vary: 0 }));
     // rails, open where the stairs, the net and the slide are
     const bar = (x0, z0, x1, z1) =>
@@ -1744,6 +1828,7 @@ export const FIRSTYARD = {
       b.box(0.16, D, 0.16, c2, 2.05, D / 2, -3.2);
       b.box(0.16, D, 0.16, c2, 0.95, D / 2, -3.2);
     });
+    yield;
     bar(0.95, -3.26, 2.1, -3.26);
     bar(2.1, -3.26, 2.1, -2.1);
     b.solid(4.8, D - 0.2, 0.9, -1.5, -1, -2.75, 1);
@@ -1771,6 +1856,7 @@ export const FIRSTYARD = {
           '#a38c60'
         );
     });
+    yield;
     cloth(
       b,
       (u, v) => {
@@ -1812,10 +1898,12 @@ export const FIRSTYARD = {
         for (const q of [-1, 1]) b.beam([1 + q * 0.5, 0, z + 0.05], [1 + q * 0.5, y, z], 0.045, '#5b4338');
       });
     });
+    yield;
     W(b, () => {
       b.cyl(0.12, 0.14, 5.6, '#9a6038', 2.35, 2.8, -1.1, [0, 0, 0.02], { seg: 10 });
       b.cyl(0.11, 0.13, 4.5, '#9a6038', -2.35, 2.2, 2.3, [0, 0, 0], { seg: 10 });
     });
+    yield;
     wrap(b, 2.33, 4.1, -1.1, 0.15, 4);
     wrap(b, -2.35, 3.4, 2.3, 0.15, 4);
     // a sandy patch, a teal barrel and a window of boards under it
@@ -1830,7 +1918,7 @@ export const FIRSTYARD = {
     beds(b, 2.6, 2.6, 7, 0.5);
   },
   // ---- the painted road train
-  'trailer-truck': b => {
+  'trailer-truck': function* (b) {
     const X0 = -8.1,
       X1 = 3.3,
       Y0 = 1.2,
@@ -1870,7 +1958,11 @@ export const FIRSTYARD = {
               pick(b, ['#9db48e', '#d99a86', '#7fa394', '#e0ae98', '#b9826f']),
               0.024
             );
-        bubble(b, q > 0 ? 'DREAMERS' : 'HOMEWARD', -5.15, 1.72, 1.55, '#f2dcae', 0.032, 0.81, '#33211a');
+        carve(b, q > 0 ? 'DREAMERS' : 'HOMEWARD', -5.3, 1.82, 1.42, 10.5, 0.15, '#ffe9bb', 0.032, {
+          back: [0.225, '#33211a'],
+          thick: 0.02,
+          gap: 0.05
+        });
         P(b, () => {
           paint(
             b,
@@ -1886,7 +1978,7 @@ export const FIRSTYARD = {
           );
           scrawl(b, 3.9, 3.45, 1.2, 0.4, '#33211a', 0.045, 0.03);
           scrawl(b, -5.2, 3.5, 1, 0.35, '#2f6a70', 0.045, 0.03);
-          word(b, 'I KNOW', -1, 3.52, 0.28, 0.03, '#33211a', 0.045);
+          carve(b, 'I KNOW', -1.4, 3.56, 0.4, 2.6, 0.042, '#33211a', 0.045, { thick: 0.012 });
         });
         drips(b, -h, h, Y1 - 0.15, 0.9, 16, '#6d5b4b', 0.046);
       });
@@ -1921,6 +2013,7 @@ export const FIRSTYARD = {
       }
       b.box(6.2, 0.2, 1, '#3f3834', 5, 0.85, 0);
     });
+    yield;
     for (const q of [-1, 1])
       for (const x of [-6.9, -5.8, 2.2, 3.3]) wheel(b, x, 0.52, q * 0.98, 0.52, { out: q, w: 0.44 });
     for (const q of [-1, 1]) wheel(b, 7.05, 0.52, q * 1.02, 0.52, { out: q, w: 0.3 });
@@ -2001,12 +2094,14 @@ export const FIRSTYARD = {
         )
       );
     });
+    yield;
     GL(b, () => {
       const o = { glow: 0.12 };
       quad(b, [6.24, 2.12, -1.02], [6.24, 2.12, 1.02], [5.76, 3.06, 0.95], [5.76, 3.06, -0.95], '#4a5a5c', o);
       for (const q of [-1, 1])
         quad(b, [5.05, 2.1, q * 1.19], [6.05, 2.1, q * 1.18], [5.62, 3, q * 1.125], [5.05, 3, q * 1.125], '#4a5a5c', o);
     });
+    yield;
     M(b, () => {
       b.box(0.1, 0.85, 1.25, '#2f2a27', 8.3, 1.18, 0);
       ink(b, 0, () => {
@@ -2025,6 +2120,7 @@ export const FIRSTYARD = {
         b.box(0.16, 0.04, 0.04, '#e0d6c0', 5.2, 1.85, q * 1.2);
       }
     });
+    yield;
     made(b, 1, () => {
       for (const q of [-1, 1]) {
         b.box(0.06, 0.24, 0.36, '#ffe2a8', 8.26, 1.25, q * 0.95, [0, q * -0.2, 0], { glow: 1.6, vary: 0 });
@@ -2033,13 +2129,14 @@ export const FIRSTYARD = {
       for (let i = 0; i < 5; i++)
         b.blob(0.05, '#ffb04a', 5.5, 3.3, -0.8 + i * 0.4, [1.4, 0.8, 1], { glow: 2, vary: 0 });
     });
+    yield;
     b.solid(X1 - X0, Y1, w * 2, (X0 + X1) / 2, -1, 0);
     b.solid(2.2, 3.3, 2.3, 5.05, -1, 0);
     b.solid(2.3, 1.85, 2.3, 7.25, -1, 0);
     weeds(b, 7.8, 1.3, 14);
   },
   // ---- three market stalls under one patchwork
-  'market-stalls': b => {
+  'market-stalls': function* (b) {
     const bays = [
         [-3.7, ['#dcc8a0'], [2.5, 3.9]],
         [0, ['#e39a94', '#8fb7c0', '#6f78a8', '#cf6a4a', '#f0c9a8'], [2.7, 4.3]],
@@ -2068,6 +2165,7 @@ export const FIRSTYARD = {
       patch(b, f, 0.58, 0.74, 0.6, 0.78, ['#8f9a68', '#c75f33', '#d9743f'][i], -1);
       patch(b, f, 0.2, 0.34, 0.66, 0.82, ['#a8905c', '#f0dcb4', '#e0c27a'][i], -1);
     }
+    yield;
     counter(b, -3.7, 1.25, 2.9, 0.75, 1);
     counter(b, 0.05, 1.25, 2.7, 0.8, 0.95, '#8a6246', '#a97c50');
     counter(b, 3.7, 1.25, 2.8, 0.75, 1, '#7c5a42');
@@ -2086,28 +2184,29 @@ export const FIRSTYARD = {
       });
       made(b, 1.05, () => {
         for (let k = 0; k < 8; k++)
-          b.blob(
-            0.075,
+          fruit(
+            b,
+            0.078,
             [
               ['#d9642e', '#e0803a'],
               ['#8fae4c', '#a8c060'],
               ['#e2b23c', '#f0c860'],
               ['#a83a4a', '#c8505c']
             ][i][k % 2],
-            x - 0.16 + (k % 3) * 0.16,
+            x - 0.16 + (k % 3) * 0.16 + rr(b, -0.015, 0.015),
             1.11 + (k > 5 ? 0.09 : 0),
-            1.08 + Math.floor((k % 6) / 3) * 0.2,
-            [1, 0.95, 1],
-            { rough: 0.05 }
+            1.08 + Math.floor((k % 6) / 3) * 0.2
           );
       });
     }
+    yield;
     for (let i = 0; i < 7; i++) {
       const x = 2.55 + i * 0.37,
         c = pick(b, ['#f0b04a', '#c86a8a', '#6fb0a0', '#a8c060', '#d9743f']);
       GL(b, () => b.cyl(0.11, 0.11, 0.28, c, x, 1.18, 1.2 + (i % 2) * 0.16, [0, 0, 0], { seg: 14, glow: 0.35 }));
       M(b, () => b.cyl(0.115, 0.115, 0.05, '#c9b88c', x, 1.34, 1.2 + (i % 2) * 0.16, [0, 0, 0], { seg: 14 }));
     }
+    yield;
     W(b, () => {
       for (const [x, w] of [
         [-3.7, 2.4],
@@ -2119,6 +2218,7 @@ export const FIRSTYARD = {
         for (const q of [-1, 1]) b.box(0.08, 1.9, 0.4, '#6f4a34', x + (q * w) / 2, 0.95, -1.3);
       }
     });
+    yield;
     for (let i = 0; i < 15; i++) {
       const x = -4.7 + i * 0.68;
       if (i % 3 === 0) crateBox(b, 0.36, x, 0.87, -1.3, rr(b, -0.3, 0.3));
@@ -2137,6 +2237,7 @@ export const FIRSTYARD = {
           )
         );
     }
+    yield;
     drum(b, 0.34, 1, -1.9, 0, 0.9, '#b8603a');
     b.post(0.36, 1, -1.9, 0.9);
     W(b, () => {
@@ -2155,18 +2256,19 @@ export const FIRSTYARD = {
         [5.25, 0, 2.1]
       );
     });
+    yield;
     made(b, 1.05, () => {
       for (let k = 0; k < 7; k++)
-        b.blob(
+        fruit(
+          b,
           0.12,
           pick(b, ['#c8452f', '#d9642e']),
           5.25 + Math.cos(k) * 0.16,
           0.4 + (k % 2) * 0.06,
-          2.1 + Math.sin(k) * 0.16,
-          [1, 0.95, 1],
-          { rough: 0.05 }
+          2.1 + Math.sin(k) * 0.16
         );
     });
+    yield;
     for (const [x, y] of [
       [-3.7, 3.1],
       [0, 3.4],
@@ -2175,6 +2277,7 @@ export const FIRSTYARD = {
       made(b, MT.PLAIN, () => b.beam([x, y + 0.7, 0], [x, y, 0], 0.01, '#2f2a26'));
       stormLamp(b, x, y - 0.3, 0, 0.9, 1.6);
     }
+    yield;
     for (const x of [-3.7, 0, 3.7]) b.solid(2.5, 1.9, 0.5, x, -1, -1.3);
     beds(b, 5.4, 1.9, 9);
   },
@@ -2230,7 +2333,7 @@ export const FIRSTYARD = {
     beds(b, 1.9, 1.7, 6);
   },
   // ---- the workshop with a lean-to
-  workshop: b => {
+  workshop: function* (b) {
     const X0 = -2.9,
       X1 = 0.5,
       hz = 2.5,
@@ -2268,6 +2371,7 @@ export const FIRSTYARD = {
         P(b, () => word(b, 'GSY', 0.55, 2.52, 0.34, 0.035, '#2b211d', 0.03));
       });
     });
+    yield;
     drum(b, 0.3, 0.9, mx - 0.3, 0, hz - 0.15, '#8a4a4d');
     drum(b, 0.3, 0.9, mx + 0.4, 0, hz - 0.2, '#6f7f86');
     // tin over the block, falling to the back, and a warmer sheet over the yard
@@ -2276,6 +2380,7 @@ export const FIRSTYARD = {
       sheet: 0.8,
       deep: 0.05
     });
+    yield;
     on(b, [mx, 0, 0], 0, () => {
       for (const q of [-1, 1])
         St(b, () => raw(b, [q * hx, H - 0.02, -hz, q * hx, H - 0.02, hz, q * hx, 3.95, hz], '#b0946c'));
@@ -2288,6 +2393,7 @@ export const FIRSTYARD = {
         });
       });
     });
+    yield;
     on(b, [0, 0, 0], Math.PI / 2, () =>
       pitch(b, -hz - 0.2, hz + 0.2, 2.15, 3.35, 3.0, X1, ['#c98f4f', '#b8803f', '#d9a060', '#a87040'], {
         mt: MT.METAL,
@@ -2303,6 +2409,7 @@ export const FIRSTYARD = {
       for (const z of [-1.8, 1]) for (const x of [0.75, 1.45]) b.box(0.12, 0.88, 0.12, '#7c4a38', x, 0.43, z);
       slab(b, 0.7, 1.5, 0.32, 0.37, -1.85, 1.05, '#7c5238');
     });
+    yield;
     M(b, () => {
       b.box(0.34, 0.14, 0.2, '#4f6f86', 1.1, 1.05, -1.3);
       b.box(0.12, 0.26, 0.12, '#4f6f86', 1.2, 1.15, -1.3);
@@ -2313,6 +2420,7 @@ export const FIRSTYARD = {
       b.box(0.24, 0.32, 0.04, '#8d867c', 0.63, 0.16, 2.22);
       b.beam([0.95, 0, 2.2], [0.56, 1.3, 2.3], 0.022, '#8d867c');
     });
+    yield;
     made(b, MT.BARK, () => tyre(b, 0.68, 0.5, -2.2, [0, Math.PI / 2, 0], 0.48));
     pail(b, 1.1, 0.37, 0.5, 0.9);
     crateBox(b, 0.5, 1.1, 0.37, -1.2, 0.2);
@@ -2340,7 +2448,7 @@ export const FIRSTYARD = {
     weedy(b, 2.8, 2.6, 8);
   },
   // ---- the greenhouse: you can walk in
-  greenhouse: b => {
+  greenhouse: function* (b) {
     const hx = 2.3,
       hz = 3.1,
       H = 2.6,
@@ -2359,12 +2467,14 @@ export const FIRSTYARD = {
       for (const t of [0.5])
         bar([s * hx * (1 - t), H + (T - H) * t, -hz], [s * hx * (1 - t), H + (T - H) * t, hz], 0.035, c2);
     }
+    yield;
     bar([0, T, -hz], [0, T, hz], 0.07);
     for (const z of [-hz, hz]) {
       for (const x of [-hx, -0.6, 0.6, hx]) bar([x, 0, z], [x, x ? H + (T - H) * (1 - Math.abs(x) / hx) : T, z]);
       for (const y of [0.75, 1.7]) for (const s of [-1, 1]) bar([s * hx, y, z], [s * 0.6, y, z], 0.04);
       bar([-hx, H, z], [hx, H, z], 0.06);
     }
+    yield;
     St(b, () => {
       for (const s of [-1, 1]) {
         for (let i = 0; i < 2; i++)
@@ -2387,6 +2497,7 @@ export const FIRSTYARD = {
                 );
         });
     });
+    yield;
     // panes: most are whole, some are boards, some are only air, and you see the beds through them
     const pane = (p, q, r, s) => {
       const t = b.R();
@@ -2474,11 +2585,13 @@ export const FIRSTYARD = {
       b.solid(0.14, H, hz * 2, s * hx, -1, 0);
       for (const z of [-hz, hz]) b.solid(hx - 0.6, H, 0.14, (s * (hx + 0.6)) / 2, -1, z);
     }
+    yield;
     for (const z of [-1.5, 1.2]) {
       made(b, MT.PLAIN, () => b.beam([0, T - 0.05, z], [0, 3.2, z], 0.01, '#2f2a26'));
       M(b, () => b.cyl(0.06, 0.24, 0.16, '#4f6f5a', 0, 3.2, z, [0, 0, 0], { seg: 16 }));
       made(b, 1, () => b.blob(0.1, '#ffd0e0', 0, 3.1, z, [1, 1, 1], { glow: 5, vary: 0 }));
     }
+    yield;
     drum(b, 0.36, 1.05, 2.85, 0, 2.2, '#b8502f');
     b.post(0.4, 1.05, 2.85, 2.2);
     tiresUp(b, 3, 1, 2, 0.45);
@@ -3599,7 +3712,7 @@ export const FIRSTYARD = {
     stormLamp(b, -1, Y + 0.79, 2.8, 0.9, 1.9);
   },
   // ---- what only this camp has: no picture of these exists, only their names
-  'fort-gate': b => {
+  'fort-gate': function* (b) {
     made(b, MT.BARK, () => {
       for (const s of [-1, 1]) {
         b.cyl(0.24, 0.32, 5.4, '#7a5038', s * 2.7, 2.6, 0, [0, 0, s * 0.03], { seg: 14 });
@@ -3611,6 +3724,7 @@ export const FIRSTYARD = {
       }
       b.cyl(0.17, 0.17, 6.6, '#6a4430', 0, 4.75, 0, [0, 0, Math.PI / 2 + 0.012], { seg: 12 });
     });
+    yield;
     for (const s of [-1, 1]) {
       wrap(b, s * 2.75, 4.75, 0, 0.3, 5);
       wrap(b, s * 2.72, 1.5, 0, 0.31, 3);
@@ -3632,6 +3746,7 @@ export const FIRSTYARD = {
       b.post(0.4, 5.4, s * 2.75, 0);
       b.post(0.3, 3.4, s * 3.4, 0.05);
     }
+    yield;
     W(b, () => {
       on(b, [0, 4.1, 0.12], [0, 0, -0.015], () => {
         for (let i = 0; i < 4; i++)
@@ -3639,7 +3754,7 @@ export const FIRSTYARD = {
             4.3 - (i % 2) * 0.16,
             0.29,
             0.08,
-            pick(b, ['#a9774a', '#9a6a40', '#b88555']),
+            ['#5c3d29', '#67452e', '#553725', '#62412b'][i],
             rr(b, -0.05, 0.05),
             -0.72 + i * 0.3,
             0,
@@ -3648,19 +3763,24 @@ export const FIRSTYARD = {
           );
       });
     });
+    yield;
     for (const x of [-1.5, 1.5]) rope(b, [x, 4.8, 0.05], [x, 4.3, 0.12], 0, 0.03);
     on(b, [0, 3.83, 0.17], [0, 0, -0.015], () => {
-      scrap(b, 'FIRST CAMP', -1.95, -0.28, 0.44, {
-        z: 0.06,
-        seed: 8,
-        step: 0.95,
-        cols: ['#fff0d0', '#ffd98a', '#f2c9a0'],
-        kinds: [0, 1, 6],
-        wild: 0.6
+      carve(b, 'FIRST CAMP', -2.0, -0.38, 0.72, 4, 0.056, ['#fff3d2', '#ffe08f', '#fff3d2', '#ffc98a'], 0.005, {
+        thick: 0.07,
+        gap: 0.125,
+        mt: MT.WOOD,
+        glow: 0.35
+      });
+      M(b, () => {
+        for (const x of [-2.05, 2.05])
+          for (const y of [-0.42, 0.42])
+            b.cyl(0.035, 0.045, 0.03, '#2f2824', x, y, 0.02, [Math.PI / 2, 0, 0], { seg: 7 });
       });
     });
+    yield;
     on(b, [0, 3.83, 0.06], [0, Math.PI, 0.015], () =>
-      P(b, () => word(b, 'SEE YOU', -1.5, -0.25, 0.48, 0.055, '#fff0d0', 0.02))
+      carve(b, 'SEE YOU', -1.6, -0.34, 0.66, 3.2, 0.066, '#fff3d2', 0.02, { thick: 0.03, glow: 0.35 })
     );
     foxFace(b, 0, 5.35, 1.1, 0.1, undefined, 0.09);
     on(b, [0, 0, 0], Math.PI, () => foxFace(b, 0, 5.35, 1.1, -0.06, undefined, 0.09));
@@ -3670,14 +3790,14 @@ export const FIRSTYARD = {
       cloth(
         b,
         (u, v) => [x + (u - 0.5) * 0.3 * (1 - v), y - v * 0.38, -0.2 + 0.02 * Math.sin(u * 4)],
-        4,
-        4,
+        b.constructor.lite ? 2 : 4,
+        b.constructor.lite ? 2 : 4,
         ['#c8503a', '#f0b83a', '#3f8f88', '#f0e2c2'][i % 4],
         { th: 0.008, sway: 0.1 }
       );
     }
   },
-  'fort-fox-house': b => {
+  'fort-fox-house': function* (b) {
     const hx = 3,
       hz = 2.7,
       H = 2.7,
@@ -3751,6 +3871,7 @@ export const FIRSTYARD = {
             b.beam([s * 0.75, 1.75 + k * 0.1, 0.1], [s * 2.1, 1.7 + k * 0.34, 0.45], 0.016, '#e9dcc0', { seg: 5 });
       });
     });
+    yield;
     for (const s of [-1, 1]) {
       on(b, [0, 0, 0], Math.PI / 2, () =>
         pitch(b, -hz - 0.35, hz + 0.45, H - 0.25, s * (hx + 0.35), T + 0.05, 0, ['#8a3f24', '#96482a', '#7c3820'], {
@@ -3761,9 +3882,11 @@ export const FIRSTYARD = {
         })
       );
     }
+    yield;
     W(b, () => {
       b.beam([0, T + 0.08, -hz - 0.4], [0, T + 0.08, hz + 0.5], 0.1, '#4b2b1e');
     });
+    yield;
     for (const s of [-1, 1])
       on(b, [s * 1.75, 3.75, hz - 0.25], [0, 0, s * -0.32], () => {
         W(b, () => {
@@ -3808,16 +3931,19 @@ export const FIRSTYARD = {
         )
       );
     }
+    yield;
     W(b, () => {
       slab(b, -hx, hx, 0, 0.1, -hz, hz, '#8a5c40');
       b.box(1.5, 0.12, 0.6, '#9a6a44', 0, 0.04, hz + 0.35);
       slab(b, -2.6, 2.6, 0.9, 0.98, -hz + 0.1, -hz + 0.6, '#8a5c40');
       slab(b, -2.6, 2.6, 1.6, 1.66, -hz + 0.1, -hz + 0.5, '#8a5c40');
     });
+    yield;
     C(b, () => {
       b.cyl(1.3, 1.3, 0.02, '#3f6f5a', 0, 0.11, 0, [0, 0, 0], { seg: 28 });
       b.cyl(0.9, 0.9, 0.024, '#e0b04a', 0, 0.112, 0, [0, 0, 0], { seg: 28 });
     });
+    yield;
     for (let i = 0; i < 12; i++) {
       const x = -2.4 + i * 0.43;
       if (i % 2)
@@ -3834,12 +3960,14 @@ export const FIRSTYARD = {
         );
       else bottle(b, x, i % 4 ? 1.66 : 0.98, -hz + 0.34, 0.28, pick(b, ['#6fa06a', '#c98a2c', '#7cbccb']));
     }
+    yield;
     made(b, 1, () => b.blob(0.16, '#ffd58a', 0, 3.1, 0, [1, 1.2, 1], { glow: 6, vary: 0 }));
     made(b, MT.PLAIN, () => b.beam([0, 3.2, 0], [0, T - 0.1, 0], 0.012, '#2f2a26'));
     W(b, () => {
       b.cyl(0.36, 0.42, 0.8, '#7a5038', 0, 0.5, -1.2, [0, 0, 0], { seg: 16 });
       b.cyl(0.38, 0.38, 0.05, '#c39a68', 0, 0.92, -1.2, [0, 0, 0], { seg: 16 });
     });
+    yield;
     b.post(0.4, 0.95, 0, -1.2);
     b.solid(hx * 2, H, 0.16, 0, -1, -hz);
     for (const s of [-1, 1]) {
@@ -3847,6 +3975,7 @@ export const FIRSTYARD = {
       b.solid(hx - 0.62, H, 0.16, (s * (hx + 0.62)) / 2, -1, hz);
       b.solid(2.5, 1, 0.5, s * 1.3, -1, -hz + 0.35);
     }
+    yield;
     for (const s of [-1, 1]) b.solid(1.6, T - 0.9, hz * 2 + 0.7, s * 2.2, H - 0.1, 0);
     b.solid(2.8, T, hz * 2 + 0.7, 0, 3.6, 0);
     b.post(0.7, 1.3, hx + 0.7, -hz + 1.6);

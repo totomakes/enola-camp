@@ -1,6 +1,6 @@
 // The junkyard's buildings, machines and scrap. Front faces look along +z unless it says otherwise.
 import * as THREE from 'three';
-import { Ring, Turned, Tin, MT, TILE } from './look.js';
+import { light, Ring, Turned, Tin, MT, TILE } from './look.js';
 import {
   TAU,
   V,
@@ -457,7 +457,7 @@ export const tv = (b, x, y, z, s = 1, yaw = 0, o = {}) =>
     made(b, 1.1, () => {
       b.box(0.6 * s, 0.5 * s, 0.03, '#2c2a2b', -0.1 * s, 0.39 * s, 0.275 * s);
       b.add(
-        new THREE.SphereGeometry(0.5 * s, 14, 8, 0, TAU, 0, 0.62),
+        new THREE.SphereGeometry(0.5 * s, ...(light.on ? [9, 3] : [14, 8]), 0, TAU, 0, 0.62),
         o.lit ? '#9fd0c8' : '#6f7c7c',
         [-0.1 * s, 0.39 * s, 0.29 * s - 0.44 * s * 0.9],
         [Math.PI / 2, 0, 0],
@@ -598,11 +598,138 @@ const brick = (b, x, z, hx, hz, y0, y1, top = 1) =>
     b.box(hx * 2 + 0.16, 0.2, hz * 2 + 0.16, '#96543f', x, y1, z);
   });
 
-const hut = (name, tilt, h0, awn, shut) => b => {
+// ---- what the junk store keeps on its roof, and what dangles under its name
+export const hoard = b => {
+  crateBox(b, 1.2, -1.15, 2.85, 0.75, 0.07, { col: '#5f9a92', frame: '#8a6c50' });
+  crateBox(b, 1.15, 1.25, 2.85, 0.65, -0.1, { col: '#d0a044', frame: '#8a6c50' });
+  crateBox(b, 1.1, 0.1, 2.85, -0.75, 0.15, { col: '#b5583e', frame: '#7d6148' });
+  drum(b, 0.36, 1.05, 0.06, 2.85, 0.65, '#c8603a');
+  tv(b, -1.2, 4.05, 0.75, 1, -0.14, { col: '#8a5a3c' });
+  tire(b, 1.3, 4.1, 0.6, [0, 0.4, 0.06], 0.5);
+  tire(b, 1.22, 4.36, 0.66, [0.05, 1, -0.05], 0.48);
+  // a wheel somebody meant to mend, leaning on the barrel
+  on(b, [0.2, 4.45, 0.5], [-0.22, 0.3, 0], () => {
+    made(b, MT.BARK, () => b.add(new Ring(0.5, 0.035, 6, 26), '#2f2a29'));
+    M(b, () => {
+      b.cyl(0.05, 0.05, 0.14, '#a39b90', 0, 0, 0, [Math.PI / 2, 0, 0], { seg: 8 });
+      for (let i = 0; i < 7; i++) {
+        const t = (i / 7) * TAU;
+        b.beam([0, 0, 0], [Math.cos(t) * 0.49, Math.sin(t) * 0.49, 0], 0.009, '#c2baaa', { seg: 4 });
+      }
+    });
+  });
+  // an umbrella that keeps off half the rain
+  on(b, [-0.35, 3.9, -0.85], [0.16, 0.3, -0.2], () => {
+    W(b, () => b.beam([0, -0.9, 0], [0, 1.55, 0], 0.03, '#6d4a34', { seg: 7 }));
+    cloth(
+      b,
+      (u, v) => {
+        const t = u * TAU,
+          r = v * 1.05,
+          k = 1 - 0.1 * Math.abs(Math.sin(t * 4)) * v;
+        return [Math.cos(t) * r * k, 1.5 - v * v * 0.5, Math.sin(t) * r * k];
+      },
+      16,
+      3,
+      (u, v) => {
+        const i = Math.floor(u * 8);
+        return i === 5 ? null : i % 2 ? '#f0dfb8' : '#c8503a';
+      },
+      { th: 0.01, sway: 0.03, under: '#8a5a44' }
+    );
+  });
+  // pots, cans and a boot on strings
+  for (const [x, l, k] of [
+    [-0.25, 0.2, 0],
+    [0.1, 0.3, 1],
+    [0.45, 0.16, 2],
+    [0.85, 0.32, 0],
+    [1.25, 0.2, 3],
+    [1.6, 0.28, 1]
+  ])
+    on(b, [x, 2.72, 2.34], [0, 0, rr(b, -0.08, 0.08)], () => {
+      b.beam([0, 0, 0], [0, -l, 0], 0.008, '#cbb58a', { seg: 4 });
+      M(b, () => {
+        if (!k)
+          b.cyl(0.075, 0.07, 0.17, pick(b, ['#c8503a', '#4f8f88', '#e0b04a']), 0, -l - 0.08, 0, [0, 0, 0], { seg: 10 });
+        else if (k === 1) {
+          b.cyl(0.13, 0.1, 0.1, '#8c8f92', 0, -l - 0.2, 0.01, [Math.PI / 2, 0, 0], { seg: 12 });
+          b.beam([0, -l - 0.1, 0], [0, -l + 0.02, 0], 0.016, '#5b4a3c', { seg: 5 });
+        } else if (k === 2) {
+          b.cyl(0.03, 0.11, 0.14, '#c9973c', 0, -l - 0.06, 0, [0, 0, 0], { seg: 12 });
+          b.blob(0.03, '#5b4a3c', 0, -l - 0.14, 0, [1, 1, 1], { rough: 0 });
+        } else {
+          b.box(0.1, 0.2, 0.11, '#7a4a30', 0, -l - 0.1, 0);
+          b.box(0.1, 0.08, 0.22, '#7a4a30', 0, -l - 0.19, 0.06);
+          b.box(0.11, 0.025, 0.24, '#2f2421', 0, -l - 0.24, 0.06);
+        }
+      });
+    });
+  // hub caps on the side that the path goes by
+  for (const q of [-1, 1])
+    face(b, (q * Math.PI) / 2, q * 2.2, 0, () =>
+      M(b, () => {
+        for (const [x, y, r, c] of [
+          [q * -0.95, 1.2, 0.24, '#b4aea2'],
+          [q * -0.4, 0.95, 0.2, '#c9a24a'],
+          [q * -0.42, 1.55, 0.17, '#9aa7a6']
+        ]) {
+          b.cyl(r * 0.8, r, 0.05, c, x, y, 0.06, [Math.PI / 2, 0, 0], { seg: 16 });
+          b.cyl(r * 0.25, r * 0.34, 0.04, '#6b6358', x, y, 0.1, [Math.PI / 2, 0, 0], { seg: 10 });
+        }
+      })
+    );
+  // a raised floor and two shelves of finds behind the counter
+  W(b, () => {
+    slab(b, -2.1, 2.1, 0.9, 0.96, -1.95, 1.9, '#6d5745');
+    for (const y of [1.45, 2.05]) b.box(2.9, 0.05, 0.4, '#8a6c50', 0.6, y, -1.5);
+    for (const x of [-0.8, 0.6, 2]) b.box(0.07, 1.7, 0.36, '#7d6148', x, 1.75, -1.55);
+  });
+  for (const [i, y] of [0.96, 1.475, 2.075].entries())
+    for (let k = 0; k < 6; k++) {
+      const x = -0.5 + k * 0.44 + rr(b, -0.05, 0.05),
+        q = (k * 2 + i) % 5,
+        c = pick(b, ['#c8503a', '#4f8f88', '#e0b04a', '#d9823c', '#7a5a8a', '#f0dfb8']);
+      if (!q) bottle(b, x, y, -1.4, 0.34, c);
+      else if (q === 1) made(b, MT.PAINT, () => b.cyl(0.11, 0.11, 0.26, c, x, y + 0.13, -1.4, [0, 0, 0], { seg: 9 }));
+      else if (q === 2)
+        for (let j = 0; j < 3; j++)
+          b.box(
+            0.07,
+            0.3 - j * 0.03,
+            0.2,
+            pick(b, ['#c8503a', '#4f8f88', '#e0b04a']),
+            x - 0.08 + j * 0.08,
+            y + 0.15 - j * 0.015,
+            -1.4
+          );
+      else if (q === 3) W(b, () => b.box(0.32, 0.24, 0.26, c, x, y + 0.12, -1.4, [0, rr(b, -0.3, 0.3), 0]));
+      else on(b, [x, y + 0.13, -1.38], 0, () => M(b, () => b.add(new Ring(0.1, 0.035, 6, 14), c)));
+    }
+  radioBox(b, 1.5, 1.1, 2.55, -0.25);
+  M(b, () => {
+    b.cyl(0.13, 0.16, 0.2, '#4f8f88', -0.35, 1.2, 2.7, [0, 0, 0], { seg: 12 });
+    b.beam([-0.22, 1.18, 2.7], [-0.08, 1.3, 2.7], 0.022, '#4f8f88', { seg: 6 });
+  });
+};
+// junk: the First Camp's own store, with its finds on show. Ripio's has a keeper and shelves that do more
+export const hut = (name, tilt, h0, awn, shut, junk) => b => {
   const hx = 2.2,
     hz = 2;
   for (const [a, x, z, h] of sides4(hx, hz))
-    if (a) face(b, a, x, z, () => planksWall(b, -h, h, 0, 2.7, ['#a98a66', '#9b7c5a', '#b39573']));
+    if (a)
+      face(b, a, x, z, () =>
+        planksWall(
+          b,
+          -h,
+          h,
+          0,
+          2.7,
+          junk
+            ? ['#a98a66', '#9b7c5a', '#6f9a90', '#b39573', '#a98a66', '#b8674a', '#c9a45c']
+            : ['#a98a66', '#9b7c5a', '#b39573']
+        )
+      );
   face(b, 0, 0, hz, () => {
     planksWall(b, -hx, -0.5, 0, 2.7, ['#a98a66', '#9b7c5a', '#b39573']);
     planksWall(b, 1.85, hx, 0, 2.7, ['#a98a66', '#9b7c5a']);
@@ -662,11 +789,13 @@ const hut = (name, tilt, h0, awn, shut) => b => {
   crateBox(b, 0.5, 0.2, 1.1, 2.4, 0.2);
   bottle(b, 1.2, 1.1, 2.4, 0.35, '#6d8a62');
   bottle(b, 1.45, 1.1, 2.5, 0.28, '#a8703c');
-  crateBox(b, 1.25, -1.1, 2.85, 0.8, 0.05);
-  crateBox(b, 1.25, 1.2, 2.85, 0.7, -0.08);
-  crateBox(b, 1.25, 1.1, 2.85, -1, 0.1);
-  crateBox(b, 1.15, -1.1, 2.85, -0.9, -0.05);
-  crateBox(b, 1.1, 0, 4.08, -0.3, 0.2);
+  if (!junk) {
+    crateBox(b, 1.25, -1.1, 2.85, 0.8, 0.05);
+    crateBox(b, 1.25, 1.2, 2.85, 0.7, -0.08);
+    crateBox(b, 1.25, 1.1, 2.85, -1, 0.1);
+    crateBox(b, 1.15, -1.1, 2.85, -0.9, -0.05);
+    crateBox(b, 1.1, 0, 4.08, -0.3, 0.2);
+  }
   if (!shut) stormLamp(b, -0.35, 2.3, 2.3, 0.8, 1.4);
   ivy(b, hx, 2.6, -1, 1.2, 1.8, 'z', { out: 1 });
   b.solid(4.5, 2.85, 4.1);
