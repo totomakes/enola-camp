@@ -19,6 +19,13 @@ import { makeStash } from './stash.js';
 import { makeFort, CARD_FORT, NEEDS } from './fort.js';
 import { fence, outside, RING, HEAD } from './fortmap.js';
 import { MOVED } from './jestmap.js';
+import { makeCarousel } from './carousel.js';
+import { makeWheel } from './bigwheel.js';
+import { makeStriker, makeDucks } from './midway.js';
+import { makeJestPlay } from './jestplay.js';
+import { makeSeer } from './seer.js';
+import { makePaddle } from './paddle.js';
+import { makeBikeDynamo, makeGenerator, makeBatteries } from './dynamos.js';
 import { Q, TOP, STEPS, after, helpings, climb, keeper, distances } from './pace.js';
 import { makeTell } from './tell.js';
 import { makeReal } from './real.js';
@@ -5940,6 +5947,22 @@ if (new URLSearchParams(location.search).has('debug'))
     rq,
     wayOut,
     ways: CAMPWAYS,
+    rides: {
+      makeCarousel,
+      makeWheel,
+      makeStriker,
+      makeDucks,
+      makeSeer,
+      makePaddle,
+      makeBikeDynamo,
+      makeGenerator,
+      makeBatteries,
+      play: (t, o) =>
+        makeJestPlay(
+          { ...climbX, pop: p => wilds.burst(p), card: (L, n, m, k) => showLore(L, n, m, k) },
+          { things: t, ...o }
+        )
+    },
     ripioBounds,
     land: (x, z) => !fence(x, z, 18.6 * S, false) || !bounds(x, z),
     tower: vanish,
