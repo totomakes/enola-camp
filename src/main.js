@@ -1606,6 +1606,8 @@ const nightX = {
     pop: p => wilds.burst(p),
     model: id => stall.model(id),
     open: () => !!panel,
+    // what the record player makes room for: the kat's music, a game with music of its own, the hand radio
+    loud: () => Math.max(kat.song.on, play.run ? 0.8 : 0, radio.on ? 0.35 + 0.5 * radio.sig : 0),
     dress: () => {},
     shop: k => ({ bar: showBar, slings: showSlings, packs: showPacks, lights: showLights, discs: showDiscs })[k](),
     again: () => {},
@@ -2369,7 +2371,7 @@ function showDiscs() {
       on = now && now.i === i;
     row(
       has ? d[0] : 'An empty sleeve',
-      has ? 'It crackles, and then it starts.' : d[2],
+      has ? d[3] : d[2],
       btn(
         has ? (on ? 'Stop' : 'Play') : 'Lost',
         () => {
