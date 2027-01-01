@@ -134,7 +134,9 @@ export function makeRig(P) {
     D[a + 2].slerp(aq.setFromUnitVectors(bind[a + 2], a2.normalize()), k);
   };
   const foot = Math.min(E.toeL.distanceTo(J[13]), E.toeR.distanceTo(J[16]));
-  return { arm, foot, bones, D, at, J, bind, flat, ankle, ground, leg, reach, place, aim, bake, ik, E };
+  // half the height of the head: it may not go into the floor when a kid rolls over it
+  const skull = Math.min((P.hi[1] - J[4].y) / 2, reach * 0.62);
+  return { arm, foot, bones, D, at, J, bind, flat, ankle, ground, leg, reach, skull, place, aim, bake, ik, E };
 }
 // s: how fast it goes over the ground, 0 to 1. air: 0 standing, 1 hanging from the light. ph: steps so far. All of them already eased
 export function poseKid(R, o) {
@@ -258,6 +260,12 @@ export function poseKid(R, o) {
   R.place(4);
   D[4].copy(face);
   R.place(17);
+  // heels over head: the body rises just as much as its big head and its back need to stay above the floor
+  if (act && o.acts.S.move?.roll) {
+    const mid = at[4].y + V(0, R.skull, 0).applyQuaternion(D[4]).y,
+      up = Math.max(0, R.ground + R.skull * 0.94 - mid, R.ground + R.skull * 0.5 - at[3].y);
+    for (const i of [0, 1, 2, 3, 4, 17]) at[i].y += up;
+  }
   rot(17, o.pack * 0.22 - 0.02, 0, g * s * Math.cos(ph) * 0.03, D[2]);
   // arms swing against the legs: the shoulder leads, the elbow folds after it, and the hand is last, loose at the wrist
   const J1 = sm(o.jump || 0),
