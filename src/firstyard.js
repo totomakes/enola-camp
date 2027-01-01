@@ -214,7 +214,7 @@ export const smile = (b, r, col, z = 0.02) =>
     });
   });
 // weeds along the walls, never in front of a door
-const weedy = (b, hx, hz, n, h, ...doors) => {
+const weedy = (b, hx, hz, n, h = 0.55, ...doors) => {
   for (let i = 0; i < n * 2; i++) {
     const [a, x, z, w] = sides4(hx, hz)[i % 4],
       u = rr(b, -w, w),
