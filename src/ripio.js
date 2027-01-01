@@ -22,6 +22,7 @@ import {
   lapOut,
   LHW
 } from './ripiomap.js';
+import { firstOut } from './firstmap.js';
 import { bunks, OUT, PLACES } from './bunks.js';
 import { NIGHTKEEP } from './nights.js';
 import { street, streets, inTheWay, HW as SW, GONE } from './streets.js';
@@ -558,6 +559,11 @@ export function makeRipio(X) {
       );
       if (i % 400 === 399) await rest();
     }
+    // nothing stands on the two ways to the First Camp
+    for (const k in pl)
+      pl[k] = pl[k].filter(
+        o => firstOut(o.x, o.z) > (/pine|spruce|oak|birch|dead/.test(k) ? 1.2 : -1) || trail(o.x, o.z)[0] < HALFW
+      );
     await step(0.78);
     // the plants' own surfaces are made ready here, so the first look at them costs nothing
     {
@@ -753,9 +759,10 @@ export function makeRipio(X) {
       pace = 0;
     },
     inside: p => p.x > 176,
-    show(eye) {
-      group.visible = eye.x > 60 && state === 2;
-      if (state === 2) wearShadows(eye.x > 117 ? S : null);
+    // other: the First Camp is wearing its own shadows
+    show(eye, other) {
+      group.visible = eye.x > 60 && state === 2 && !(other && eye.z < -96 && eye.x < 150);
+      if (!other) wearShadows(state === 2 && eye.x > 117 ? S : null);
       const h = state === 2 && eye.x > 215;
       if (h !== hushed) hide(h);
     }

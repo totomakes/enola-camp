@@ -15,6 +15,8 @@ The map was extracted from the Fort Gotten world. [`src/enola.json`](src/enola.j
 - the 8 lanterns, with how much light each one needs
 - the memories and the lines that go with them
 
+The First Camp, north-east of Enola, is the place where everyone first wakes up in Fort Gotten. Its layout, in [`src/first.json`](src/first.json), was extracted from the Fort Gotten world too: the ground, the paths, and where every tent, shop and truck stands.
+
 The crew fort, east of the camp, comes from the lookout at the bottom right of Jesterday, the map next door. Its layout and its fallen robot head follow the original painting.
 
 The game reads that file and builds the camp in 3D at the same positions, at 3 units per map square. A few objects are nudged slightly, because flat paintings can overlap and solid things cannot. The buildings, plants and props are sculpted in code, using the original artwork as the reference.
@@ -36,6 +38,13 @@ The 18 keepsakes are 3D models from Fort Gotten, reduced in size for the web and
 - **Feed the Kat.** The giant Burukat at the end of the clearing, which a second path reaches from the treehouse woods, is not angry, it is hungry. Bring it eight sweets while it chases you with laser eyes. Hide behind the stones, and Blink to dazzle it. Step into its den without sweets and it hunts you, to its own music.
 - **Choose who you are.** The wisp, the masked kid, the fox kid or the gas mask kid. The kids walk, run, jump and glide. Plank walks cross the deep water, and they can wade through the shallows.
 - **Walk to Ripio.** A path leaves camp by the ice cream van and winds through the woods to the other camp: a junkyard town of stacked cars, containers, caravans and a radio mast, laid out as it stands in the Fort Gotten world. Light its six numbered barrels in order, wake the radio tower, set off the car alarms, read sixteen pieces of lore, and ride the crane's magnet to the top.
+- **Visit the First Camp.** Two worn paths lead there from Enola, through a log gate with a fox on it. It is where every kid first woke up, and it remembers:
+  - **Six memories.** Shake the snow globe, set the three dials, plant the signs, and more. Each one brings back something that was missing: the boat on the pond, a house, a hut, a tower
+  - **Four cold fires.** Light them all and the kids gather round. Roast a marshmallow, and take it out while it is golden
+  - **The lamp line.** Sixteen folding shelves round the tower of cubes. A lamp opens each one, and it folds up again behind you
+  - **Play about.** Pump the tyre swing and let go at the top, take the slide, row round the pond against Captain Ploop's time, and turn four stone foxes until they all agree which way to look
+  - **Find the eight cubes**, tune the radio to 108.7, eat a hot dog, shop at GOODNEEDS, and lie down in any of four beds
+  - **Three things to wear:** a fox mask for steep ground, a cube hat that bounces, and a scarf that gets you running at once
 - **Race juice karts.** Karts the kids nailed together from crates, bicycle wheels and bottles of juice, on a track round the edge of the junkyard that is made the same way: painted tins and tyres for kerbs, signs spelled in scrap, banked bends, ramps, and a full loop. Race Nine-Bolt for two laps. Hold the jump key in a bend to drift, let go for a push. Space hops on a mattress spring, held while steering it drifts, and Shift squeezes the jug for a burst of speed. Three more karts wait along the woods path to be borrowed.
 - **Have a kart built.** Ginger's garage stands beside the track. Bring her scrap and she welds a kart for whoever you are, one for each of the four characters, each with its own way of driving. She also fits mattress springs (Space makes the kart jump) and a beach umbrella (every jump floats). Parts from the junk stores show on the kart.
 - **Find the lost suitcases.** Eight of them, in the swamp, the meadow, the relic field, the clockmaker's yard, the helmet field, the woods path and Ripio. Each holds one thing to wear: rubber boots, roller skates, a propeller beanie, a saucepan, a rubber ring, a paint belt, a scout whistle or a lantern pack. The notebook gives a hint for each. Ginger makes three more: a soda rocket for a second jump, a magnet rucksack, and welding goggles.
@@ -132,6 +141,9 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md): how to start, where a new feature goes,
 | `src/courses.js` | The gator crossing and the scales |
 | `src/treehouse.js`, `treemap.js` | The treehouse: a house grown into one enormous weeping tree, with seven rooms, two bridges, four things to wake and a boat on top to look out from |
 | `src/ripio.json`, `ripiomap.js`, `ripio.js`, `ripquest.js` | Ripio: its map, the path there, how it is built, and what there is to do |
+| `src/first.json`, `firstmap.js`, `first.js`, `firstyard.js` | The First Camp: its map, the lie of its land, how it is built, and what stands in it |
+| `src/firstquest.js`, `firstcourse.js`, `firstprops.js` | What there is to do there, the lamp line, and its animals and props |
+| `src/areakit.js` | The tools a new area is laid with: ground, paths and planting, in small steps so nothing stutters |
 | `src/ripsign.js` | The welcome sign over the road into Ripio, made of trash |
 | `src/ripkart.js` | The juice karts and the race |
 | `src/kartlooks.js`, `ginger.js` | The four karts and their parts, and Ginger's garage |

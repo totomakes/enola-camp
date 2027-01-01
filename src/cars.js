@@ -138,7 +138,7 @@ export const tyre = (b, x, y, z, r = [Math.PI / 2, 0, 0], R = 0.5) =>
     })
   );
 // a side outline pushed across the car, then drawn in at the nose, the tail and towards the top
-const shell = (b, pts, z0, z1, col, warp, vary = 0.03) => {
+export const shell = (b, pts, z0, z1, col, warp, vary = 0.03) => {
   const fine = [];
   pts.forEach((p, i) => {
     const q = pts[(i + 1) % pts.length],
@@ -166,13 +166,13 @@ const shell = (b, pts, z0, z1, col, warp, vary = 0.03) => {
   }
   b.add(g, col, [0, 0, 0], [0, 0, 0], [1, 1, 1], 0, 0, vary);
 };
-const arc = (x, y, r, n, a0 = Math.PI, a1 = 0) =>
+export const arc = (x, y, r, n, a0 = Math.PI, a1 = 0) =>
   Array.from({ length: n + 1 }, (_, i) => {
     const t = a0 + ((a1 - a0) * i) / n;
     return [x + Math.cos(t) * r, y + Math.sin(t) * r];
   });
-const quad = (b, p, q, r, s, col, o) => raw(b, [...p, ...q, ...r, ...p, ...r, ...s], col, { vary: 0.02, ...o });
-const rust = (b, n, x0, x1, W, y0, y1, cols = [RUST, RUST2, '#5f4a40']) => {
+export const quad = (b, p, q, r, s, col, o) => raw(b, [...p, ...q, ...r, ...p, ...r, ...s], col, { vary: 0.02, ...o });
+export const rust = (b, n, x0, x1, W, y0, y1, cols = [RUST, RUST2, '#5f4a40']) => {
   for (const s of [-1, 1])
     on(b, [0, 0, s * W], s > 0 ? 0 : Math.PI, () => {
       for (let i = 0; i < n; i++) {
@@ -479,7 +479,7 @@ export function car(b, s) {
   b.solid(L * 2 + 0.1, belt + lift, W * 2);
   b.solid(fb - rb + 0.3, H + lift, top * 2 + 0.1, (rb + fb) / 2, belt + lift - 0.1, 0);
 }
-const rack = (b, x0, x1, y, w, col = '#5d534c') =>
+export const rack = (b, x0, x1, y, w, col = '#5d534c') =>
   made(b, MT.METAL, () => {
     for (const z of [-w, w]) {
       b.beam([x0, y + 0.13, z], [x1, y + 0.13, z], 0.022, col);
@@ -488,7 +488,7 @@ const rack = (b, x0, x1, y, w, col = '#5d534c') =>
     for (const x of [x0, x1]) b.beam([x, y + 0.13, -w], [x, y + 0.13, w], 0.022, col);
     for (let i = 0; i < 6; i++) b.box(x1 - x0, 0.025, 0.1, col, (x0 + x1) / 2, y + 0.04, (i / 5 - 0.5) * w * 1.8);
   });
-const weeds = (b, L, W, n = 5) => {
+export const weeds = (b, L, W, n = 5) => {
   for (let i = 0; i < n; i++) {
     const s = b.R() < 0.5 ? -1 : 1;
     tuftOf(b, rr(b, -L, L), 0, s * (W + rr(b, 0.02, 0.2)), 12, rr(b, 0.25, 0.5));
@@ -853,7 +853,7 @@ export const CARS = {
   forklift,
   excavator
 };
-function pickup(b, col) {
+export function pickup(b, col) {
   car(b, {
     L: 2.7,
     W: 1.05,

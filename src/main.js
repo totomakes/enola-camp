@@ -34,6 +34,10 @@ import { makeTowers } from './towers.js';
 import { makeCrossing, makeScales, RIVER, SCALES } from './courses.js';
 import { makeTreehouse } from './treehouse.js';
 import { makeRipio } from './ripio.js';
+import { makeFirst } from './first.js';
+import { makeFirstQuest } from './firstquest.js';
+import { LANES1 } from './firstmap.js';
+import { firstOut } from './firstmap.js';
 import { makeRipQuest, LORE as RIPLORE } from './ripquest.js';
 import { CAMPWAYS } from './ways.js';
 import { along, ripioBounds, wayOut, RIP } from './ripiomap.js';
@@ -47,6 +51,7 @@ import { makeFinds, CASES } from './finds.js';
 import { makeTinker, PARTS, DOG, STOPS, KEEP } from './tinker.js';
 import { makeExtras } from './extras.js';
 import { LOOKS } from './kartlooks.js';
+import { BODIES, SLOTS, STATS, slotOf, deal } from './karts.js';
 import { makeNights, DRINKS, LIGHTS, DISCS } from './nights.js';
 import { makeJunk, JUNK, TIP, KILO } from './junk.js';
 import { heap } from './heap.js';
@@ -1209,6 +1214,20 @@ const rip = makeRipio({
     }
   }
 });
+const first = makeFirst({
+  scene,
+  W,
+  renderer,
+  cam,
+  small: touch,
+  compile,
+  moonD: U.moonD.value,
+  keep: /[?&]keep/.test(location.search),
+  // what there is to do in it is made further down, long before anybody walks there
+  keeps: () => camp1.keeps(),
+  furnish: o => camp1.furnish(o),
+  grown: () => camp1.grown()
+});
 const fortX = {
   me,
   snd,
@@ -1641,6 +1660,34 @@ const extras = makeExtras({
   saved: id => ((G.extra ||= {})[id] ||= {}),
   go: (x, z) => mods0.go(V(x, W.heightAt(x, z) + 2.4, z), V(x, W.heightAt(x, z) + 1.5, z - 4), 0)
 });
+const camp1 = makeFirstQuest(
+  {
+    ...climbX,
+    climbs,
+    small: touch,
+    touch,
+    hud: () => hud(),
+    jump: () => keys.has('Space') || up > 0,
+    bent: () => mods.bent(),
+    pop: p => wilds.burst(p),
+    model: id => stall.model(id),
+    open: () => !!panel,
+    dress: () => dress(),
+    give: id => give(id),
+    is: id => stall.is(id),
+    more: n => mods0.more(n),
+    cook: () => showCook(),
+    wardrobe: () => showWear(),
+    card: (L, n, m, t) => showLore(L, n, m, t),
+    panel: redo => panelKit(redo),
+    openPanel: title => {
+      $('#plt').textContent = title;
+      if (panel !== 'play') open('play');
+    },
+    closePanel: () => closePanel()
+  },
+  first
+);
 const ripSign = makeRipSign({ scene, W, small: touch }, rip),
   chat = makeHeap({
     ...climbX,
@@ -1841,8 +1888,14 @@ function showBook() {
             'There is a workbench across from Ginger\u2019s garage.'
           ]
     ),
+    sec('The First Camp', camp1.book()),
     sec('Who sells what', [
       'Sprite\u2019s stall in the relic field: masks and hats. The Burukatz machine: tricks for the slingshot and for your feet.',
+      ...(G.first?.far
+        ? [
+            'In the First Camp: Pocket at GOODNEEDS has marshmallows, glow powder and news of lost cubes, Relish puts one topping on a hot dog, and the market buys fish and swaps scrap.'
+          ]
+        : []),
       ...(G.told?.ripio || G.rip?.junk || rip.ready
         ? [
             'In Ripio: the junk store buys scrap and sells tape, Packs sews things to carry, Slings has bolts and the tin game, the mango stand pours drinks, the cat\u2019s counter changes the bulbs, and Ginger builds karts.'
@@ -1912,10 +1965,32 @@ function showCook() {
 const isOff = id => (G.off || []).includes(id),
   flipOff = id => {
     G.off = isOff(id) ? G.off.filter(k => k !== id) : [...(G.off || []), id];
+    if (!isOff(id)) alone(id);
     snd.clunk(0.5);
     kart.fresh();
     dress();
   };
+// two things cannot sit in the same place on a kart: the new one goes on, the other one waits
+function alone(id) {
+  const S = SLOTS.find(q => q[0] === slotOf(id));
+  if (!S) return;
+  const rest = S[2].map(q => q[0]).filter(k => k !== id);
+  G.off = [
+    ...new Set([
+      ...(G.off || []).filter(k => k !== id),
+      ...rest.filter(k => junk.has(k) || ginger.rig(k) || ginger.gear(k))
+    ])
+  ];
+}
+// which kart you drive: one of Ginger's bodies, the juice kart as she painted it, or just the juice kart
+function takeKart(id) {
+  const s = ginger.st();
+  s.body = BODIES[id] ? id : 0;
+  if (!s.body) s.plain = id === 'plain' ? 1 : 0;
+  snd.clunk(0.7);
+  ginger.bring();
+  kart.fresh();
+}
 function myThings() {
   const r = G.rip || {},
     list = [],
@@ -1933,11 +2008,16 @@ function myThings() {
   if (r.glove) gear('Pockets', 'glove', 'Magnet glove', 'Scrap comes to you from further away.');
   const who = kids.on ? kids.id : 'wisp';
   if (ginger.has(who))
-    add('Kart', 'look', LOOKS[who].n, LOOKS[who].p, !ginger.st().plain, () => {
-      ginger.st().plain = ginger.st().plain ? 0 : 1;
-      snd.clunk(0.7);
-      kart.fresh();
-    });
+    add('Kart', 'look', LOOKS[who].n, LOOKS[who].p, !ginger.st().plain && !ginger.st().body, () =>
+      takeKart(ginger.st().plain || ginger.st().body ? who : 'plain')
+    );
+  for (const id in BODIES)
+    if (ginger.has(id))
+      add('Kart', id, BODIES[id].n, BODIES[id].p, ginger.st().body === id, () =>
+        takeKart(ginger.st().body === id ? (ginger.st().plain ? 'plain' : who) : id)
+      );
+  for (const [, , L] of SLOTS)
+    for (const [id, n, how] of L) if (n && ginger.gear(id)) gear('Kart', id, n, `${how} ${deal(id)}.`);
   for (const [id, n, how] of RIGS) if (ginger.rig(id)) gear('Kart', id, n, how);
   for (const [id, n, how] of DOG) if (tinker.has(id)) gear('The dog', id, n, how);
   return list;
@@ -1983,7 +2063,8 @@ const t3 = V(),
     kids.gear.spring =
       (stall.is('feather') ? 1.3 : 1) *
       (wilds.own('spring') && !isOff('spring') ? 2 : 1) *
-      (fishing.has('jump') || nights.has('jump') ? 1.5 : 1);
+      (fishing.has('jump') || nights.has('jump') ? 1.5 : 1) *
+      (camp1.has('relish') ? 1.35 : 1);
     kids.gear.cloak = stall.is('moth') ? 1 : 0;
     kids.gear.twice = stall.is('rocket') ? 1 : 0;
     kids.gear.hover = stall.is('propeller') ? 1 : 0;
@@ -2220,6 +2301,7 @@ function forSale(where, row, btn, again) {
           k ? (s.scrap -= cost) : (G.caps -= cost);
           s.junk.push(id);
           if (where === 'slings') wilds.parade();
+          if (k) alone(id);
           if (k) kart.fresh();
           junk.sold();
           snd.chord([2, 5, 7, 9], 0.08, 0.08);
@@ -2394,6 +2476,7 @@ function showDiscs() {
   });
   sideShop(btn);
 }
+let stand = null;
 // Ginger's garage: scrap in, a kart of your own out
 function showGinger(line) {
   const el = (t, c, x) => {
@@ -2444,67 +2527,94 @@ function showGinger(line) {
     junk.state().scrap -= n;
     snd.tink(1);
   };
-  for (const id of [me1, ...['cat', 'fox', 'gas', 'wisp'].filter(k => k !== me1)]) {
-    const L = LOOKS[id],
+  // four bars: how it drives
+  const bars = (v, n) => {
+      const d = el('div', 'kb');
+      if (n) d.append(el('b', '', n));
+      STATS.forEach(([, name], i) => {
+        const t = el('span', '', name),
+          m = el('i');
+        m.style.setProperty('--v', Math.round((v[i] / 8) * 100) + '%');
+        m.setAttribute('role', 'img');
+        m.setAttribute('aria-label', `${name} ${Math.round(v[i])} of 8`);
+        d.append(t, m);
+      });
+      return d;
+    },
+    now = s.body && ginger.has(s.body) ? s.body : ginger.has(me1) && !s.plain ? me1 : 'plain',
+    name = now === 'plain' ? 'The juice kart' : (BODIES[now] || LOOKS[now]).n,
+    under = x => box.lastChild.firstChild.append(x);
+  box.append(bars(kart.bars(), `${name}, as it stands`));
+  box.append(el('h3', 'wg', 'Karts'));
+  row(
+    'The juice kart',
+    'The crate that started it. Good at everything, best at nothing.',
+    btn(now === 'plain' ? 'You drive this' : 'Drive this one', () => (takeKart('plain'), redo()), now !== 'plain')
+  );
+  under(bars(kart.bars('plain')));
+  for (const id of [me1, ...Object.keys(BODIES), ...['cat', 'fox', 'gas', 'wisp'].filter(k => k !== me1)]) {
+    const B = BODIES[id],
+      L = B || LOOKS[id],
       has = ginger.has(id),
-      mine = id === me1,
-      worn = has && !s.plain;
+      cost = B ? B.cost : COSTK;
     row(
       L.n,
-      L.p,
-      !mine
+      B ? L.p : id === me1 ? `The juice kart, done up for you. ${L.p}` : L.p,
+      !B && id !== me1
         ? btn(has ? `Waits for ${L.who}` : `For ${L.who}`, () => {}, false)
         : has
-          ? btn(
-              worn ? 'Take it all off again' : 'Put it back on',
-              () => {
-                s.plain = worn ? 1 : 0;
-                snd.clunk(0.7);
-                kart.fresh();
-                redo();
-              },
-              true,
-              !worn
-            )
+          ? btn(now === id ? 'You drive this' : 'Drive this one', () => (takeKart(id), redo()), now !== id)
           : btn(
-              `${COSTK} scrap`,
+              `${cost} scrap`,
               () => {
-                if (junk.state().scrap < COSTK || ginger.has(id)) return;
-                pay(COSTK);
+                if (junk.state().scrap < cost || ginger.has(id)) return;
+                pay(cost);
                 closePanel();
                 ginger.make(id);
                 store();
                 hud();
               },
-              bits >= COSTK
+              bits >= cost
             )
     );
+    if (B || id === me1) under(bars(kart.bars(id)));
   }
-  for (const [id, n, how, cost] of RIGS) {
-    const has = ginger.rig(id);
-    row(
-      n,
-      how,
-      btn(
-        has ? (isOff(id) ? 'Put it on' : 'Take it off') : `${cost} scrap`,
-        () => {
-          if (ginger.rig(id)) {
-            flipOff(id);
-            return redo();
-          }
-          if (junk.state().scrap < cost) return;
-          pay(cost);
-          ginger.bolt(id);
-          kart.fresh();
-          redo();
-        },
-        has || bits >= cost,
-        has ? isOff(id) : bits >= cost
-      )
-    );
+  box.append(el('h3', 'wg', 'Parts'), el('p', 'sm', 'They fit every kart. One in each place.'));
+  for (const [slot, title, L] of SLOTS) {
+    box.append(el('h4', 'ks', title));
+    for (const [id, n0, how0, cost0] of L) {
+      const old = JUNK.find(q => q[0] === id) || RIGS.find(q => q[0] === id),
+        [, n, how, cost] = n0 ? [id, n0, how0, cost0] : old,
+        own = () => junk.has(id) || ginger.rig(id) || ginger.gear(id),
+        has = own(),
+        on = has && !isOff(id);
+      row(
+        n,
+        how,
+        btn(
+          has ? (on ? 'Take it off' : 'Put it on') : `${cost} scrap`,
+          () => {
+            if (own()) flipOff(id);
+            else {
+              if (junk.state().scrap < cost) return;
+              pay(cost);
+              if (JUNK.includes(old)) junk.state().junk.push(id);
+              ginger.bolt(id);
+              alone(id);
+              kart.fresh();
+            }
+            ginger.bring();
+            redo();
+          },
+          has || bits >= cost,
+          has ? !on : bits >= cost
+        )
+      );
+      if (deal(id)) under(el('p', 'sm', deal(id)));
+    }
   }
-  forSale('kart', row, btn, redo);
   $('#plr').replaceChildren(btn('Back to the yard', closePanel, true));
+  if (!stand && ginger.bring()) stand = { t: 0 };
   if (panel !== 'play') open('play');
   $('#play').classList.add('side');
 }
@@ -2621,6 +2731,7 @@ const OWN = 'enola3d-own',
     G.told.caught = G.told.call = 1;
   },
   QUESTS = [
+    ['Everything in the First Camp', () => camp1.all()],
     ['Light every lantern', lampsOn],
     [
       'Wake the antenna',
@@ -2773,6 +2884,9 @@ const mods0 = {
         ['The scales', V(84, 3, 62), V(92, 8, 67.5)],
         ['The path to Ripio', V(44, 2.6, -29.8), V(68, 2, -34)],
         ['The Ripio sign', V(168, 2.6, -47), V(186.5, 5, -46.4)],
+        ['The First Camp', V(62, 3, -86), V(66, 2, -104)],
+        ['The First Camp\u2019s big fire', V(105, 3, -117), V(105, 1, -124)],
+        ['The lamp line', V(104, 3, -141), V(98, 7, -148)],
         ['Ripio', V(199, 3, -46.4), V(240, 3, -46)],
         ['The junk store', V(0, 0, 0), V(1, 0, 0), 'junk'],
         ['The kart race', V(0, 0, 0), V(1, 0, 0), 'kart'],
@@ -2796,7 +2910,19 @@ const mods0 = {
         p = V(a.x, 2, a.z);
         look = V(q.x, 2, q.z);
       }
-      if (p.x > 130 && !rip.ready) {
+      if (p.z < -80 && p.x < 168 && !first.ready) {
+        closePanel();
+        say('Lighting the lamps of the First Camp. One moment.', 30);
+        try {
+          await new Promise(r => setTimeout(r, 60));
+          first.hurry();
+          await first.load(true);
+        } catch {
+          say('The First Camp could not be built. Try again.', 5);
+          return;
+        }
+        toastT = 0;
+      } else if ((p.x > 168 || (p.x > 130 && p.z > -80)) && !rip.ready) {
         closePanel();
         say('Putting the junkyard together. One moment.', 30);
         try {
@@ -2862,7 +2988,7 @@ const mods0 = {
           ? mods0.go(V(251, 2.4, -109.5), V(250.6, 2.5, -118), 0)
           : mods0.go(V(242, 2.4, -46.8), V(242, 2, -52.2), 0)
     },
-    extras: () => extras.menu,
+    extras: () => [...extras.menu, ...camp1.menu()],
     tinker: {
       shop: () => showBench(),
       all: () => {
@@ -2881,6 +3007,9 @@ const mods0 = {
         const s = ginger.st();
         s.karts = ['cat', 'fox', 'gas', 'wisp'];
         s.rigs = RIGS.map(r => r[0]);
+        s.bodies = Object.keys(BODIES);
+        s.gear = SLOTS.flatMap(q => q[2].filter(p => p[1]).map(p => p[0]));
+        for (const [, , L] of SLOTS) alone(L[junk.has(L[0][0]) || !L[1] ? 0 : 1][0]);
         s.plain = 0;
         kart.fresh();
         store();
@@ -3337,17 +3466,20 @@ function hud() {
     `<b class="${G.done ? 'on' : ''}" style="--f:${G.ant / ANT}"></b>`;
   $('#dots').setAttribute('aria-label', `${litN()} of 8 lanterns lit. Antenna ${G.done ? 'lit' : 'dark'}.`);
   const coldF = fires.out();
-  $('#goal').textContent = relics.inside(me.p)
-    ? `Relics: ${G.seen.length} of ${relics.list.length}`
-    : coldF.length && !fort.inside(me.p)
-      ? `Relight the fire at ${coldF[0].n}`
-      : fort.inside(me.p) && !G.fortOn
-        ? `Crew fort: ${fort.count()} of 5 lights`
-        : G.done
-          ? `Memories ${G.read.length} of ${mems.length}, keepsakes ${G.kept.length} of ${keeps.length}, stars ${play.stars()}`
-          : G.wake
-            ? `Antenna: ${G.ant} of ${ANT}`
-            : `Lanterns lit: ${litN()} of 8`;
+  $('#goal').textContent =
+    first.ready && first.inside(me.p)
+      ? camp1.goal()
+      : relics.inside(me.p)
+        ? `Relics: ${G.seen.length} of ${relics.list.length}`
+        : coldF.length && !fort.inside(me.p)
+          ? `Relight the fire at ${coldF[0].n}`
+          : fort.inside(me.p) && !G.fortOn
+            ? `Crew fort: ${fort.count()} of 5 lights`
+            : G.done
+              ? `Memories ${G.read.length} of ${mems.length}, keepsakes ${G.kept.length} of ${keeps.length}, stars ${play.stars()}`
+              : G.wake
+                ? `Antenna: ${G.ant} of ${ANT}`
+                : `Lanterns lit: ${litN()} of 8`;
   $('#plb2').hidden = !G.done;
   $('#blink').textContent = G.wake && !(play.run && /dare|forty/.test(play.run.kind)) ? 'Call' : 'Blink';
 }
@@ -3357,6 +3489,7 @@ function closePanel() {
   if (tour) {
     tour = null;
   }
+  stand = null;
   if (fit) {
     fit = null;
   }
@@ -3444,7 +3577,7 @@ function showRelic(o) {
   if (fresh && G.seen.length === relics.list.length)
     later = { t: 0.1, f: () => say('You have stood under every relic.', 7) };
 }
-function showLore(L, n, m) {
+function showLore(L, n, m, place = 'Ripio') {
   $('#mt').textContent = L[1];
   $('#ml').replaceChildren(
     ...[...L[2], L[3]].map((t, i, a) => {
@@ -3454,7 +3587,7 @@ function showLore(L, n, m) {
       return p;
     })
   );
-  $('#mc').textContent = `Ripio ${n} of ${m}`;
+  $('#mc').textContent = `${place} ${n} of ${m}`;
   open('mem');
   $('#mem').classList.add('low');
   hud();
@@ -3513,6 +3646,24 @@ $('#yes').onclick = () => {
   closePanel();
   intro();
 };
+// where you are and which way you look
+function mapMe(x, P, s = 1) {
+  const [a, b] = P(me.p);
+  x.translate(a, b);
+  x.rotate(-me.yaw);
+  x.scale(s, s);
+  x.beginPath();
+  x.moveTo(0, -17);
+  x.lineTo(11, 12);
+  x.lineTo(0, 6);
+  x.lineTo(-11, 12);
+  x.closePath();
+  x.fillStyle = '#fff';
+  x.strokeStyle = '#10181c';
+  x.lineWidth = 4;
+  x.stroke();
+  x.fill();
+}
 function ripMap() {
   const c = $('#mapc'),
     x = c.getContext('2d');
@@ -3562,27 +3713,13 @@ function ripMap() {
     );
   if (kart.at.x > 180) disc(kart.at, 11, '#3f9a94', '#efe4cd');
   disc(rq.climb, 12, rq.climb.done ? '#ffcf7a' : '#8a6a3a', '#efe4cd');
-  {
-    const [a, b] = P(me.p);
-    x.translate(a, b);
-    x.rotate(-me.yaw);
-    x.beginPath();
-    x.moveTo(0, -17);
-    x.lineTo(11, 12);
-    x.lineTo(0, 6);
-    x.lineTo(-11, 12);
-    x.closePath();
-    x.fillStyle = '#fff';
-    x.strokeStyle = '#10181c';
-    x.lineWidth = 4;
-    x.stroke();
-    x.fill();
-  }
+  mapMe(x, P);
   x.restore();
 }
 function toggleMap() {
   if (panel === 'map') return closePanel();
   open('map');
+  if (camp1.map($('#mapc'), $('#mapc').getContext('2d'), P => mapMe($('#mapc').getContext('2d'), P, 1.15))) return;
   if (rip.ready && me.p.x > 120) return ripMap();
   const c = $('#mapc'),
     x = c.getContext('2d'),
@@ -3728,6 +3865,32 @@ function toggleMap() {
     x.fillRect(a - 7, b, 14, 9);
   }
   {
+    const e = { x: 56, z: -44 },
+      [a, b] = P(e);
+    x.save();
+    x.font = '800 30px system-ui,sans-serif';
+    const w = x.measureText('First Camp').width;
+    x.shadowColor = 'rgba(0,0,0,.5)';
+    x.shadowBlur = 14;
+    x.fillStyle = '#3f8f88';
+    x.beginPath();
+    x.roundRect(a - 8, b - 26, w + 74, 52, 26);
+    x.fill();
+    x.shadowBlur = 0;
+    x.fillStyle = x.strokeStyle = '#fff6e6';
+    x.fillText('First Camp', a + 14, b + 11);
+    x.lineWidth = 5;
+    x.lineCap = x.lineJoin = 'round';
+    x.beginPath();
+    x.moveTo(a + w + 40, b + 12);
+    x.lineTo(a + w + 40, b - 12);
+    x.moveTo(a + w + 30, b - 2);
+    x.lineTo(a + w + 40, b - 12);
+    x.lineTo(a + w + 50, b - 2);
+    x.stroke();
+    x.restore();
+  }
+  {
     const e = { x: 47, z: -29.8 },
       [a, b] = P(e);
     x.save();
@@ -3758,7 +3921,7 @@ function toggleMap() {
     for (const q of kart.spots) if (q.x < 150 && !q.out) disc(q, 6, '#3f9a94', '#efe4cd');
     if (K.x < 130) disc(K, 10, '#3f9a94', '#efe4cd');
   }
-  for (const c of climbs) if (c.x < 150) disc(c, 11, c.done ? '#ffcf7a' : '#8a6a3a', '#efe4cd');
+  for (const c of climbs) if (c.x < 150 && c.z > -75) disc(c, 11, c.done ? '#ffcf7a' : '#8a6a3a', '#efe4cd');
   if (vanish.here) disc(TOWER, 11, '#c9a4ff', '#ff7cc4');
   disc(stall.spot, 9, '#ff8fb8', '#fff0d8');
   for (const s of radio.spots) if (G.tins?.includes(s.i)) disc(s.p, 5, '#8f74c9', '#efe4cd');
@@ -4012,7 +4175,10 @@ const light = (i, p, r, c, k) => {
   U.C.value[i].copy(c).multiplyScalar(k);
 };
 
-const TEAL = ['#0d2b31', '#2c5660', '#5d757c']
+const SNOW = ['#8fa9b8', '#a9bfca', '#dbe9f2']
+    .map(c => new THREE.Color(c))
+    .concat(new THREE.Color().setRGB(1.9, 2.3, 2.9)),
+  TEAL = ['#0d2b31', '#2c5660', '#5d757c']
     .map(c => new THREE.Color(c))
     .concat(new THREE.Color().setRGB(0.03, 0.12, 0.125), new THREE.Color().setRGB(0.008, 0.04, 0.05)),
   BL = {
@@ -4108,15 +4274,19 @@ function step(dt) {
       (stall.is('tube') && W.heightAt(me.p.x, me.p.z) < -0.35 && me.p.y < 2.2 ? 1.6 : 1) *
       (!onFoot && stall.is('propeller') ? 1.25 : 1) *
       (nights.has('run') ? 1.45 : 1) *
+      (onFoot && camp1.has('mustard') ? 1.25 : 1) *
+      (!onFoot && camp1.has('chili') ? 1.33 : 1) *
       (me.rush > 0 ? 1 + 0.45 * Math.min(1, (me.rush = Math.max(0, me.rush - dt))) : 1) *
       (onFoot
-        ? ((me.jog = push > 0.1 ? Math.min(1, (me.jog || 0) + dt / 1.4) : 0),
+        ? ((me.jog = push > 0.1 ? Math.min(1, (me.jog || 0) + dt / (stall.is('scarf') ? 0.2 : 1.4)) : 0),
           play.run
             ? 8.6
             : (3.4 + 3.4 * me.jog * me.jog * (3 - 2 * me.jog)) *
               (1 - kids.st.wade * (stall.is('snout') || stall.is('welly') ? 0 : 0.8))) /
-          (1 + kids.hop.slope * 0.75)
+          (1 + (stall.is('foxy') ? 0 : kids.hop.slope * 0.75))
         : 1);
+  me.ix = ix;
+  me.iz = iz;
   tmp.set((ix * cy + iz * sy) * SP, iy * SP * 0.68, (-ix * sy + iz * cy) * SP);
   // a course seen from the side is played flat: left, right and up. Nobody can wander off into the depth of it
   const lane = climbs.find(c => c.lane !== undefined && c.lane !== null)?.lane;
@@ -4183,10 +4353,22 @@ function step(dt) {
       );
       hud();
     }
+    EDGE.first = first.ready;
     let held = true;
     // fetched early and quietly: a computer does it while you find your feet, a phone when you turn towards the path
-    if (go && rip.state === 0 && (touch || Q.slow ? (me.p.x > 20 && me.p.z < 20) || kart.on : T - beganT > 4))
+    if (
+      go &&
+      rip.state === 0 &&
+      first.state !== 1 &&
+      (touch || Q.slow ? (me.p.x > 20 && me.p.z < 20) || kart.on : T - beganT > 4)
+    )
       rip.load();
+    // the First Camp when you turn towards its paths, and never both at once
+    if (go && first.state === 0 && rip.state !== 1 && me.p.x > 50 && me.p.z < -20 && me.p.x < 175) first.load();
+    if (first.state === 1 && me.p.z < -56 && me.p.x < 130) {
+      first.hurry();
+      if (go) once('firstwait', 'Mist between the trees. Behind it somebody is lighting lamps.', 5);
+    }
     if (rip.state === 1 && me.p.x > 126) {
       rip.hurry();
       if (go && me.p.x > 134) once('ripwait', 'The mist is thick here. Something big is waking up behind it.', 5);
@@ -4198,7 +4380,8 @@ function step(dt) {
       mods.M.ghost &&
       !shut &&
       (Math.hypot(me.p.x - 10, me.p.z - 20) < 135 ||
-        (rip.ready && me.p.x > 54 && me.p.x < 335 && Math.abs(me.p.z + 55) < 95))
+        (rip.ready && me.p.x > 54 && me.p.x < 335 && Math.abs(me.p.z + 55) < 95) ||
+        (first.ready && me.p.x > 46 && me.p.x < 164 && me.p.z < -30 && me.p.z > -190))
     )
       held = false;
     if (held && hold(me.p, me.v, dt, EDGE) && go) once('edge', 'Past here the forest is dark.');
@@ -4366,6 +4549,8 @@ function step(dt) {
   tinker.tick(dt, T, go);
   nights.tick(dt, T, go);
   extras.tick(dt, T, go);
+  first.tick(dt);
+  camp1.tick(dt, T, go);
   chat.tick(dt, T, go);
   ripSign.tick(dt, T, cam.position);
   radio.tick(dt, T, go);
@@ -4393,7 +4578,7 @@ function step(dt) {
                 ? `Climb: ${house.clock.toFixed(1)} s`
                 : climbs.some(c => c.clock !== null)
                   ? `Climb: ${climbs.find(c => c.clock !== null).clock.toFixed(1)} s`
-                  : '';
+                  : camp1.clock;
     if (s !== berryT) $('#berry').textContent = berryT = s;
   }
   {
@@ -4700,6 +4885,7 @@ function step(dt) {
       tinker.see(see);
       nights.see(see);
       extras.see(see);
+      camp1.see(see);
     }
     if (!play.run) chat.see(see);
     see(stall.spot, 3, 0, { x: showWear, say: 'Look at the masks', p: stall.spot });
@@ -4719,10 +4905,12 @@ function step(dt) {
       };
   }
   if (radio.digging) focus = null;
+  if (camp1.on) focus = go ? camp1.action() : null;
   if (kart.on) focus = go ? kart.action() : null;
   else if (cab.on) focus = go ? cab.action() : null;
   else if (fishing.on) focus = { x: () => {}, say: fishing.label, p: me.p };
-  else if (!focus && fishing.water && go && !play.run) focus = { x: () => fishing.cast(), say: 'Cast a line', p: me.p };
+  else if (!focus && !camp1.on && fishing.water && go && !play.run)
+    focus = { x: () => fishing.cast(), say: 'Cast a line', p: me.p };
   if (giving) {
     giveT -= dt;
     const out = fly.length,
@@ -4887,6 +5075,14 @@ function step(dt) {
     }
   }
   const thick = dk > 0.02 ? 1 : mods.sky(dt, renderer);
+  if (camp1.snow > 0) {
+    // somebody shook the globe: the whole world goes white
+    const q = camp1.snow * (1 - look46) * 0.75;
+    U.fogC.value.lerp(SNOW[0], q);
+    U.sky.value.lerp(SNOW[1], q);
+    U.moonC.value.lerp(SNOW[2], q * 0.7);
+    U.gnd.value.lerp(SNOW[3], q);
+  }
   play.glow(mine);
   const fg = playing ? 0.029 - Math.min(n, 15) * 0.0006 - wk * 0.004 + dk * 0.008 : 0.013;
   U.fogD.value += (fg * thick * mods.M.fog * (1 - 0.62 * house.high) - U.fogD.value) * damp(0.8, dt);
@@ -4961,6 +5157,7 @@ function step(dt) {
     light(13, tmp.copy(fb.p).setY(fb.p.y + 0.5), 14, warm, glowOf(fb));
   else light(13, tmp.set(van.x, van.y + 2, van.z + 3), 11, warm, wk * 0.7);
   rq.light(light, cam.position, T);
+  camp1.light(light, cam.position, T);
   // draw the small lights
   pn = 0;
   dotK = 1 - 0.88 * dk;
@@ -5081,6 +5278,7 @@ function step(dt) {
   tinker.draw(dot, T, cam.position);
   nights.draw(dot, T, cam.position);
   extras.draw(dot, T, cam.position);
+  camp1.draw(dot, T, cam.position);
   if (stall.is('goggles'))
     for (const b of junk.bits)
       if (b.t <= 0) {
@@ -5124,7 +5322,8 @@ function step(dt) {
   tinker.show(dt, T, cam.position);
   nights.show(dt, T, cam.position);
   extras.show(dt, T, cam.position);
-  kids.seat = kart.on ? kart.seat(seatO) : cab.seat();
+  camp1.show(dt, T, cam.position);
+  kids.seat = kart.on ? kart.seat(seatO) : cab.seat() || camp1.seat;
   {
     const w = kart.on && !calmMotion ? kart.rush : 0,
       was = wideK;
@@ -5266,6 +5465,24 @@ function step(dt) {
     }
     U.near.value = 0.3;
     gaze.pose('fit', tmp, gaze.look(tmp, t2, gq), 1.4, dt);
+  } else if (stand) {
+    // while you choose, you look at your kart and not at the back of your own head
+    stand.t += dt;
+    const a = 0.3 + (calmMotion ? 0 : Math.sin(stand.t * 0.35) * 0.65),
+      tall = innerWidth < innerHeight,
+      r = tall ? 7.2 : 5.2,
+      p = kart.at;
+    tmp.set(p.x + Math.sin(a) * r, p.y + (tall ? 3 : 2), p.z + Math.cos(a) * r);
+    t2.copy(p).setY(p.y + (tall ? -0.9 : 0.95));
+    if (!tall) {
+      t2.x -= Math.cos(a) * 1.25;
+      t2.z += Math.sin(a) * 1.25;
+    }
+    U.near.value = 0.3;
+    gaze.pose('stand', tmp, gaze.look(tmp, t2, gq), 1.6, dt);
+    U.me.value.copy(p).setY(p.y + 3.4);
+    body.visible = body.visible && stand.t < 0.4;
+    pts.visible = true;
   } else if (tour) {
     // back away from the pile, then drift all the way round it
     tour.t += dt;
@@ -5299,7 +5516,7 @@ function step(dt) {
     gaze.pose(own ? 'game' : drv ? 'cab' : 'me', c.p, gaze.look(c.p, c.l, gq), T - beganT < 0.2 ? 2.4 : 1.4, dt);
   }
   if (stash) stash.update(cam.position);
-  rip.show(cam.position);
+  rip.show(cam.position, first.show(cam.position));
   wisp.visible = body.visible;
   if (!body.visible) kids.hide();
   if (jolt > 0.01 && !calmMotion) {
@@ -5534,21 +5751,22 @@ $('#view').addEventListener('webglcontextrestored', () => {
   if (playing) store();
   location.reload();
 });
-// left off on the way to Ripio, or in it: all of it is built before you open your eyes, and you wake up on that very spot
-if (left.p && left.p.x > 54 && left.p.z < 20) {
+// left off on the way to Ripio or to the First Camp, or in one of them: all of it is built before you open your eyes, and you wake up on that very spot
+const inFirst = left.p && left.p.z < -48 && left.p.x > 40 && left.p.x < (left.p.z < -80 ? 168 : 130);
+if (left.p && (inFirst || (left.p.x > 54 && left.p.z < 20))) {
   try {
     let done = false;
-    const job = rip.load(true).then(() => (done = true));
+    const job = (inFirst ? first : rip).load(true).then(() => (done = true));
     while (!done) {
       await Promise.race([job, new Promise(r => setTimeout(r, 120))]);
       bite = 0;
-      await tick(0.985, 'Putting the junkyard together');
+      await tick(0.985, inFirst ? 'Lighting the lamps of the First Camp' : 'Putting the junkyard together');
     }
-    rip.rush = true;
-    for (let i = 0; i < 40 && !(kart.built && i > 12); i++) {
+    rip.rush = !inFirst;
+    for (let i = 0; i < 40 && !((inFirst || kart.built) && i > 12); i++) {
       step(0.016);
       bite = 0;
-      await tick(0.965, 'Waking Ripio up');
+      await tick(0.965, inFirst ? 'Blowing on the embers' : 'Waking Ripio up');
     }
   } catch {}
   rip.rush = false;
@@ -5605,6 +5823,9 @@ if (/[?&]debug/.test(location.search) && /[?&]ripio/.test(location.search))
   }, 1500);
 if (new URLSearchParams(location.search).has('debug'))
   window.ENOLA = {
+    first,
+    camp1,
+    LANES1,
     extras,
     tinker,
     nights,
