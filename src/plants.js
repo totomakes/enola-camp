@@ -1518,26 +1518,47 @@ const stump = (r, h, c) => b => {
 };
 const rootStump = b => {
   const T = '#5f463b';
-  for (const [x, z, y, r] of [
-    [0, 0, 2.7, 0.3],
-    [0.22, 0.1, 2.0, 0.28],
-    [-0.24, 0.05, 1.8, 0.28],
-    [0.02, -0.24, 2.2, 0.26],
-    [0.1, 0.25, 1.5, 0.25]
-  ])
-    limb(
-      b,
-      [
-        [x * 1.6, 0.2, z * 1.6],
-        [x * 1.1, 1.0, z * 1.1],
-        [x * 1.5 - z * 0.5 + 0.06, 1 + (y - 1) * 0.62, z * 1.5 + x * 0.5],
-        [x * 1.2 - z * 1.3 - 0.07, y, z * 1.2 + x * 1.3 + 0.05]
-      ],
-      r * 0.95,
-      0.018,
-      T,
-      6
-    );
+  // what is left of the trunk: a shell torn along the grain. Steep straight splinters, bark outside, pale wood inside
+  const mix = (a, c, t) => a + (c - a) * t,
+    N = 24,
+    H = [
+      2.7, 2.35, 1.5, 1.72, 1.12, 1.3, 2.0, 1.85, 1.2, 1.05, 1.42, 1.1, 1.62, 2.2, 1.95, 1.34, 1.06, 1.25, 1.8, 1.5
+    ].concat([1.08, 1.66, 1.3, 2.05]),
+    wall = (i, y, q) => {
+      const a = ((i + 0.16 * Math.sin(i * 7.3)) / N) * TAU,
+        r =
+          (0.6 - 0.17 * Math.min(1, Math.max(0, (y - 0.4) / 0.85)) - Math.max(0, y - 1.25) * 0.1) *
+            (1 + 0.1 * Math.sin(i * 2.7)) -
+          q;
+      return [Math.cos(a) * r, y, Math.sin(a) * r];
+    },
+    bark = [],
+    wood = [];
+  for (let i = 0; i < N; i++) {
+    const h = H[i],
+      g = H[(i + 1) % N],
+      up = (f, t) =>
+        [
+          [0.35, 0.35],
+          [1, 1],
+          [mix(1, h, 0.55), mix(1, g, 0.55)],
+          [h, g]
+        ][t][f];
+    for (let t = 0; t < 3; t++) {
+      const thin = [0.14, 0.13, 0.09, 0.025],
+        P = (f, k, inside) => wall(i + f, up(f, k), inside ? thin[k] : 0);
+      bark.push(...P(0, t), ...P(0, t + 1), ...P(1, t + 1), ...P(0, t), ...P(1, t + 1), ...P(1, t));
+      if (t)
+        wood.push(...P(0, t, 1), ...P(1, t + 1, 1), ...P(0, t + 1, 1), ...P(0, t, 1), ...P(1, t, 1), ...P(1, t + 1, 1));
+    }
+    const A = wall(i, h, 0),
+      B = wall(i + 1, g, 0),
+      C = wall(i + 1, g, 0.025),
+      D = wall(i, h, 0.025);
+    wood.push(...A, ...D, ...C, ...A, ...C, ...B);
+  }
+  made(b, MT.BARK, () => raw(b, bark, T, { vary: 0.1 }));
+  made(b, MT.WOOD, () => raw(b, wood, '#a87d55', { vary: 0.16 }));
   made(b, MT.BARK, () => b.cyl(0.36, 0.72, 1.15, T, 0, 0.38, 0, [0, 0, 0], { seg: 9 }));
   // where it broke off: pale splinters between the standing pieces
   made(b, MT.WOOD, () => {
