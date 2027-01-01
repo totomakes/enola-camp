@@ -29,7 +29,8 @@ const fits = g =>
   });
 
 // stops for breath now and then. Gives back how many bytes it saved
-export function* weld(g) {
+// read: somebody still looks at the places afterwards, so our copy stays until the area lets go of it
+export function* weld(g, read) {
   if (typeof Float16Array === 'undefined' || !fits(g)) return 0;
   const [P, N, C, F, L] = NAMES.map(n => g.attributes[n].array),
     n = P.length / 3;
@@ -122,11 +123,19 @@ export function* weld(g) {
     now = all.reduce((a, q) => a + q.array.byteLength, 0);
   // once the graphics chip has its copy, ours can go
   for (const a of all)
-    a.onUpload(function () {
-      this.array = new this.array.constructor(0);
-    });
+    if (!read || (a !== g.attributes.position && a !== g.attributes.fx && a !== g.index))
+      a.onUpload(function () {
+        this.array = new this.array.constructor(0);
+      });
   return was - now;
 }
+// all at once, for shapes that are small or made behind a curtain
+export const weldNow = (g, read) => {
+  const job = weld(g, read);
+  let r;
+  while (!(r = job.next()).done);
+  return r.value;
+};
 // every shape under root, with pictures drawn in between
 export async function weldAll(root, rest, budget = 6) {
   const seen = new Set();

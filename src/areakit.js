@@ -1,5 +1,6 @@
 // What every far place needs to be put together while you walk towards it: many copies of one shape, walls that turn with the thing, ground in strips, and shadows of its own. The First Camp is built with it, the same way as Ripio.
 import * as THREE from 'three';
+import { weldNow } from './weld.js';
 import { Build, KIND } from './models.js';
 import { YARD } from './yard.js';
 import { litMat, pack, U } from './world.js';
@@ -136,6 +137,7 @@ export function areaKit({ scene, W, small, pre, shelves, shapes = {}, on }) {
   // a shape nobody reads again: phones drop their own copy as soon as the graphics chip has it
   const spare = g => {
     if (!small) return;
+    weldNow(g);
     thinner(g);
     for (const n of ['position', 'fx']) {
       const a = g.attributes[n];
@@ -232,6 +234,7 @@ export function areaKit({ scene, W, small, pre, shelves, shapes = {}, on }) {
       if (A.col.length || o.up) shelves.push([q, key]);
       stand.push({ k, ...q });
     }
+    if (small) for (const g of [A.g, two && F.g]) if (g) info.saved = (info.saved || 0) + weldNow(g, true);
     thinner(A.g, two ? F.g : null);
   }
   // one empty triangle of each material, so that they can be compiled before the first thing stands

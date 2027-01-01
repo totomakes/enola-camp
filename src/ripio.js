@@ -1,5 +1,6 @@
 // Ripio, the junkyard at the end of the woods path. Nothing of it is made until you walk towards it; then it is put together a piece at a time while you walk.
 import * as THREE from 'three';
+import { weldNow } from './weld.js';
 import { Build, KIND, rng } from './models.js';
 import { YARD } from './yard.js';
 import { litMat, letGo, pack, U } from './world.js';
@@ -125,6 +126,7 @@ export function makeRipio(X) {
   // a shape nobody reads again: phones drop their own copy as soon as the graphics chip has it
   const spare = g => {
     if (!small) return;
+    weldNow(g);
     thinner(g);
     for (const n of ['position', 'fx']) {
       const a = g.attributes[n];
@@ -221,6 +223,7 @@ export function makeRipio(X) {
       if (A.col.length || o.up) W.shelves2.push([q, key]);
       stand.push({ k, ...q });
     }
+    if (small) for (const g of [A.g, two && F.g]) if (g) info.saved = (info.saved || 0) + weldNow(g, true);
     thinner(A.g, two ? F.g : null);
   }
   async function build() {
