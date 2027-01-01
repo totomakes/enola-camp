@@ -1282,7 +1282,8 @@ export function makeTinker(X, rip, junk, finds) {
     },
     map(x, Q) {
       if (!bus) return;
-      const [a, b] = Q({ x: C.x, z: C.z });
+      const [u, b] = Q({ x: C.x, z: C.z }),
+        a = Math.max(u, 24 - (x.canvas.width - x.canvas.height) / 2); // the bus often stands just off the map
       x.fillStyle = '#f0c04a';
       x.strokeStyle = '#2b1a10';
       x.lineWidth = 3;

@@ -1,6 +1,6 @@
 // What there is to do in Ripio: six numbered barrels that only burn in order, a radio tower that answers when they do, a crane that takes you for scrap, and everything people left lying about.
 import * as THREE from 'three';
-import { BULBS, WIRES, TINT } from './streets.js';
+import { BULBS, WIRES, TINT, LANES, SQUARES, HW } from './streets.js';
 import { Build } from './models.js';
 import { makeClimb } from './climb.js';
 import { flame, flameMat } from './fire.js';
@@ -1726,6 +1726,20 @@ export function makeRipQuest(X, rip) {
       );
       x.fillStyle = 'rgba(8,16,20,.25)';
       x.fillRect(0, 0, w, w);
+      // the streets, as pale as they are on the ground
+      x.strokeStyle = x.fillStyle = '#b59a72';
+      x.lineWidth = ((2 * HW) / RIP.s) * q;
+      x.lineCap = x.lineJoin = 'round';
+      for (const l of LANES) {
+        x.beginPath();
+        for (const [u, v] of l) x.lineTo(...P({ x: u, z: v }));
+        x.stroke();
+      }
+      for (const [u, v, r] of SQUARES) {
+        x.beginPath();
+        x.arc(...P({ x: u, z: v }), (r / RIP.s) * q, 0, 7);
+        x.fill();
+      }
       for (const o of stand2()) {
         const big = /warehouse/.test(o.k)
             ? 2.8

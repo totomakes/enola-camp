@@ -42,7 +42,9 @@ The 18 keepsakes are 3D models from Fort Gotten, reduced in size for the web and
 - **Fix the bus that never ran.** It stands by the path just before Ripio, missing a wheel, a battery and something to steer with. Make the three parts from scrap at the workbench across from Ginger's garage, fit them, and ride on the roof between six stops, from camp to the junk pit. Ring for it at any stop.
 - **Build a dog.** The same workbench turns scrap into Tofu, a dog made of tins. It follows you, sits when you stop and can be petted. Give it a nose and it leads you to lost suitcases; give it a basket and it fetches scrap in Ripio.
 - **Dress up.** Twenty-eight things to wear in six places on the body, and every one changes how you play. What you add to the slingshot shows on the slingshot.
-- **Shop at the junk stores.** Pick up scrap round Ripio, sell it for bottle caps, and buy tyres, mango concentrate, a goat horn, bolts or tape. Each one changes how you drive or fight.
+- **Shop round Ripio.** Every place sells its own things. The junk store buys scrap and points you to lost things, Packs has what you wear on your back, Slings is all about the slingshot, the mango stand mixes four drinks, and Ginger sells kart parts.
+- **Sleep in Ripio.** A yellow container with a bedroom upstairs, three tents and a hammock stand round a square strung with bulbs. Lie down in any of the eight beds and you dream a memory.
+- **Find the lost records.** Six of them, each with its own tune for the pink record player, which makes the bulbs pulse. One hangs high above the mattresses: jump in time to reach it. Another is the prize for knocking down ten tins at Slings.
 - **Fight Chatarrón.** A giant cat made of junk sleeps in the pit past Ripio. Shoot the juice bottles that power it: it walks, then drives, then spins.
 - **Climb things, each in its own way.** Buruka's tower comes and goes, with planks that blink in and out. The clock stands open at the far end of the field: belts, wheels, half-cogs, pistons and swinging weights, and two gongs that stop time. The flip road hangs over the field, and its red and blue panels change places every time you jump. The gator crossing goes up the camp river on lilies that sink and on the backs of alligators, and one of them throws you over a footbridge. The scales stand by the crew fort: pans, an anvil, a jack and a long beam, all moved by your own weight. Each one leaves you something to wear.
 - **Use the slingshot.** Smash pots, hit painted eyes, and spend the bottle caps at the Burukatz machine or the mask stall. A mask you buy replaces your own and changes what you can do. The crown sits on top and draws caps to you.
@@ -133,10 +135,12 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md): how to start, where a new feature goes,
 | `src/ripsign.js` | The welcome sign over the road into Ripio, made of trash |
 | `src/ripkart.js` | The juice karts and the race |
 | `src/kartlooks.js`, `ginger.js` | The four karts and their parts, and Ginger's garage |
+| `src/streets.js`, `streets.json` | The pale streets that show where to walk, with their bulbs and signposts |
+| `src/bunks.js`, `nights.js` | Where the kids sleep, the dreams, the records, the mattresses, the tins and the drinks |
 | `src/trash.js`, `letters.js` | The track edges, loop and signs, built out of scrap |
 | `src/finds.js` | The lost suitcases |
 | `src/tinker.js` | The workbench, the bus and its stops, and the dog |
-| `src/junk.js` | Scrap, the junk stores and what they sell |
+| `src/junk.js` | Scrap, and what each shop sells for it |
 | `src/chatarron.js` | The junk giant and its three shapes |
 | `src/cars.js`, `yard.js` | The vehicles and everything else that stands in the junkyard |
 | `src/gaze.js` | How the camera turns: always eased, never a jump |
