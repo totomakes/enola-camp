@@ -23,6 +23,22 @@ const LINES = [
     [57, -31.2],
     [63, -33.4]
   ],
+  // off the path to Ripio, north to the First Camp: to its gate, and to its long trail
+  [
+    [63, -33.4],
+    [66, -36],
+    [64.6, -46],
+    [60, -58],
+    [58.6, -70],
+    [60.9, -81.6]
+  ],
+  [
+    [112, -39],
+    [111.4, -50],
+    [108.6, -60],
+    [108, -70],
+    [107.4, -81.6]
+  ],
   // from the van down the east shore to the tents and the bar
   [
     [41.4, -32.6],
@@ -117,7 +133,7 @@ const SPOTS = [
   [-29.4, -0.6, 2.1]
 ];
 const ENDS = [
-  [63, -33.4],
+  [112, -38],
   [52, 30],
   [-53, 9.4],
   [11.8, 57]
@@ -126,13 +142,15 @@ const ENDS = [
 export const POSTS = [
   { k: 'way-post-van', x: 43, z: -34.2, a: 0, s: 1 },
   { k: 'way-post-tents', x: 39.5, z: 7.5, a: 0, s: 1 },
-  { k: 'way-post-fire', x: -26.5, z: 0.3, a: 0, s: 1 }
+  { k: 'way-post-fire', x: -26.5, z: 0.3, a: 0, s: 1 },
+  { k: 'way-post-first', x: 62, z: -36.6, a: 0, s: 1 },
+  { k: 'way-post-first2', x: 115.4, z: -41.6, a: 0, s: 1 }
 ];
 const X0 = -62,
-  Z0 = -52,
+  Z0 = -84,
   ST = 0.5,
-  NX = 256,
-  NZ = 236;
+  NX = 360,
+  NZ = 300;
 let F = null;
 const field = () => {
   if (F) return F;
@@ -280,6 +298,18 @@ WAYKIND['way-post-fire'] = b =>
     ['BIG TREE', to(-1, 0.45), '#7fae4a'],
     ['OLD TOWER', to(-0.25, -1), '#f0b73c'],
     ['FLAG', to(1, -0.25), '#e0559a']
+  ]);
+WAYKIND['way-post-first'] = b =>
+  fingerPost(b, [
+    ['FIRST CAMP', to(0.1, -1), '#4fa7a0'],
+    ['RIPIO', to(1, -0.08), '#e2583e'],
+    ['ENOLA', to(-1, 0.3), '#7fae4a']
+  ]);
+WAYKIND['way-post-first2'] = b =>
+  fingerPost(b, [
+    ['FIRST CAMP', to(-0.1, -1), '#4fa7a0'],
+    ['RIPIO', to(1, 0), '#e2583e'],
+    ['ENOLA', to(-1, 0.1), '#7fae4a']
   ]);
 // a finger post: planks nailed to a trunk, each pointing at its place. arms: [word, which way in the world, colour]
 function fingerPost(b, arms, turn = 0) {

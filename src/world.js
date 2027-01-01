@@ -8,6 +8,7 @@ import { LOOK, SHADE, MT, CARD, TILE, small as weak, bakeShadows } from './look.
 import { S, KIND, Build, ON_WATER, LONG, rng } from './models.js';
 import { fortHeight, fortGround, outside, THINGS, EDGE, scar, FIRE, TOWER, POLES, HEAD, neck } from './fortmap.js';
 import { ripioHeight, ripioGround, wayOut, trail } from './ripiomap.js';
+import { firstHeight, firstGround, firstOut, firstBox, campOut } from './firstmap.js';
 import { offWay, wayHeight, inWay, layWays, wayLamps, POSTS } from './ways.js';
 import { meadow, treeHeight, treeGround, TREE, track, WIDE } from './treemap.js';
 import { relicHeight, relicGround, beyond, giantAt, path, REST, DEN, POOL } from './relicmap.js';
@@ -532,7 +533,10 @@ export async function makeWorld(scene, D, tick = () => {}) {
       (hash(i, j) * (1 - f) + hash(i + 1, j) * f) * (1 - g) + (hash(i, j + 1) * (1 - f) + hash(i + 1, j + 1) * f) * g
     );
   };
+  // the First Camp lays its own, finer ground over this one
+  const sunk = (x, z) => (z < -88 && x > 40 && x < 166 ? 0.5 * cl((1.5 - campOut(x, z)) / 3, 0, 1) : 0);
   const cell = (c, r) =>
+    (c >= N - 7 && wx(r) < -36 && firstGround(wx(c + 0.5), wx(r + 0.5), ns)) ||
     (c >= N - 3 && wx(r) < 8 && wayOut(wx(c + 0.5), wx(r + 0.5)) < 2 && ripioGround(wx(c + 0.5), wx(r + 0.5), ns)) ||
     (c >= N && fortGround(wx(c + 0.5), wx(r + 0.5), ns)) ||
     (c < 0 && track(wx(c + 0.5), wx(r + 0.5))[0] < 1.1 + ns(wx(c + 0.5) * 0.5, wx(r + 0.5) * 0.5) && 'd') ||
@@ -542,10 +546,15 @@ export async function makeWorld(scene, D, tick = () => {}) {
   const cellH = (c, r) => H[cell(c, r)] ?? 0.55 + hash(c, r) * 0.35;
   const pads = []; // level ground under everything that was built
   const heightAt = (x, z) => {
-    let h = wayHeight(
+    let h = firstHeight(
         x,
         z,
-        ripioHeight(x, z, treeHeight(x, z, relicHeight(x, z, fortHeight(x, z, rawHeight(x, z), ns), ns), ns), ns)
+        wayHeight(
+          x,
+          z,
+          ripioHeight(x, z, treeHeight(x, z, relicHeight(x, z, fortHeight(x, z, rawHeight(x, z), ns), ns), ns), ns)
+        ),
+        ns
       ),
       t = 0,
       sum = 0;
@@ -900,6 +909,7 @@ export async function makeWorld(scene, D, tick = () => {}) {
   ])
     wayT.push({ ...o, y: heightAt(o.x, o.z), f: 0, fort: 1 });
   fortT.push(...relicT);
+  for (let i = woods.length; i--;) if (firstOut(woods[i].x, woods[i].z) < 1.3) woods.splice(i, 1);
   for (const o of woods) o.far = 1;
   for (const o of items.concat(woods, fortT, wayT)) {
     const k = o.k + (o.far ? '^' : o.f ? '~' : '');
@@ -1632,11 +1642,11 @@ export async function makeWorld(scene, D, tick = () => {}) {
       f1 = FADE * Q.fade * 1.4,
       cut = Math.min(Q.far < 900 ? Q.far * 1.7 : 1e9, e.x > 120 ? 150 : 1e9);
     U.gone.value.set(cut * 0.72, cut, 0);
-    for (const { a, f, P, yard, to } of lods) {
+    for (const { a, f, P, yard, on, to } of lods) {
       const end = to ? Math.min(to, cut) : cut;
       let n = 0,
         m = 0;
-      if (yard ? e.x < 24 : e.x > 245) {
+      if (on ? !on(e) : yard ? e.x < 24 : e.x > 245) {
         a.visible = false;
         if (f) f.visible = false;
         continue;
@@ -1929,7 +1939,7 @@ export async function makeWorld(scene, D, tick = () => {}) {
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i),
       z = p.getZ(i);
-    p.setY(i, heightAt(x, z));
+    p.setY(i, heightAt(x, z) - sunk(x, z));
     const a = x / S + HALF + (ns(x * 0.5, z * 0.5) - 0.5) * 1.4,
       b = z / S + HALF + (ns(x * 0.5 + 7, z * 0.5 + 3) - 0.5) * 1.4;
     t1.copy(pal[cell(Math.floor(a), Math.floor(b))]);
@@ -2325,6 +2335,7 @@ export async function makeWorld(scene, D, tick = () => {}) {
   }
   // the highest firm thing below a point: { y, level }, or the ground
   const shelves2 = [],
+    shelves3 = [],
     key2 = {};
   const shelves = [];
   for (const key in by) {
@@ -2345,7 +2356,7 @@ export async function makeWorld(scene, D, tick = () => {}) {
   function below(x, y, z) {
     let h = heightAt(x, z),
       lv = 1;
-    for (const [o, key] of x > 130 ? shelves2 : shelves) {
+    for (const [o, key] of firstBox(x, z) ? shelves3 : x > 130 ? shelves2 : shelves) {
       const dx = x - o.x,
         dz = z - o.z;
       if (dx * dx + dz * dz > 400) continue;
@@ -2374,6 +2385,7 @@ export async function makeWorld(scene, D, tick = () => {}) {
     cut,
     ripGround: (x, z) => ripioGround(x, z, ns),
     shelves2,
+    shelves3,
     key2,
     tops,
     lods,

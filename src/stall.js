@@ -10,6 +10,30 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z),
   };
 // id, where it goes, name, what it does, caps
 export const WEAR = [
+  [
+    'foxy',
+    'mask',
+    'Fox mask',
+    'Foxes never noticed hills. Steep ground does not slow you down.',
+    0,
+    'In the First Camp, behind a green door'
+  ],
+  [
+    'cube',
+    'hat',
+    'Cube hat',
+    'It smiles, and it bounces. Land hard, and up you go again.',
+    0,
+    'In the First Camp: it takes eight cubes to make one'
+  ],
+  [
+    'scarf',
+    'neck',
+    'Ember\u2019s scarf',
+    'Warm legs. You run at full speed from the very first step.',
+    0,
+    'In the First Camp. Somebody knits by a cold fire'
+  ],
   ['stop', 'mask', 'Stop sign mask', 'Alligators do as they are told. None will come for you.', 30],
   ['yield', 'mask', 'Yield mask', 'Fireflies never bolt, however fast you run.', 25],
   ['way', 'mask', 'Arrow mask', 'Its arrow lights up and points at the closest thing you have not found.', 45],
@@ -959,6 +983,154 @@ export function makeStall(X) {
       b.mt = 7;
       b.box(0.22, 0.12, 0.012, '#f0c04a', -0.18, 0.22, 0.565, [0, -0.3, 0.2], { bevel: 0.004 });
     },
+    foxy(b) {
+      b.mt = 2;
+      const O = '#d9642c',
+        D = '#b04a1e',
+        C = '#f4e6cc',
+        K = '#2b1a16';
+      plate(
+        b,
+        face([
+          [-0.5, 0.52],
+          [-0.3, 0.3],
+          [0.3, 0.3],
+          [0.5, 0.52],
+          [0.52, 0.08],
+          [0.36, -0.22],
+          [0.1, -0.46],
+          [-0.1, -0.46],
+          [-0.36, -0.22],
+          [-0.52, 0.08]
+        ]),
+        0.05,
+        O
+      );
+      for (const s of [-1, 1]) {
+        // ears, cheeks and the dark round the eyes, each its own piece of carved wood
+        plate(
+          b,
+          face(
+            [
+              [s * 0.47, 0.46],
+              [s * 0.33, 0.31],
+              [s * 0.45, 0.24]
+            ].sort((a, c) => (s > 0 ? 1 : -1) * (a[0] - c[0]))
+          ),
+          0.02,
+          K,
+          0.05
+        );
+        plate(
+          b,
+          face(
+            [
+              [0.5, 0.06],
+              [0.35, -0.2],
+              [0.1, -0.44],
+              [0.08, -0.12],
+              [0.28, 0.0]
+            ].map(([x, y]) => [s * x, y])
+          ),
+          0.025,
+          C,
+          0.05
+        );
+        b.blob(0.1, K, s * 0.22, 0.1, 0.066, [1.15, 0.62, 0.3], { rough: 0, vary: 0 });
+        b.blob(0.06, '#ffc23c', s * 0.22, 0.1, 0.09, [1, 0.72, 0.4], { rough: 0, vary: 0, glow: 0.9 });
+        b.blob(0.03, K, s * 0.22, 0.1, 0.112, [0.5, 1.2, 0.4], { rough: 0, vary: 0 });
+        b.mt = 8;
+        for (const q of [-1, 0, 1])
+          b.beam([s * 0.13, -0.24 + q * 0.03, 0.2], [s * 0.42, -0.24 + q * 0.09, 0.16], 0.005, '#efe3cc', { seg: 5 });
+        b.mt = 2;
+      }
+      b.blob(0.17, O, 0, -0.14, 0.13, [0.85, 0.75, 1.35], { rough: 0.02 });
+      b.blob(0.13, C, 0, -0.24, 0.14, [1, 0.5, 1.4], { rough: 0.02 });
+      b.blob(0.058, K, 0, -0.1, 0.36, [1.1, 0.8, 0.8], { rough: 0, vary: 0 });
+      for (const [x, y, w] of [
+        [0, 0.22, 0.05],
+        [0, 0.14, 0.035]
+      ])
+        b.box(w, 0.06, 0.012, D, x, y, 0.056, [0, 0, 0.78], { bevel: 0.004 });
+    },
+    cube(b) {
+      b.mt = 1;
+      const C = '#eda9a4';
+      b.box(0.86, 0.72, 0.86, C, 0, 0.36, 0, [0, 0, 0], { bevel: 0.07, vary: 0.04 });
+      b.box(0.94, 0.07, 0.94, '#c97f7c', 0, 0.015, 0, [0, 0, 0], { bevel: 0.03 });
+      for (const s of [-1, 1]) {
+        b.blob(0.055, '#2b1a16', s * 0.17, 0.44, 0.43, [1, 1.35, 0.4], { rough: 0, vary: 0 });
+        b.blob(0.016, '#fff6e6', s * 0.17 + 0.015, 0.47, 0.452, [1, 1, 0.5], { rough: 0, vary: 0, glow: 0.6 });
+        b.blob(0.06, '#e0786f', s * 0.29, 0.32, 0.425, [1.2, 0.7, 0.2], { rough: 0, vary: 0 });
+      }
+      b.tube(
+        Array.from({ length: 9 }, (_, i) => {
+          const a = Math.PI * (1.15 + (0.7 * i) / 8);
+          return [Math.cos(a) * 0.12, 0.42 + Math.sin(a) * 0.12, 0.438];
+        }),
+        0.014,
+        0.014,
+        '#2b1a16'
+      );
+      // a window lit from inside, and a small flag on the roof
+      b.box(0.02, 0.26, 0.26, '#ffcf7a', 0.43, 0.4, 0, [0, 0, 0], { glow: 1.1, vary: 0 });
+      b.mt = 2;
+      for (const [y, z, h, w] of [
+        [0.4, 0, 0.28, 0.025],
+        [0.4, 0, 0.025, 0.28],
+        [0.54, 0, 0.03, 0.31],
+        [0.26, 0, 0.03, 0.31]
+      ])
+        b.box(0.035, h, w, '#8a5c40', 0.437, y, z, [0, 0, 0]);
+      b.cyl(0.014, 0.018, 0.34, '#8a5c40', -0.22, 0.88, -0.1, [0, 0, 0.08], { seg: 8 });
+      b.mt = 5;
+      b.box(0.2, 0.12, 0.012, '#3f8f88', -0.13, 0.98, -0.1, [0, 0.2, 0.05]);
+    },
+    scarf(b) {
+      b.mt = 5;
+      const C = ['#c8402f', '#f0b83a'],
+        P = [];
+      for (let i = 0; i <= 30; i++) {
+        const a = (i / 30) * TAU;
+        P.push([Math.sin(a) * 0.4, 0.17 - 0.1 * Math.cos(a) + Math.sin(a * 3) * 0.012, Math.cos(a) * 0.38 + 0.08]);
+      }
+      // two turns of thick wool, striped by hand
+      for (let i = 0; i < 30; i++) b.tube([P[i], P[i + 1]], 0.095, 0.095, C[Math.floor(i / 3) % 2], { per: 1 });
+      for (let i = 0; i < 30; i++)
+        b.tube(
+          [P[i], P[i + 1]].map(([x, y, z]) => [x * 0.92, y + 0.11, z * 0.92]),
+          0.08,
+          0.08,
+          C[Math.floor(i / 3 + 1) % 2],
+          { per: 1 }
+        );
+      for (const [s, n, t] of [
+        [1, 6, 0.09],
+        [-1, 4, -0.16]
+      ])
+        for (let i = 0; i < n; i++) {
+          b.box(
+            0.19,
+            0.105,
+            0.05,
+            C[i % 2],
+            s * (0.1 + i * 0.008),
+            0.0 - i * 0.1,
+            0.5 + Math.sin(i * 0.6) * 0.03,
+            [0.06, 0, t],
+            { bevel: 0.016 }
+          );
+          if (i === n - 1)
+            for (let k = 0; k < 6; k++)
+              b.beam(
+                [s * (0.1 + i * 0.008) - 0.08 + k * 0.032, -0.04 - i * 0.1, 0.5 + Math.sin(i * 0.6) * 0.03],
+                [s * (0.1 + i * 0.008) - 0.085 + k * 0.034, -0.13 - i * 0.1, 0.515],
+                0.009,
+                C[i % 2],
+                { seg: 5 }
+              );
+        }
+    },
     chain(b) {
       const n = 15,
         C = ['#d8a62e', '#c23a2c', '#2f8f86', '#e8d9b4', '#7a5cc4', '#e07b2a'];
@@ -1335,7 +1507,7 @@ export function makeStall(X) {
     }
   });
   // a hat with a rim sits on top of a mask, tipped back, never across it: how high each mask reaches in the middle
-  const BRIM = /^(hook|crown|clock|bulb|shroom|feather|propeller|pan)$/,
+  const BRIM = /^(hook|crown|clock|bulb|shroom|feather|propeller|pan|cube)$/,
     topOf = m => {
       if (m.userData.top === undefined) {
         const a = m.userData.pos || m.geometry.attributes.position;
@@ -1363,7 +1535,7 @@ export function makeStall(X) {
       scene.add(m);
       return (worn[id] = m);
     };
-  for (const id of ['stop', 'yield', 'way', 'kat', 'buruka', 'flip', 'snout', 'goggles'])
+  for (const id of ['stop', 'yield', 'way', 'kat', 'buruka', 'flip', 'snout', 'goggles', 'foxy'])
     mk(id, b => {
       MAKE[id](b);
       strap(b);
@@ -1379,6 +1551,8 @@ export function makeStall(X) {
     'feather',
     'propeller',
     'pan',
+    'cube',
+    'scarf',
     'chain',
     'whistle',
     'lantern',

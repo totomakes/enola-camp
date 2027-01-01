@@ -829,8 +829,9 @@ export function wearShadows(S) {
   LOOK.topP.value = q.topP;
 }
 // things that arrive later draw their shadow on top of the ones already there
-export function addShadow(renderer, mesh, moonDir) {
-  const H = SH.half,
+export function addShadow(renderer, mesh, moonDir, S = SH) {
+  const H = S.half,
+    far = S === SH ? 150 : 200,
     old = renderer.getRenderTarget(),
     auto = renderer.autoClear,
     sc = new THREE.Scene(),
@@ -842,13 +843,13 @@ export function addShadow(renderer, mesh, moonDir) {
   sc.add(copy);
   renderer.autoClear = false;
   for (const [rt, dir, up] of [
-    [SH.moonT, moonDir, [0, 1, 0]],
-    [SH.topT, new THREE.Vector3(0, 1, 0), [0, 0, 1]]
+    [S.moonT, moonDir, [0, 1, 0]],
+    [S.topT, new THREE.Vector3(0, 1, 0), [0, 0, 1]]
   ]) {
-    const c = new THREE.OrthographicCamera(-H, H, H, -H, 1, 300);
+    const c = new THREE.OrthographicCamera(-H, H, H, -H, 1, far * 2);
     c.up.set(...up);
-    c.position.copy(dir).multiplyScalar(150).add(SH.mid);
-    c.lookAt(SH.mid);
+    c.position.copy(dir).multiplyScalar(far).add(S.mid);
+    c.lookAt(S.mid);
     c.updateMatrixWorld();
     renderer.setRenderTarget(rt);
     renderer.render(sc, c);

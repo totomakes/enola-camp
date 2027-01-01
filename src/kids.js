@@ -1,6 +1,7 @@
 // The kids you can be. One skeleton for all of them, moved by hand-written, eased motion: they walk and run near the ground, and hang from the light when it lifts them.
 import * as THREE from 'three';
 import { grab, bakedMat, BONES } from './pack3d.js';
+import { WARP, fistUni } from './slingshot.js';
 import { U } from './world.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z),
   Qt = () => new THREE.Quaternion(),
@@ -266,9 +267,11 @@ export function poseKid(R, o) {
         y = Math.sin(o.tilt || 0),
         p = o.pull || 0;
       if (side > 0) {
-        d.lerp(V(-0.12, y - 0.02, c).normalize(), A).normalize();
-        fd.lerp(V(-0.16, y + 0.02, c).normalize(), A);
-        hd.lerp(V(-0.1, y + 0.35, c).normalize(), A);
+        // with the slingshot the arm goes out past the shoulder, so you can see what you hold
+        const w = o.grip || 0;
+        d.lerp(V(mix(-0.12, 0.62, w), y + mix(-0.02, 0.1, w), c).normalize(), A).normalize();
+        fd.lerp(V(mix(-0.16, 0.3, w), y + mix(0.02, 0.16, w), c).normalize(), A);
+        hd.lerp(V(mix(-0.1, 0.02, w), y + mix(0.35, 0.02, w), c).normalize(), A);
       } else {
         d.lerp(V(mix(-0.5, -0.92, p), y * 0.5 - 0.2, mix(0.7, 0.1, p)).normalize(), A).normalize();
         fd.lerp(V(mix(0.45, 0.8, p), y * 0.5 + 0.3, mix(0.8, 0.48, p)).normalize(), A);
@@ -289,6 +292,18 @@ export function poseKid(R, o) {
     R.aim(f, fd.normalize(), B);
     R.place(h);
     R.aim(h, hd.normalize(), B);
+    // a stick in the hand stands upright: the wrist turns, and half of that comes from the forearm
+    if (side > 0 && A * (o.grip || 0) > 0.01) {
+      const k = A * o.grip;
+      for (const [i, n, w] of [
+        [f, fd, 0.5],
+        [h, hd, 1]
+      ]) {
+        const c = Z.clone().applyQuaternion(D[i]),
+          u = Y.clone().addScaledVector(n, -n.y).normalize();
+        D[i].premultiply(q.setFromAxisAngle(n, Math.atan2(c.clone().cross(u).dot(n), c.dot(u)) * k * w));
+      }
+    }
   }
   // legs: each foot is where the walk put it, on its own spot of ground; loose and trailing in the air
   for (const [a, k, f, side, off, n] of [
@@ -402,7 +417,8 @@ function unmask(g, id) {
   };
 }
 export function makeKids({ scene, W, compile, step = () => {} }) {
-  const lift = { x: 0, y: 0, z: 0, t: 0 };
+  const lift = { x: 0, y: 0, z: 0, t: 0 },
+    fist = new THREE.Vector2(); // how far each hand is closed: left, right
   const kids = {},
     spot = blot(),
     st = {
@@ -477,8 +493,12 @@ export function makeKids({ scene, W, compile, step = () => {} }) {
   async function make(id) {
     const P = await grab(id + '2'),
       R = makeRig(P),
-      m = new THREE.Mesh(P.geo, bakedMat(P, { grit: 0, bones: R.bones, whole: true, pale: id === 'cat' ? 0.6 : 0 })),
-      h = TALL[id] / (P.hi[1] - P.lo[1]);
+      h = TALL[id] / (P.hi[1] - P.lo[1]),
+      hands = fistUni(id, h, R),
+      m = new THREE.Mesh(
+        P.geo,
+        bakedMat(P, { grit: 0, bones: R.bones, whole: true, pale: id === 'cat' ? 0.6 : 0, warp: WARP, uni: hands })
+      );
     m.frustumCulled = false;
     m.visible = false;
     m.userData.always = true;
@@ -486,7 +506,7 @@ export function makeKids({ scene, W, compile, step = () => {} }) {
     poseKid(R, { ...st, T: 0, head: { x: 0, y: 0 } });
     feet.forEach(f => (f.new = true));
     await compile(m);
-    return (kids[id] = { id, P, R, m, h, bare: unmask(P.geo, id) });
+    return (kids[id] = { id, P, R, m, h, hands, bare: unmask(P.geo, id) });
   }
   // One foot at a time. A foot that is down keeps its spot in the world until the body has passed over it; then it swings to where the next step will be needed.
   function gait(dt, me, k, u, v, low, up) {
@@ -838,6 +858,7 @@ export function makeKids({ scene, W, compile, step = () => {} }) {
     },
     // me: where the light is. The feet stay on the ground while the light is low, and leave it when it climbs
     seat: null,
+    fist,
     // the floor moves, and everything about you that touches it moves along: both feet, the landing spot of a step, and for a moment after you jump, its push
     ride(dx, dy, dz, q, p, dt) {
       const c = Math.cos(q),
@@ -971,7 +992,10 @@ export function makeKids({ scene, W, compile, step = () => {} }) {
       }
       gait(dt, me, k, u, v, low, up);
       st.k += (1 - st.k) * damp(5, dt);
+      k.hands.fist.value.x += (fist.x - k.hands.fist.value.x) * damp(12, dt);
+      k.hands.fist.value.y += (fist.y - k.hands.fist.value.y) * damp(14, dt);
       poseKid(k.R, {
+        grip: k.hands.fist.value.x,
         feet,
         jump: st.jump,
         vy: st.vy1,

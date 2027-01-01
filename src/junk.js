@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Build } from './models.js';
 import { Ring } from './look.js';
 import { on, board, bottle, rope, tire, coil, WOODS } from './kit.js';
+import { ADDONS } from './slingshot.js';
 import { RIP, SIDE, trail } from './ripiomap.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z),
   damp = (k, dt) => 1 - Math.exp(-k * dt),
@@ -22,7 +23,8 @@ export const JUNK = [
       55,
       'slings'
     ],
-    ['tape', 'Duct tape', 'Holds you together: one more life in every boss fight.', 45, 'junk']
+    ['tape', 'Duct tape', 'Holds you together: one more life in every boss fight.', 45, 'junk'],
+    ...ADDONS.map(a => [...a, 'slings'])
   ],
   TIP = 10,
   KILO = 4,

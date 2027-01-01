@@ -4,6 +4,7 @@ import { Build } from './models.js';
 import { on, rope, tire, WOODS } from './kit.js';
 import { bed, disc } from './bunks.js';
 import { TINT } from './streets.js';
+import { makeRecords } from './records.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z),
   damp = (k, dt) => 1 - Math.exp(-k * dt),
   cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
@@ -26,49 +27,43 @@ export const LIGHTS = [
   ['sea', 'Painted with pond water', 20, 'Green, the way a swamp looks at night.'],
   ['party', 'One of each', 45, 'Every bulb another colour. Free once all six records are home.']
 ];
-// name, colour of the label, a hint, the tune: note of the scale or -1 for a rest, and how long a beat is
+// name, colour of the label, a hint, what it sounds like. The music itself is in records.js, in the same order
 export const DISCS = [
   [
     'Rust lullaby',
     '#c8503a',
     'Somebody fell asleep to it. It is still by the bed.',
-    0.34,
-    [4, -1, 2, 1, 0, -1, -1, 2, 4, -1, 5, 4, 2, -1, -1, -1]
+    'A slow waltz for a music box, with a soft guitar under it.'
   ],
   [
     'Catwalk two-step',
     '#3f7f8a',
     'Left up on the catwalk, where the wind turns it.',
-    0.19,
-    [0, 4, 2, 4, 0, 4, 2, 5, 1, 5, 3, 5, 4, 2, 1, -1]
+    'A walking bass, brushes, and a clarinet up to no good.'
   ],
   [
     'Seven o\u2019clock at the gate',
     '#d8a63a',
     'The round table still has one on it.',
-    0.25,
-    [0, 0, 2, 4, -1, 4, 5, 4, 2, 2, 1, 0, -1, 2, 0, -1]
+    'Somebody whistles on the way home. Everybody else claps.'
   ],
   [
     'Static, side B',
     '#8a5a7c',
     'Burukat FM never gives anything back.',
-    0.22,
-    [7, -1, 5, 7, 4, -1, -1, 5, 7, 9, 7, 5, 4, -1, 2, -1]
+    'Slow, late and a little dusty. Good with the lights low.'
   ],
   [
     'Higher, higher',
     '#7d9860',
     'Above the mattresses, for whoever bounces highest.',
-    0.16,
-    [0, 2, 4, 5, 7, 5, 4, 2, 0, 2, 4, 5, 9, 7, 5, -1]
+    'A steel pan that keeps climbing. Jump along.'
   ],
   [
     'Ten tins',
     '#2f5f78',
     'The prize at the tin stall. Knock down ten.',
-    0.17,
-    [5, 5, -1, 5, 4, -1, 2, 4, 5, 5, -1, 7, 9, -1, 7, -1]
+    'A banjo, a horn, and tins hit on purpose for once.'
   ]
 ];
 const PILE = { x: 242, z: -52.2, r: 1.55, h: 0.98 },
@@ -89,6 +84,7 @@ export function makeNights(X, rip, junk) {
     G = X.G,
     tmp = V(),
     t2 = V(),
+    music = makeRecords(snd, small),
     st = () => {
       const r = junk.state();
       r.discs ||= [];
@@ -367,12 +363,15 @@ export function makeNights(X, rip, junk) {
     },
     hints: () => DISCS.map((d, i) => (st().discs.includes(i) ? null : d[2])).filter(Boolean),
     play(i) {
-      play = { i, n: 0, t: 0.3 };
+      play = { i, n: -1 };
+      music.play(i);
       spin.visible = true;
       snd.clunk(0.3);
     },
+    music,
     hush() {
       play = null;
+      music.stop();
       TINT.beat = 0;
       snd.clunk(0.3);
     },
@@ -591,23 +590,13 @@ export function makeNights(X, rip, junk) {
       squash *= Math.exp(-5 * dt);
       // the record player
       if (play) {
-        const D = DISCS[play.i],
-          d = me.p.distanceTo(rip.bunks.deck),
-          v = cl(1 - (d - 6) / 70);
-        play.t -= dt;
+        const d = me.p.distanceTo(rip.bunks.deck),
+          n = music.tick(dt, cl(1 - (d - 6) / 70), Math.max(X.loud(), nap ? 0.6 : 0));
         TINT.beat = Math.max(0, TINT.beat - dt * 2.4);
-        if (play.t <= 0) {
-          const q = D[4][play.n % 16];
-          if (q >= 0 && v > 0.02) {
-            snd.note(q, 0.075 * v, 0.9);
-            if (play.n % 4 === 0) snd.note(Math.max(0, q - 4) % 5, 0.05 * v, 1.4);
-          }
-          if (play.n % 2 === 0) {
-            TINT.beat = 1;
-            TINT.n++;
-          }
-          play.n++;
-          play.t += D[3];
+        if (n >= 0 && n !== play.n) {
+          play.n = n;
+          TINT.beat = 1;
+          TINT.n++;
         }
       }
     },

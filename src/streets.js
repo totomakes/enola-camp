@@ -5,7 +5,7 @@ import { Build } from './models.js';
 import { YARD } from './yard.js';
 import { on, board, rope, tire, WOODS, TRUNK } from './kit.js';
 import { scrap } from './letters.js';
-import { lapOut, LHW } from './ripiomap.js';
+import { CAB, lapOut, LHW } from './ripiomap.js';
 const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
   TAU = Math.PI * 2;
 export const HW = 1.95,
@@ -426,6 +426,7 @@ export async function streets({ W, group, step, things, small, cast }) {
     bulbs = 0;
   const T = [],
     free = (x, z, r) => {
+      if (Math.hypot(x - CAB.x, z - CAB.z) < 15.5) return false; // the crane swings cars about here: no wires
       for (let a = 0; a < 6; a++) {
         const p = x + Math.cos((a * TAU) / 6) * r,
           q = z + Math.sin((a * TAU) / 6) * r;
