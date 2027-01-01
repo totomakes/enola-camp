@@ -97,7 +97,7 @@ const turned = (b, pts, col, n = 22, p = [0, 0, 0], o = {}) =>
 // fat painted letters with a dark line round them
 const bubble = (b, t, x, y, h, col, z = 0.02, step = 0.95, edge = '#2b211d') => {
   word(b, t, x, y, h, h * 0.2, edge, z, step);
-  word(b, t, x, y, h, h * 0.14, col, z + 0.012, step);
+  word(b, t, x, y, h, h * 0.125, col, z + h * 0.1, step);
 };
 // a tag nobody can read
 const scrawl = (b, x, y, w, h, col, z = 0.02, r = 0.018) => {
@@ -213,6 +213,16 @@ export const smile = (b, r, col, z = 0.02) =>
       }
     });
   });
+// weeds along the walls, never in front of a door
+const weedy = (b, hx, hz, n, h, ...doors) => {
+  for (let i = 0; i < n * 2; i++) {
+    const [a, x, z, w] = sides4(hx, hz)[i % 4],
+      u = rr(b, -w, w),
+      f = a === 0 ? 1 : a === Math.PI ? -1 : 0;
+    if ((f === 1 || (doors.length && f)) && Math.abs(u) < 1.5) continue;
+    tuftOf(b, x + Math.cos(a) * u + Math.sin(a) * 0.14, 0, z - Math.sin(a) * u + Math.cos(a) * 0.14, 10, rr(b, 0.5, 1) * h);
+  }
+};
 const logPile = (b, x0, x1, z, rows, r = 0.24) =>
   made(b, MT.BARK, () => {
     for (let j = 0; j < rows; j++)
@@ -827,7 +837,7 @@ export const FIRSTYARD = {
     b.solid(hx * 2, Y1, hz * 2, 0, -1, mz);
     b.solid(H1 - H0, 1.26, HZ - Z1 + 0.3, (H0 + H1) / 2, -1, (Z1 + HZ) / 2 + 0.1);
     b.solid(0.2, 3, HZ - Z1, H0 + 0.08, 0, (Z1 + HZ) / 2);
-    beds(b, hx, hz, 14, 0.6);
+    weedy(b, hx, hz, 14, 0.6);
   },
   // ---- the tower of cubes that smiles
   'cube-tower': b => {
@@ -902,7 +912,7 @@ export const FIRSTYARD = {
         );
     });
     b.solid(3.3, 14, 3.3);
-    beds(b, Q, Q, 9);
+    weedy(b, Q, Q, 9);
   },
   // ---- the shop at the bottom of the other stack
   'cube-stack': b => {
@@ -1360,7 +1370,7 @@ export const FIRSTYARD = {
     b.solid(t * 2, T1 + 0.9, t * 2, 0, H + 0.9, 0);
     b.solid(0.9, 1.5, 1.1, hx + 1.95, -1, -1.2);
     b.post(0.1, 1.8, hx + 1.9, 1.6);
-    beds(b, hx, hz, 10, 0.6);
+    weedy(b, hx, hz, 10, 0.6);
   },
   // ---- the garage with the painted board
   'billboard-garage': b => {
@@ -1595,7 +1605,7 @@ export const FIRSTYARD = {
     oildrum(b, -6.7, 1.6, '#4f7f86');
     b.post(0.44, 1.25, -6.7, 1.6);
     ivy(b, -hx, H, -1.2, 1.5, 2.2, 'z', { out: -1 });
-    beds(b, hx, hz, 13, 0.55);
+    weedy(b, hx, hz, 13, 0.55);
   },
   // ---- the treehouse with a temple's hat on
   treehouse: b => {
@@ -1687,7 +1697,7 @@ export const FIRSTYARD = {
               b.add(
                 new THREE.CylinderGeometry(0.155, 0.155, 0.035, 9, 1, false, -Math.PI / 2, Math.PI),
                 pick(b, ['#3a7f86', '#2f6f77', '#45909a', '#33757a', '#2a6068']),
-                [((p[0] + q[0]) / 2) * 1.02, (p[1] + q[1]) / 2 + 0.04, ((p[2] + q[2]) / 2) * 1.02],
+                [((p[0] + q[0]) / 2) * 1.02, (p[1] + q[1]) / 2 + 0.1, ((p[2] + q[2]) / 2) * 1.02],
                 [0, 0, 0],
                 [1, 1, 1],
                 0,
@@ -2356,7 +2366,7 @@ export const FIRSTYARD = {
     b.solid(0.9, 0.96, 3, 1.1, -1, -0.4);
     for (const z of [-hz, hz]) b.post(0.13, 2.2, 3.05, z);
     b.post(0.26, 0.78, 2.15, -0.5);
-    beds(b, 2.8, 2.6, 8);
+    weedy(b, 2.8, 2.6, 8);
   },
   // ---- the greenhouse: you can walk in
   greenhouse: b => {
@@ -2377,7 +2387,6 @@ export const FIRSTYARD = {
       for (const y of [0.75, 1.7, H]) bar([s * hx, y, -hz], [s * hx, y, hz], y === H ? 0.06 : 0.04);
       for (const t of [0.5])
         bar([s * hx * (1 - t), H + (T - H) * t, -hz], [s * hx * (1 - t), H + (T - H) * t, hz], 0.035, c2);
-      for (const z of s < 0 ? [-hz] : [-hz, hz]) void z;
     }
     bar([0, T, -hz], [0, T, hz], 0.07);
     for (const z of [-hz, hz]) {
@@ -2391,7 +2400,6 @@ export const FIRSTYARD = {
           b.box(0.16, 0.34, hz * 2, pick(b, ['#b0604a', '#a8563f']), s * hx, 0.17 + i * 0.35, 0);
         for (const z of [-hz, hz]) b.box(hx - 0.6, 0.7, 0.16, '#b0604a', (s * (hx + 0.6)) / 2, 0.36, z);
       }
-      b.box(1.2, 0.7, 0.16, '#a8563f', 0, 0.36, -hz);
       if (!b.far)
         ink(b, 0, () => {
           for (const s of [-1, 1])
@@ -2409,7 +2417,7 @@ export const FIRSTYARD = {
         });
     });
     // panes: most are whole, some are boards, some are only air, and you see the beds through them
-    const pane = (p, q, r, s, k) => {
+    const pane = (p, q, r, s) => {
       const t = b.R();
       if (t < 0.3) return;
       const col = t < 0.4 ? pick(b, ['#b98a5c', '#a9774a', '#d0825a']) : pick(b, g),
@@ -2419,7 +2427,6 @@ export const FIRSTYARD = {
         quad(b, f(p), f(q), f(r), f(s), col, { glow: t < 0.4 ? 0 : 0.28, vary: 0.05 });
         quad(b, f(s), f(r), f(q), f(p), col, { glow: t < 0.4 ? 0 : 0.28, vary: 0.05 });
       });
-      void k;
     };
     for (const s of [-1, 1])
       for (let i = 0; i < 5; i++) {
@@ -2445,8 +2452,7 @@ export const FIRSTYARD = {
           [1.7, H]
         ])
           pane([s * hx, y0, z], [s * 0.6, y0, z], [s * 0.6, y1, z], [s * hx, y1, z]);
-    pane([-0.6, 0.75, -hz], [0.6, 0.75, -hz], [0.6, H, -hz], [-0.6, H, -hz]);
-    on(b, [-0.58, 0, hz + 0.03], [0, -1.9, 0], () => {
+    for (const [q, z, a] of [[-0.58, hz + 0.03, -1.9], [0.58, -hz - 0.03, Math.PI - 1.9]]) on(b, [q, 0, z], [0, a, 0], () => {
       W(b, () => {
         for (const x of [0.04, 1.08]) b.box(0.09, 2.3, 0.06, '#c0885c', x, 1.15, 0);
         for (const y of [0.1, 0.9, 1.6, 2.25]) b.box(1.1, 0.09, 0.06, '#c0885c', 0.56, y, 0);
@@ -2491,9 +2497,8 @@ export const FIRSTYARD = {
       }
       b.solid(0.9, 0.9, 5.2, s * 1.6, -1, -0.2);
       b.solid(0.14, H, hz * 2, s * hx, -1, 0);
-      b.solid(hx - 0.6, H, 0.14, (s * (hx + 0.6)) / 2, -1, hz);
+      for (const z of [-hz, hz]) b.solid(hx - 0.6, H, 0.14, (s * (hx + 0.6)) / 2, -1, z);
     }
-    b.solid(hx * 2, H, 0.14, 0, -1, -hz);
     for (const z of [-1.5, 1.2]) {
       made(b, MT.PLAIN, () => b.beam([0, T - 0.05, z], [0, 3.2, z], 0.01, '#2f2a26'));
       M(b, () => b.cyl(0.06, 0.24, 0.16, '#4f6f5a', 0, 3.2, z, [0, 0, 0], { seg: 16 }));
@@ -2505,7 +2510,7 @@ export const FIRSTYARD = {
     b.post(0.48, 0.6, 3, 1);
     pots(b, -2.75, 2.9, 1, 1.1);
     pots(b, -2.9, 2.3, 0, 0.9);
-    beds(b, hx, hz, 8, 0.5);
+    weedy(b, hx, hz, 8, 0.5, 1, -1);
   },
   // ---- the camper with a roof that drinks the sun
   'camper-solar': b => {
@@ -2787,7 +2792,7 @@ export const FIRSTYARD = {
           b.blob(0.36, '#8d4a40', 1.72, hood - 0.04, 0, [2.3, 0.42, 1.35], { rough: 0 });
           for (const q of [-1, 1]) {
             b.blob(0.42, '#9a5448', 1.7, 0.78, q * 0.94, [1.5, 0.85, 0.42], { rough: 0 });
-            b.blob(0.42, '#9a5448', -1.66, 0.8, q * 1.02, [1.45, 0.85, 0.42], { rough: 0 });
+            b.add(new THREE.TorusGeometry(0.5, 0.11, 7, 18, Math.PI), '#9a5448', [-1.65, 0.5, q * 1.02], [0, 0, 0], [1.1, 0.95, 1.1]);
             slab(b, -2.58, -0.32, 0.64, 1.2, q > 0 ? w - 0.16 : -w + 0.06, q > 0 ? w - 0.06 : -w + 0.16, '#8d4a40');
             b.box(1.1, 0.06, 0.3, '#5d332c', 0.1, 0.42, q * 1.08);
           }
@@ -3864,7 +3869,7 @@ export const FIRSTYARD = {
     for (const s of [-1, 1]) b.solid(1.6, T - 0.9, hz * 2 + 0.7, s * 2.2, H - 0.1, 0);
     b.solid(2.8, T, hz * 2 + 0.7, 0, 3.6, 0);
     b.post(0.7, 1.3, hx + 0.7, -hz + 1.6);
-    beds(b, hx, hz, 9, 0.5);
+    weedy(b, hx, hz, 9, 0.5);
   },
   'fort-four-foxes': b => {
     for (let i = 0; i < 4; i++) {

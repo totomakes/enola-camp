@@ -34,6 +34,8 @@ import { makeTowers } from './towers.js';
 import { makeCrossing, makeScales, RIVER, SCALES } from './courses.js';
 import { makeTreehouse } from './treehouse.js';
 import { makeRipio } from './ripio.js';
+import { makeFirst } from './first.js';
+import { firstOut } from './firstmap.js';
 import { makeRipQuest, LORE as RIPLORE } from './ripquest.js';
 import { along, ripioBounds, wayOut, RIP } from './ripiomap.js';
 import { TREE, meadow } from './treemap.js';
@@ -1202,6 +1204,17 @@ const rip = makeRipio({
       }
     }
   }
+});
+const first = makeFirst({
+  scene,
+  W,
+  renderer,
+  cam,
+  small: touch,
+  compile,
+  moonD: U.moonD.value,
+  keep: /[?&]keep/.test(location.search),
+  keeps: () => []
 });
 const fortX = {
   me,
@@ -2692,7 +2705,19 @@ const mods0 = {
         p = V(a.x, 2, a.z);
         look = V(q.x, 2, q.z);
       }
-      if (p.x > 130 && !rip.ready) {
+      if (p.z < -80 && p.x < 168 && !first.ready) {
+        closePanel();
+        say('Lighting the lamps of the First Camp. One moment.', 30);
+        try {
+          await new Promise(r => setTimeout(r, 60));
+          first.hurry();
+          await first.load(true);
+        } catch {
+          say('The First Camp could not be built. Try again.', 5);
+          return;
+        }
+        toastT = 0;
+      } else if ((p.x > 168 || (p.x > 130 && p.z > -80)) && !rip.ready) {
         closePanel();
         say('Putting the junkyard together. One moment.', 30);
         try {
@@ -4040,8 +4065,24 @@ function step(dt) {
     EDGE.pit = kind === 'heap';
     EDGE.tree = house.on;
     EDGE.rip = rip.ready;
+    EDGE.first = first.ready;
     let held = true;
-    if (go && me.p.x > 50 && me.p.z < 20 && rip.state === 0 && wayOut(me.p.x, me.p.z) < 1) rip.load();
+    // on a phone one of the two big places is put together at a time
+    if (
+      go &&
+      me.p.x > (touch ? 74 : 50) &&
+      me.p.z < 20 &&
+      rip.state === 0 &&
+      (!touch || first.state !== 1) &&
+      wayOut(me.p.x, me.p.z) < 1
+    )
+      rip.load();
+    if (go && me.p.z < -37 && first.state === 0 && (!touch || rip.state !== 1) && firstOut(me.p.x, me.p.z) < 1)
+      first.load();
+    if (first.state === 1 && me.p.z < -56 && me.p.x < 130) {
+      first.hurry();
+      if (go) once('firstwait', 'Mist between the trees. Behind it somebody is lighting lamps.', 5);
+    }
     if (rip.state === 1 && me.p.x > 126) {
       rip.hurry();
       if (go && me.p.x > 134) once('ripwait', 'The mist is thick here. Something big is waking up behind it.', 5);
@@ -4053,7 +4094,8 @@ function step(dt) {
       mods.M.ghost &&
       !shut &&
       (Math.hypot(me.p.x - 10, me.p.z - 20) < 135 ||
-        (rip.ready && me.p.x > 54 && me.p.x < 335 && Math.abs(me.p.z + 55) < 95))
+        (rip.ready && me.p.x > 54 && me.p.x < 335 && Math.abs(me.p.z + 55) < 95) ||
+        (first.ready && me.p.x > 46 && me.p.x < 164 && me.p.z < -30 && me.p.z > -190))
     )
       held = false;
     if (held && hold(me.p, me.v, dt, EDGE) && go) once('edge', 'Past here the forest is dark.');
@@ -5122,7 +5164,7 @@ function step(dt) {
     gaze.pose(own ? 'game' : 'me', c.p, gaze.look(c.p, c.l, gq), T - beganT < 0.2 ? 2.4 : 1.4, dt);
   }
   if (stash) stash.update(cam.position);
-  rip.show(cam.position);
+  rip.show(cam.position, first.show(cam.position));
   wisp.visible = body.visible;
   if (!body.visible) kids.hide();
   if (jolt > 0.01 && !calmMotion) {
@@ -5399,6 +5441,7 @@ if (/[?&]debug/.test(location.search) && /[?&]ripio/.test(location.search))
   }, 1500);
 if (new URLSearchParams(location.search).has('debug'))
   window.ENOLA = {
+    first,
     extras,
     tinker,
     nights,

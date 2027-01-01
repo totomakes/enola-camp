@@ -41,7 +41,7 @@ const COL = {
 };
 // small moves, so that there is room to walk round everything: [kind, x, z] to [x, z, turned]
 const MOVE = {
-  'shack~108': [115, -86.2, -0.5],
+  'shack~108': [115, -86.2, 2.64],
   'dock-rope': [126.6, -108.4, Math.PI / 2],
   'rowboat-a': [131.4, -104.6, 0.5]
 };
@@ -241,7 +241,7 @@ export function makeFirst(X) {
         (pl[k] ||= []).push({
           x,
           z,
-          y: wet ? 0 : W.heightAt(x, z) - (BIG.test(k) ? 0.1 : 0.03),
+          y: wet ? 0 : W.heightAt(x, z) - (BIG.test(k) ? 0.1 : /fern|bush/.test(k) ? 0.14 : 0.03),
           a: R() * TAU,
           s
         });
@@ -368,7 +368,12 @@ export function makeFirst(X) {
           return V(x, g + Math.min(4.2, Math.max(3.1, h - g + 0.2)), z);
         };
       Build.lite = small;
-      const L = FIRST.strings.map(q => [F1.x + q[0], F1.z + q[1], F1.x + q[2], F1.z + q[3]]);
+      const own = (x, z) => {
+          // hang them from a pole that stands there already
+          const o = stand.find(o => o.k === 'pole-bulbs' && Math.hypot(o.x - x, o.z - z) < 2.6);
+          return o ? [o.x, o.z] : [x, z];
+        },
+        L = FIRST.strings.map(q => [...own(F1.x + q[0], F1.z + q[1]), ...own(F1.x + q[2], F1.z + q[3])]);
       for (let i = 0; i < 6; i++) {
         // a ring of them round the big fire
         const a = (i * TAU) / 6 + 0.3,

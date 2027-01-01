@@ -410,7 +410,7 @@ export function makeRipio(X) {
     // other: the First Camp is wearing its own shadows
     show(eye, other) {
       group.visible = eye.x > 84 && state === 2 && !(other && eye.z < -96 && eye.x < 150);
-      if (state === 2 && !other) wearShadows(eye.x > 117 ? S : null);
+      if (!other) wearShadows(state === 2 && eye.x > 117 ? S : null);
       const h = state === 2 && eye.x > 178;
       if (h !== hushed) hide(h);
     }
