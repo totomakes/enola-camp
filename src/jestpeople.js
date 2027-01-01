@@ -5,6 +5,7 @@ import { Ring } from './look.js';
 import { cloth, on } from './kit.js';
 import { ell, cap, chain, both, sculpt, hue, blend, sm, fleck } from './sculpt.js';
 import { skinOf, onto, stick, stroke, square, oval, star } from './jestfolk.js';
+import { paced } from './jestkit.js';
 import { makeKid, trousers, shoe, knit, bell, frame, porthole } from './jestkid.js';
 const TAU = Math.PI * 2,
   GOLD = '#d6a437',
@@ -1774,7 +1775,12 @@ export const KETTLE = (b, s = 1) => {
   b.beam([-0.06 * s, 0.001, 0], [0.06 * s, 0.001, 0], 0.0145 * s, '#8a4f2c', { seg: 12 });
 };
 export const PEOPLE = { hooded, nan, jada, cleric1, cleric2 };
-const maker = id => (X, pos) => makeKid(X, pos, PEOPLE[id]);
+const maker = id => {
+  const make = paced((X, pos) => makeKid(X, pos, PEOPLE[id]));
+  // the sculpted parts are worked out beforehand: see calmly() in sculpt.js
+  make.twice = true;
+  return make;
+};
 export const makeHooded = maker('hooded'),
   makeNaN = maker('nan'),
   makeJada = maker('jada'),

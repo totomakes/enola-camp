@@ -1,8 +1,9 @@
 // The Clown Cavern, home of Jester Juice: a mossy rock with a face painted over its mouth, so that you walk in between the teeth. Inside a puddle of something pink, and a drip that keeps time.
+import { paced } from './jestkit.js';
 import { Ring, small } from './look.js';
 import { frondFern, tuftOf } from './kit.js';
-import { ell, cap, sculpt, hue, blend, sm, fleck } from './sculpt.js';
-import { Fine, stand, skinOf, onto, stick, stroke, oval, ease } from './jestfolk.js';
+import { ell, cap, sculpted, hue, blend, sm, fleck } from './sculpt.js';
+import { Fine, stand, skinOf, onto, sticking, stroking, oval, ease } from './jestfolk.js';
 const ROCK = '#8a8894',
   RED = '#d2303c',
   WHITE = '#e6dfcc',
@@ -39,12 +40,12 @@ const curl = (x, y, r, n, t = 0, d = 1) =>
     y + Math.sin(t + (i / 29) * n * 6.283) * r * (0.06 + (0.94 * i) / 29)
   ]);
 const diamond = (w, h) => a => 1 / (Math.abs(Math.cos(a)) / w + Math.abs(Math.sin(a)) / h);
-export function makeCavern(X, pos) {
+function* cavernSteps(X, pos) {
   const S = stand(X, pos),
     b = new Fine(9580),
     A = shapes(),
     rock = skinOf(A, bump);
-  sculpt(b, A, small ? 0.18 : 0.122, {
+  yield* sculpted(b, A, small ? 0.18 : 0.122, {
     box: [-4.75, -0.12, -4.1, 4.95, 4.85, 3.95],
     mt: 3,
     safe: 7,
@@ -76,8 +77,9 @@ export function makeCavern(X, pos) {
   });
   const front = onto(rock, [0, 0, 4.6], [0, 0, -1]);
   const paint = (on, R, col, at, o = {}) =>
-    stick(b, on, R, col, { at, lift: 0.012, th: 0.004, nu: small ? 24 : 42, nv: small ? 5 : 9, vary: 0.03, ...o });
-  const line = (on, P, w, col, o = {}) => stroke(b, on, P, w, col, { lift: 0.02, th: 0.005, n: small ? 24 : 46, ...o });
+    sticking(b, on, R, col, { at, lift: 0.012, th: 0.004, nu: small ? 24 : 42, nv: small ? 5 : 9, vary: 0.03, ...o });
+  const line = (on, P, w, col, o = {}) =>
+    stroking(b, on, P, w, col, { lift: 0.02, th: 0.005, n: small ? 24 : 46, ...o });
   b.mt = 1;
   // ---- the big face. The lips go round the whole mouth
   const lip = (r, t0 = 0, t1 = 1) =>
@@ -92,12 +94,17 @@ export function makeCavern(X, pos) {
     [-MX - r - 0.03, 0.26],
     [-MX - r - 0.02, 0.04]
   ];
-  line(front, ends(0.37, lip(0.37)), 0.46, WHITE, { even: 1, n: small ? 50 : 96, m: small ? 4 : 7, lift: 0.014 });
-  line(front, ends(0.34, lip(0.34)), 0.28, RED, { even: 1, n: small ? 50 : 96, m: small ? 4 : 6, lift: 0.034 });
-  line(front, lip(0.38, 0.3, 0.62), 0.045, '#f08a84', { lift: 0.046 });
+  yield* line(front, ends(0.37, lip(0.37)), 0.46, WHITE, {
+    even: 1,
+    n: small ? 50 : 96,
+    m: small ? 4 : 7,
+    lift: 0.014
+  });
+  yield* line(front, ends(0.34, lip(0.34)), 0.28, RED, { even: 1, n: small ? 50 : 96, m: small ? 4 : 6, lift: 0.034 });
+  yield* line(front, lip(0.38, 0.3, 0.62), 0.045, '#f08a84', { lift: 0.046 });
   // cheeks where the smile ends
   for (const s of [-1, 1])
-    line(
+    yield* line(
       front,
       [
         [s * 1.8, 0.5],
@@ -109,16 +116,17 @@ export function makeCavern(X, pos) {
       RED,
       { lift: 0.034 }
     );
+  yield;
   // eyes: white, a blue diamond through each, looking down at whoever comes
   for (const s of [-1, 1]) {
     const x = s * 0.93,
       y = 3.17;
-    paint(front, a => oval(0.5, 0.52)(a), DARK, [x, y], { lift: 0.022 });
-    paint(front, a => oval(0.455, 0.475)(a), WHITE, [x, y], { lift: 0.036 });
-    paint(front, a => oval(0.235, 0.25)(a), s > 0 ? BLUE : '#2f9a6a', [x - s * 0.07, y - 0.1], { lift: 0.044 });
-    paint(front, a => oval(0.13, 0.145)(a), DARK, [x - s * 0.08, y - 0.12], { lift: 0.052 });
-    paint(front, a => oval(0.05, 0.055)(a), '#ffffff', [x - s * 0.02, y - 0.02], { lift: 0.06, nu: 16, nv: 3 });
-    line(
+    yield* paint(front, a => oval(0.5, 0.52)(a), DARK, [x, y], { lift: 0.022 });
+    yield* paint(front, a => oval(0.455, 0.475)(a), WHITE, [x, y], { lift: 0.036 });
+    yield* paint(front, a => oval(0.235, 0.25)(a), s > 0 ? BLUE : '#2f9a6a', [x - s * 0.07, y - 0.1], { lift: 0.044 });
+    yield* paint(front, a => oval(0.13, 0.145)(a), DARK, [x - s * 0.08, y - 0.12], { lift: 0.052 });
+    yield* paint(front, a => oval(0.05, 0.055)(a), '#ffffff', [x - s * 0.02, y - 0.02], { lift: 0.06, nu: 16, nv: 3 });
+    yield* line(
       front,
       [
         [x - s * 0.5, y + 0.52],
@@ -129,10 +137,11 @@ export function makeCavern(X, pos) {
       DARK,
       { lift: 0.034 }
     );
+    yield;
   }
   // the nose: a round stone, red and shiny where hands have been
   const nz = front(0, 2.68)[2];
-  sculpt(b, [ell([0, 2.68, nz + 0.1], [0.37, 0.35, 0.36], RED, 0.05)], small ? 0.06 : 0.035, {
+  yield* sculpted(b, [ell([0, 2.68, nz + 0.1], [0.37, 0.35, 0.36], RED, 0.05)], small ? 0.06 : 0.035, {
     box: [-0.45, 2.25, nz - 0.3, 0.45, 3.1, nz + 0.55],
     mt: 1.15,
     safe: 7,
@@ -151,7 +160,8 @@ export function makeCavern(X, pos) {
       [2.28, 2.2, 0.25, 2.6],
       [1.75, 3.72, 0.25, 5.4]
     ])
-      line(front, curl(s * x, y, r, 1.6, t, s), 0.12, RED, { lift: 0.018 });
+      yield* line(front, curl(s * x, y, r, 1.6, t, s), 0.12, RED, { lift: 0.018 });
+  yield;
   // teeth: bits of pale stone hanging under the lip, none alike
   for (const [a, h] of [
     [1.15, 0.26],
@@ -162,13 +172,14 @@ export function makeCavern(X, pos) {
     const x = Math.cos(a) * (MX + 0.02),
       y = MY + Math.sin(a) * (MH + 0.02),
       z = front(Math.cos(a) * (MX + 0.2), MY + Math.sin(a) * (MH + 0.2))[2] - 0.34;
-    sculpt(b, [cap([x, y + 0.16, z], [x, y - h * 0.55, z + 0.02], 0.155, 0.1, WHITE, 0.03)], 0.035, {
+    yield* sculpted(b, [cap([x, y + 0.16, z], [x, y - h * 0.55, z + 0.02], 0.155, 0.1, WHITE, 0.03)], 0.035, {
       box: [x - 0.24, y - h - 0.12, z - 0.24, x + 0.24, y + 0.4, z + 0.24],
       mt: 3,
       safe: 7,
       grain: 0.7,
       paint: (p, n, c) => blend(c, hue('#a8946a'), 0.55 * sm(y - 0.02, y + 0.16, p[1]))
     });
+    yield;
   }
   // ---- the two small faces, one each side, as somebody first painted them
   for (const s of [-1, 1]) {
@@ -180,14 +191,14 @@ export function makeCavern(X, pos) {
       [2, -0.47, -0.02, 0.16],
       [3, 0.47, -0.02, 0.16]
     ])
-      line(on, curl(x, y, r, 1.3, q * 1.3, q % 2 ? 1 : -1), 0.09, RED, { lift: 0.012 });
-    paint(on, a => oval(0.4, 0.44)(a) * (1 + 0.015 * Math.sin(a * 5 + s)), WHITE, [0, 0], { lift: 0.026 });
+      yield* line(on, curl(x, y, r, 1.3, q * 1.3, q % 2 ? 1 : -1), 0.09, RED, { lift: 0.012 });
+    yield* paint(on, a => oval(0.4, 0.44)(a) * (1 + 0.015 * Math.sin(a * 5 + s)), WHITE, [0, 0], { lift: 0.026 });
     for (const e of [-1, 1]) {
-      paint(on, diamond(0.1, 0.19), BLUE, [e * 0.16, 0.1], { lift: 0.034, nv: 6 });
-      paint(on, oval(0.045, 0.055), DARK, [e * 0.16, 0.1], { lift: 0.042, nu: 18, nv: 3 });
+      yield* paint(on, diamond(0.1, 0.19), BLUE, [e * 0.16, 0.1], { lift: 0.034, nv: 6 });
+      yield* paint(on, oval(0.045, 0.055), DARK, [e * 0.16, 0.1], { lift: 0.042, nu: 18, nv: 3 });
     }
-    paint(on, oval(0.085, 0.08), RED, [0, -0.045], { lift: 0.04, nu: 24, nv: 4 });
-    line(
+    yield* paint(on, oval(0.085, 0.08), RED, [0, -0.045], { lift: 0.04, nu: 24, nv: 4 });
+    yield* line(
       on,
       [
         [-0.24, -0.14],
@@ -202,15 +213,16 @@ export function makeCavern(X, pos) {
     );
     // spirals round the corner
     const side = onto(rock, [s * 5.4, 1.75, -0.2], [-1 * s, -0.05, -0.12]);
-    line(side, curl(0, 0, 0.55, 2.6, 1, s), 0.12, RED, { lift: 0.018, n: small ? 40 : 80 });
-    line(side, curl(1.1 * s, -0.55, 0.32, 2.1, 2, -s), 0.1, GOLD, { lift: 0.018, n: small ? 30 : 60 });
+    yield* line(side, curl(0, 0, 0.55, 2.6, 1, s), 0.12, RED, { lift: 0.018, n: small ? 40 : 80 });
+    yield* line(side, curl(1.1 * s, -0.55, 0.32, 2.1, 2, -s), 0.1, GOLD, { lift: 0.018, n: small ? 30 : 60 });
   }
+  yield;
   // ---- inside: stars and hands on the walls, glowing a little
   const wall = (x, y, dx, dy, dz) => onto((px, py, pz) => rock(px, py, pz), [x, y, -0.9], [dx, dy, dz]);
-  const hand = (on, x, y, k, c) => {
-    paint(on, oval(0.075 * k, 0.085 * k), c, [x, y], { nu: 18, nv: 3, glow: 0.5 });
+  const hand = function* (on, x, y, k, c) {
+    yield* paint(on, oval(0.075 * k, 0.085 * k), c, [x, y], { nu: 18, nv: 3, glow: 0.5 });
     for (let f = 0; f < 4; f++)
-      line(
+      yield* line(
         on,
         [
           [x + (f - 1.5) * 0.036 * k, y + 0.06 * k],
@@ -220,7 +232,7 @@ export function makeCavern(X, pos) {
         c,
         { n: 8, glow: 0.5, even: 1 }
       );
-    line(
+    yield* line(
       on,
       [
         [x - 0.06 * k, y - 0.01],
@@ -235,9 +247,9 @@ export function makeCavern(X, pos) {
   const back = wall(0, 1.1, 0, 0.1, -1),
     lf = wall(0, 1.1, -1, 0.1, -0.2),
     rt = wall(0, 1.1, 1, 0.1, -0.2);
-  paint(back, a => 0.42 + 0.008 * Math.sin(a * 5), GOLD, [0, 0.35], { glow: 0.45 });
+  yield* paint(back, a => 0.42 + 0.008 * Math.sin(a * 5), GOLD, [0, 0.35], { glow: 0.45 });
   for (let i = 0; i < 9; i++)
-    line(
+    yield* line(
       back,
       [
         [Math.cos(i * 0.698) * 0.5, 0.35 + Math.sin(i * 0.698) * 0.5],
@@ -247,8 +259,10 @@ export function makeCavern(X, pos) {
       GOLD,
       { n: 10 }
     );
-  for (const e of [-1, 1]) paint(back, diamond(0.055, 0.1), DARK, [e * 0.14, 0.44], { lift: 0.022, nu: 16, nv: 3 });
-  line(
+  yield;
+  for (const e of [-1, 1])
+    yield* paint(back, diamond(0.055, 0.1), DARK, [e * 0.14, 0.44], { lift: 0.022, nu: 16, nv: 3 });
+  yield* line(
     back,
     [
       [-0.2, 0.25],
@@ -259,14 +273,15 @@ export function makeCavern(X, pos) {
     DARK,
     { lift: 0.022, n: 14 }
   );
-  hand(lf, -0.3, 0.15, 1.3, '#f06aa8');
-  hand(lf, 0.25, 0.32, 1.1, '#4fd0c0');
-  hand(rt, 0.28, 0.2, 1.3, GOLD);
-  line(rt, curl(-0.3, 0.3, 0.3, 2.2, 0), 0.07, '#4fd0c0', { n: 50 });
+  yield;
+  yield* hand(lf, -0.3, 0.15, 1.3, '#f06aa8');
+  yield* hand(lf, 0.25, 0.32, 1.1, '#4fd0c0');
+  yield* hand(rt, 0.28, 0.2, 1.3, GOLD);
+  yield* line(rt, curl(-0.3, 0.3, 0.3, 2.2, 0), 0.07, '#4fd0c0', { n: 50 });
   // ---- the floor, and a hollow with the pink stuff
   const PX = 0.1,
     PZ = -1.15;
-  sculpt(
+  yield* sculpted(
     b,
     [
       ell([0, -0.17, -0.4], [2.75, 0.24, 3.5], '#6a5f74', 0.05),
@@ -283,7 +298,7 @@ export function makeCavern(X, pos) {
     }
   );
   const WY = 0.052;
-  sculpt(
+  yield* sculpted(
     b,
     [
       {
@@ -328,6 +343,7 @@ export function makeCavern(X, pos) {
     [1.0, -0.6, '#e0a62e']
   ])
     b.cyl(0.05, 0.056, 0.022, c, x, 0.065, z, [0.1, 0, 0.12], { seg: 20 });
+  yield;
   b.cyl(0.07, 0.06, 0.13, '#9aa2aa', 1.25, 0.125, -0.55, [0, 0, 0.05], { seg: 24 });
   b.add(new Ring(0.07, 0.007, 7, 24), '#c9ced6', [1.247, 0.19, -0.55], [Math.PI / 2, 0.05, 0]);
   b.add(new Ring(0.036, 0.008, 7, 18, 4), '#9aa2aa', [1.325, 0.13, -0.55], [0, 0, -2]);
@@ -343,13 +359,14 @@ export function makeCavern(X, pos) {
     [PX - 0.75, PZ + 0.35, 0.32, 0.1]
   ]) {
     const y = x === PX ? top : roofAt(x, z);
-    sculpt(b, [cap([x, y + 0.1, z], [x, y - l + 0.02, z], r, 0.018, '#8f7fa8', 0.05)], 0.032, {
+    yield* sculpted(b, [cap([x, y + 0.1, z], [x, y - l + 0.02, z], r, 0.018, '#8f7fa8', 0.05)], 0.032, {
       box: [x - r - 0.05, y - l - 0.05, z - r - 0.05, x + r + 0.05, y + 0.25, z + r + 0.05],
       mt: 3,
       safe: 8,
       bump: (px, py) => 0.008 * Math.sin(py * 42),
       paint: (p, n, c) => blend(c, hue('#f07ab4'), 0.85 * sm(y - l + 0.3, y - l + 0.02, p[1]))
     });
+    yield;
   }
   // ---- what grows on it: ferns on top, roots that hang down beside the mouth, grass round the foot
   const onTop = (x, z) => onto(rock, [x, 6, z], [0, -1, 0])(0, 0)[1];
@@ -362,6 +379,7 @@ export function makeCavern(X, pos) {
     [-3.2, 0.9, 10, 0.55]
   ])
     frondFern(b, x, onTop(x, z) - 0.03, z, small ? Math.ceil(n * 0.6) : n, l, '#4f8a34', '#8fc04a');
+  yield;
   // creepers that come down the rock from the ferns, close to the stone
   for (const [on, P, k] of [
     [
@@ -424,37 +442,42 @@ export function makeCavern(X, pos) {
       for (const s of i % 3 ? [i % 2 ? 1 : -1] : [-1, 1]) {
         const t = s * 0.95 - 1.57 + 0.5 * Math.sin(i * 2 + k),
           z = 0.13 + 0.05 * Math.sin(i * 1.7 + k);
-        stick(b, on, a => z * Math.abs(Math.cos((a - t) / 2)) ** 5 + 0.006, i % 2 ? '#4f7f2e' : '#78a33c', {
+        yield* sticking(b, on, a => z * Math.abs(Math.cos((a - t) / 2)) ** 5 + 0.006, i % 2 ? '#4f7f2e' : '#78a33c', {
           at: [p[0] + s * 0.02, p[1]],
           lift: 0.045,
           nu: 12,
           nv: 3,
           vary: 0.08
         });
+        yield;
       }
   }
+  yield;
   for (let i = 0; i < 26; i++) {
     const a = 0.25 + (i / 26) * (Math.PI * 2 - 0.1),
       d = onto(rock, [Math.cos(a) * 5.0, 0.1, Math.sin(a) * 4.5 - 0.3], [-Math.cos(a), 0, -Math.sin(a)])(0, 0);
     if (Math.abs(d[0]) < 2.5 && d[2] > -3.45) continue;
     tuftOf(b, d[0] + Math.cos(a) * 0.05, 0, d[2] + Math.sin(a) * 0.05, 8, 0.28 + 0.1 * Math.sin(i * 3));
   }
-  S.show(b);
+  yield;
+  yield* S.showing(b);
   // the clock: a drop that swells, lets go, falls and leaves a ring
   const d = new Fine(9585);
   d.mt = 1.1;
   d.blob(0.03, '#ff7ab8', 0, 0, 0, [1, 1.15, 1], { glow: 0.6, rough: 0 });
-  const drop = S.show(d);
+  const drop = yield* S.showing(d);
   drop.castShadow = false;
-  const rings = [0, 1].map(() => {
+  const rings = [];
+  for (let i = 0; i < 2; i++) {
     const r = new Fine(9586);
     r.mt = 1.1;
     r.add(new Ring(1, 0.03, 8, 48), '#ff9ccb', [0, 0, 0], [Math.PI / 2, 0, 0], [1, 1, 1], 0, 0.5, 0);
-    const m = S.show(r);
+    const m = yield* S.showing(r);
     m.castShadow = false;
     m.visible = false;
-    return m;
-  });
+    rings.push(m);
+  }
+
   const H = TIP[1] - WY,
     FALL = Math.sqrt((2 * H) / 9.8);
   let bright = 0.5,
@@ -526,3 +549,4 @@ export function makeCavern(X, pos) {
   };
   return api;
 }
+export const makeCavern = paced(cavernSteps);

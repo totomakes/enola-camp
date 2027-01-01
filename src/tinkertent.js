@@ -1,9 +1,10 @@
 // The tinkerer's tent: a ridge tent sewn out of whatever there was, a car door for a side door, a crooked chimney, and a lamp somebody still keeps burning.
+import { paced } from './jestkit.js';
 import * as THREE from 'three';
 import { Ring, small } from './look.js';
-import { on, cloth, rope, stormLamp, crateBox, tuftOf, plate } from './kit.js';
+import { on, clothing, rope, stormLamp, crateBox, tuftOf, plate } from './kit.js';
 import { chain as links } from './trim.js';
-import { body, ell, cap, sculpt, hue, blend, sm, fleck } from './sculpt.js';
+import { body, ell, cap, sculpted, inside, hue, blend, sm, fleck } from './sculpt.js';
 import { Fine, stand, ease } from './jestfolk.js';
 import { smoke } from './jestfires.js';
 const TAU = Math.PI * 2,
@@ -51,7 +52,7 @@ const sewn = (NU, NV, seed) => {
   };
   return { cut, col };
 };
-const stitches = (b, f, { cut }, NU, NV, sgn) => {
+function* stitches(b, f, { cut }, NU, NV, sgn) {
   b.mt = 5;
   const P = (u, v) => {
     const p = new THREE.Vector3(...f(u, v)),
@@ -68,7 +69,7 @@ const stitches = (b, f, { cut }, NU, NV, sgn) => {
     })
   );
   for (let j = 1; j < NV; j++) for (let k = 0; k < 30; k++) st((k + 0.5) / 30, j / NV, 0.002, 0.017);
-};
+}
 const pole = (b, p, q, r, col = POLE) => {
   b.mt = 2;
   const d = q.map((v, i) => v - p[i]),
@@ -86,7 +87,7 @@ const lashing = (b, x, y, z, r, n = 6) => {
     );
 };
 // the door of an orange car, hung in the side of a tent. Faces +z, its foot at y 0
-const carDoor = b => {
+function* carDoor(b) {
   const C = '#cf6224';
   const S = [
     body(
@@ -104,7 +105,7 @@ const carDoor = b => {
     cap([-0.42, 0.53, 0.05], [0.44, 0.55, 0.05], 0.02, 0.02, C, 0.03),
     ell([0.33, 0.66, 0.07], [0.09, 0.035, 0.03], C, 0.02, { cut: 1 })
   ];
-  sculpt(b, S, 0.028, {
+  yield* sculpted(b, S, 0.028, {
     box: [-0.58, -0.02, -0.12, 0.58, 0.92, 0.14],
     mt: 7,
     safe: 7,
@@ -174,8 +175,8 @@ const carDoor = b => {
     [0.2, 1.02, -0.7]
   ])
     b.box(0.3, 0.04, 0.004, '#d8c48c', x, y, 0.011, [0, 0, r], { vary: 0.03 });
-};
-export function makeTinkerTent(X, pos) {
+}
+function* tinkerTentSteps(X, pos) {
   const S = stand(X, pos),
     b = new Fine(9540);
   const Lz = Z1 - Z0;
@@ -184,6 +185,7 @@ export function makeTinkerTent(X, pos) {
     for (const s of [-1, 1]) pole(b, [s * (WX + 0.1), -0.05, z], [-s * 0.17, H + 0.34, z + s * 0.045], 0.052);
     lashing(b, 0, H + 0.04, z, 0.095);
   }
+  yield;
   pole(b, [0.01, H + 0.045, Z0 - 0.22], [-0.01, H + 0.03, Z1 + 0.3], 0.048);
   // ---- the roof
   const nu = small ? 30 : 66,
@@ -192,15 +194,15 @@ export function makeTinkerTent(X, pos) {
     const f = roof(s),
       q = sewn(6, 4, s * 3 + 5);
     b.mt = 5;
-    cloth(b, f, nu, nv, q.col, { th: 0.011, under: '#8a7a5c' });
-    stitches(b, f, q, 6, 4, 1);
+    yield* clothing(b, f, nu, nv, q.col, { th: 0.011, under: '#8a7a5c' });
+    yield* stitches(b, f, q, 6, 4, 1);
     // the hem is torn: rags of it hang over the edge
     b.mt = 5;
     for (let i = 0; i < 17; i++) {
       const u = (i + 0.5) / 17,
         l = 0.07 + 0.11 * Math.abs(Math.sin(i * 4.3 + s)),
         w = 0.5 / 17;
-      cloth(
+      yield* clothing(
         b,
         (a, v) => {
           const p = f(u + (a - 0.5) * 2 * w * (1 - v * 0.55), 1);
@@ -211,6 +213,7 @@ export function makeTinkerTent(X, pos) {
         q.col(u, 0.98),
         { th: 0.008, sway: 0.04 }
       );
+      yield;
     }
     // the side wall, cream and grey with age, gathered; on the right it leaves a gap for the door
     // as high as the roof hangs there, so that it never shows through
@@ -224,7 +227,7 @@ export function makeTinkerTent(X, pos) {
       return y - 0.015;
     };
     const wall = (z0, z1, c) =>
-      cloth(
+      clothing(
         b,
         (u, v) => {
           const z = z0 + u * (z1 - z0),
@@ -240,10 +243,10 @@ export function makeTinkerTent(X, pos) {
         (u, v) => (v > 0.84 ? '#8a7a5a' : Math.floor(u * (z1 - z0) * 2.2) % 3 === 1 ? '#cdb98c' : c),
         { th: 0.01, under: '#9a8a68' }
       );
-    if (s < 0) wall(Z0, Z1 + 0.06, CREAM);
+    if (s < 0) yield* wall(Z0, Z1 + 0.06, CREAM);
     else {
-      wall(Z0, -0.66, CREAM);
-      wall(0.68, Z1 + 0.06, CREAM);
+      yield* wall(Z0, -0.66, CREAM);
+      yield* wall(0.68, Z1 + 0.06, CREAM);
       for (const z of [-0.64, 0.66]) pole(b, [WX + 0.06, -0.05, z], [WX + 0.1, E + 0.41, z], 0.04, '#7a5236');
       b.mt = 2;
       b.beam([WX + 0.1, E + 0.4, -0.72], [WX + 0.1, E + 0.4, 0.74], 0.036, '#7a5236', { seg: 9 });
@@ -259,15 +262,20 @@ export function makeTinkerTent(X, pos) {
       b.beam([g[0] + s * 0.045, 0.15, g[2]], [g[0] - s * 0.05, -0.12, g[2]], 0.024, '#9a6a3e', { seg: 7, r2: 0.01 });
       b.mt = 5;
       b.add(new Ring(0.03, 0.011, 6, 14), ROPE, [g[0] + s * 0.01, 0.07, g[2]], [1.3, 0, 0]);
+      yield;
     }
   }
+  yield;
   // ---- the car door, under its own little porch of cloth
-  on(b, [WX + 0.085, 0.02, 0.01], [0, Math.PI / 2, 0], () =>
-    on(b, [0, 0, 0], [0, 0, 0], () => {
+  yield* inside(
+    b,
+    f => on(b, [WX + 0.085, 0.02, 0.01], [0, Math.PI / 2, 0], () => on(b, [0, 0, 0], [0, 0, 0], f)),
+    function* () {
       b.m.scale(new THREE.Vector3(1.14, 1.03, 1));
-      carDoor(b);
-    })
+      yield* carDoor(b);
+    }
   );
+  yield;
   // ---- the back: closed, sewn from two sheets
   {
     const f = (u, v) => {
@@ -277,7 +285,7 @@ export function makeTinkerTent(X, pos) {
     };
     const q = sewn(5, 3, 11);
     b.mt = 5;
-    cloth(
+    yield* clothing(
       b,
       f,
       small ? 24 : 44,
@@ -292,6 +300,7 @@ export function makeTinkerTent(X, pos) {
               : '#b59a70',
       { th: 0.011 }
     );
+    yield;
   }
   // ---- the front: two flaps, one tied back with a striped scarf, one hanging half open
   for (const s of [-1, 1]) {
@@ -310,7 +319,7 @@ export function makeTinkerTent(X, pos) {
         ];
       };
     b.mt = 5;
-    cloth(
+    yield* clothing(
       b,
       g,
       small ? 14 : 26,
@@ -329,6 +338,7 @@ export function makeTinkerTent(X, pos) {
       for (let i = 0; i < 14; i++) b.beam(P[i], P[i + 1], 0.024, i % 2 ? '#c9446a' : '#efe0bd', { seg: 8 });
     }
   }
+  yield;
   // patches sewn on the front, and a hand-painted sign on the pole: ask first
   on(b, [1.0, 1.14, Z1 + 0.24], [0.05, 0, -0.07], () => {
     b.mt = 2;
@@ -341,6 +351,7 @@ export function makeTinkerTent(X, pos) {
     rope(b, [-0.2, 0.17, 0], [0, 0.42, -0.06], 0, 0.008, ROPE, 2);
     rope(b, [0.2, 0.17, 0], [0, 0.42, -0.06], 0, 0.008, ROPE, 2);
   });
+  yield;
   b.mt = 4;
   b.beam([0.975, 1.555, Z1 + 0.22], [0.975, 1.555, Z1 + 0.06], 0.009, '#4a4f58', { seg: 6 });
   // ---- the chimney: three bits of pipe that never agreed, through a tin plate in the roof
@@ -369,6 +380,7 @@ export function makeTinkerTent(X, pos) {
   ]) {
     b.blob(0.0845, '#8a5138', ...p, [1, 1, 1], { rough: 0 });
     b.add(new Ring(0.086, 0.014, 7, 28), '#54504c', [p[0], p[1] - 0.05, p[2]], [Math.PI / 2, 0, 0]);
+    yield;
   }
   on(b, pipe[3], [0.05, 0, 0.16], () => {
     for (let i = 0; i < 3; i++)
@@ -382,6 +394,7 @@ export function makeTinkerTent(X, pos) {
     b.add(new THREE.ConeGeometry(0.165, 0.1, 26, 1).toNonIndexed(), '#9a5a38', [0, 0.145, 0]);
     b.add(new Ring(0.163, 0.008, 6, 30), '#6d3a22', [0, 0.096, 0], [Math.PI / 2, 0, 0]);
   });
+  yield;
   // ---- inside: a drum stove under the pipe, a bench with everything on it, a blueprint pinned to the cloth, a bedroll
   on(b, [px, 0, pz], 0.4, () => {
     b.mt = 7;
@@ -400,6 +413,7 @@ export function makeTinkerTent(X, pos) {
     for (let i = 0; i < 4; i++)
       b.box(0.15, 0.014, 0.012, '#ff8a3a', 0, 0.29 + i * 0.034, 0.246, [0, 0, 0], { glow: 1.1, vary: 0 });
   });
+  yield;
   on(b, [0.62, 0, -1.2], 0, () => {
     b.mt = 2;
     for (let i = 0; i < 3; i++)
@@ -473,11 +487,12 @@ export function makeTinkerTent(X, pos) {
         { per: 5, seg: 6 }
       );
   });
+  yield;
   {
     // the blueprint: white lines on blue, held with two pegs
     const q = (x, y, k = 0) => [0.28 + x, 1.5 + y, Z0 + 0.185 + k + 0.012 * Math.sin(x * 9)];
     b.mt = 5;
-    cloth(b, (u, v) => q((u - 0.5) * 0.92, (v - 0.5) * 0.62), 14, 6, '#2c5f9e', { th: 0.004, vary: 0.02 });
+    yield* clothing(b, (u, v) => q((u - 0.5) * 0.92, (v - 0.5) * 0.62), 14, 6, '#2c5f9e', { th: 0.004, vary: 0.02 });
     b.mt = 1;
     const ln = L =>
       b.tube(
@@ -496,6 +511,7 @@ export function makeTinkerTent(X, pos) {
         [-0.2 + Math.cos(i * 0.785) * 0.05, Math.sin(i * 0.785) * 0.05],
         [-0.2 + Math.cos(i * 0.785) * 0.17, Math.sin(i * 0.785) * 0.17]
       ]);
+    yield;
     ln([
       [0.05, -0.2],
       [0.05, 0.05],
@@ -525,7 +541,7 @@ export function makeTinkerTent(X, pos) {
   crateBox(b, 0.42, -1.1, 0, 1.15, 0.25);
   // ground sheet
   b.mt = 5;
-  cloth(
+  yield* clothing(
     b,
     (u, v) => [(u - 0.5) * 3.2, 0.018 + 0.006 * Math.sin(u * 21) * Math.sin(v * 17), Z0 + 0.1 + v * (Lz + 0.05)],
     20,
@@ -538,6 +554,7 @@ export function makeTinkerTent(X, pos) {
           : '#8a6a46',
     { th: 0.007 }
   );
+  yield;
   // ---- outside by the door flap: chains, a cog as big as a plate, a horseshoe, a bell
   b.mt = 4;
   for (const [x, l, k] of [
@@ -553,6 +570,7 @@ export function makeTinkerTent(X, pos) {
     if (k === 1)
       b.add(new Ring(0.055, 0.016, 8, 24, 4.5), '#8d8f96', [x, y - l - 0.06, z], [0, 0, -0.68 - Math.PI / 2 + 1.57]);
     if (k === 2) COG(b, x, y - l - 0.07, z, 0.055, '#d6a437');
+    yield;
   }
   // what grows round a tent nobody moves
   for (const [x, z] of [
@@ -566,14 +584,15 @@ export function makeTinkerTent(X, pos) {
     [1.55, 1.86]
   ])
     tuftOf(b, x, 0, z, 9, 0.3);
-  S.show(b);
+  yield;
+  yield* S.showing(b);
   // ---- the lamp, swinging a little under the ridge
   const lamp = S.group(0.05, H - 0.02, 0.95),
     l = new Fine(9545);
   l.mt = 5;
   l.beam([0, 0.05, 0], [0, -0.42, 0], 0.008, ROPE, { seg: 6 });
   stormLamp(l, 0, -0.38, 0, 0.55, 1.5);
-  S.show(l, lamp);
+  yield* S.showing(l, lamp);
   let bright = 0.6,
     want = 0.6;
   return {
@@ -736,3 +755,4 @@ export const WORD = (b, w, x, y, h, col, z) => {
     x += h * (ch === 'I' ? 0.46 : 0.84);
   }
 };
+export const makeTinkerTent = paced(tinkerTentSteps);

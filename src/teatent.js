@@ -1,8 +1,9 @@
 // The tea tent, where nobody had to feel low for long: a sagging patched roof on four poles and a mast, rugs for walls and floor, mugs on crates. And the pot-bellied stove beside it with the kettle that never quite stops.
+import { paced } from './jestkit.js';
 import { Ring, Turned, small } from './look.js';
 import * as THREE from 'three';
-import { on, cloth, rope, crateBox, tuftOf, stormLamp } from './kit.js';
-import { cap, ell, sculpt, hue, blend, sm, fleck } from './sculpt.js';
+import { on, cloth, clothing, rope, crateBox, tuftOf, stormLamp } from './kit.js';
+import { cap, ell, sculpted, inside, hue, blend, sm, fleck } from './sculpt.js';
 import { Fine, stand, ease } from './jestfolk.js';
 import { KETTLE, CUP } from './jestpeople.js';
 const POLE = '#8a6242',
@@ -25,24 +26,33 @@ const weave =
     const q = Math.abs(((u * nx) % 1) - 0.5) + Math.abs(((v * ny) % 1) - 0.5);
     return q < 0.1 ? C4 : q < 0.2 ? c2 : q < 0.29 ? edge : q < 0.34 ? C4 : q < 0.44 ? base : q < 0.52 ? c1 : base;
   };
-const rug = (b, f, w, h, nx, ny, A, o = {}) => {
+function* rug(b, f, w, h, nx, ny, A, o = {}) {
   const k = small ? 0.07 : 0.037;
   b.mt = 5;
   const W = weave(w, h, nx, ny, A),
     mirror = (u, v) => f(1 - u, v);
   // woven the same on both sides, so that it looks as good from in here
-  cloth(b, o.flat ? mirror : f, Math.round(w / k), Math.round(h / k), W, {
+  yield* clothing(b, o.flat ? mirror : f, Math.round(w / k), Math.round(h / k), W, {
     th: o.th ?? 0.012,
     under: '#8a5a4a',
     vary: 0.05
   });
+  yield;
   if (o.both) {
     const n = o.both;
-    cloth(b, (u, v) => mirror(u, v).map((x, i) => x + n[i] * 0.011), Math.round(w / k), Math.round(h / k), W, {
-      th: 0.004,
-      vary: 0.05
-    });
+    yield* clothing(
+      b,
+      (u, v) => mirror(u, v).map((x, i) => x + n[i] * 0.011),
+      Math.round(w / k),
+      Math.round(h / k),
+      W,
+      {
+        th: 0.004,
+        vary: 0.05
+      }
+    );
   }
+  yield;
   // fringes, knotted, at the ends
   const n = Math.round(w / 0.055);
   for (const e of o.ends || [0, 1])
@@ -61,14 +71,14 @@ const rug = (b, f, w, h, nx, ny, A, o = {}) => {
         { seg: 5, r2: 0.012, vary: 0.05 }
       );
     }
-};
+}
 const RUGS = [
   ['#a8323e', '#25456b', '#d99a2e', '#2f8f8a'],
   ['#5d3f8c', '#c9602c', '#e0b24a', '#c9446a'],
   ['#1f6f72', '#a8323e', '#e0a23a', '#5d3f8c'],
   ['#c9742c', '#5d2f4a', '#2f8f8a', '#a8323e']
 ];
-export function makeTeaTent(X, pos) {
+function* teaTentSteps(X, pos) {
   const S = stand(X, pos),
     b = new Fine(9560);
   const Q = 2.02,
@@ -116,6 +126,7 @@ export function makeTeaTent(X, pos) {
       b.mt = 5;
       b.add(new Ring(0.03, 0.011, 6, 14), ROPE, [g[0], 0.065, g[2]], [1.3, 0, 0]);
     }
+  yield;
   pole([0, -0.05, 0], [0, TOP + 0.02, 0], 0.056);
   // the roof: nine faded sheets sewn together, each with its own print
   const N = 5,
@@ -142,7 +153,7 @@ export function makeTeaTent(X, pos) {
       return [x, roof(x, z), z];
     };
   b.mt = 5;
-  cloth(
+  yield* clothing(
     b,
     (u, v) => F(u, 1 - v),
     nn,
@@ -161,8 +172,10 @@ export function makeTeaTent(X, pos) {
             return [q[0], q[1] + 0.018, q[2]];
           };
         b.beam(P(-0.008), P(0.008), 0.0075, '#4a3232', { seg: 4 });
+        yield;
       }
     }
+  yield;
   // patches on the patches
   for (const [x, z, w, c] of [
     [1.0, 1.25, 0.2, '#c9446a'],
@@ -172,7 +185,7 @@ export function makeTeaTent(X, pos) {
   ]) {
     b.mt = 5;
     const P = (a, q, l = 0.022) => [x + a, roof(x + a, z + q) + l, z + q];
-    cloth(b, (u, v) => P((u - 0.5) * 2 * w, (0.5 - v) * 2 * w), 8, 8, c, { th: 0.008 });
+    yield* clothing(b, (u, v) => P((u - 0.5) * 2 * w, (0.5 - v) * 2 * w), 8, 8, c, { th: 0.008 });
     for (let i = 0; i < 16; i++) {
       const s = i % 4,
         t = ((Math.floor(i / 4) + 0.5) / 4 - 0.5) * 2 * w,
@@ -181,6 +194,7 @@ export function makeTeaTent(X, pos) {
       b.beam(A(0.84), A(1.13), 0.006, C4, { seg: 4 });
     }
   }
+  yield;
   // the finial: a cap of leather, a knob, a ribbon
   b.mt = 8;
   b.add(
@@ -199,6 +213,7 @@ export function makeTeaTent(X, pos) {
     '#6d3f2a',
     [0, TOP + 0.085, 0]
   );
+  yield;
   b.mt = 7;
   b.blob(0.062, '#e0a62e', 0, TOP + 0.23, 0, [1, 1, 1], { rough: 0 });
   b.mt = 5;
@@ -206,7 +221,7 @@ export function makeTeaTent(X, pos) {
     [0, '#c9446a'],
     [1, '#2f8f8a']
   ])
-    cloth(
+    yield* clothing(
       b,
       (u, v) => [
         0.05 + u * 0.5,
@@ -218,6 +233,7 @@ export function makeTeaTent(X, pos) {
       c,
       { th: 0.004, sway: 0.1 }
     );
+  yield;
   // pennants under the edge, on three sides you can see
   const cols = ['#c9446a', '#e0a62e', '#2f8f8a', '#5d3f8c', '#efe0bd', '#cf6224'];
   for (const s of [0, 1, 2, 3]) {
@@ -239,7 +255,7 @@ export function makeTeaTent(X, pos) {
       const t0 = (i + 0.12) / 15,
         t1 = (i + 0.88) / 15,
         L = 0.2 + 0.03 * (i % 2);
-      cloth(
+      yield* clothing(
         b,
         (u, v) => {
           const t = t0 + (t1 - t0) * (0.5 + (u - 0.5) * (1 - v * 0.96)),
@@ -251,10 +267,12 @@ export function makeTeaTent(X, pos) {
         cols[(i + s * 2) % 6],
         { th: 0.006, sway: 0.06 }
       );
+      yield;
     }
   }
+  yield;
   // rugs for walls: one right across the back, one on the left, half a one on the right
-  const hang = (p, q, w, h, top, A, nx, ny) => {
+  const hang = function* (p, q, w, h, top, A, nx, ny) {
     const D = [q[0] - p[0], q[2] - p[2]],
       L = Math.hypot(...D),
       nX = [-D[1] / L, D[0] / L];
@@ -267,7 +285,7 @@ export function makeTeaTent(X, pos) {
       { seg: 9 }
     );
     const s0 = (L - w) / 2 / L;
-    rug(
+    yield* rug(
       b,
       (u, v) => {
         const t = s0 + u * (1 - 2 * s0),
@@ -296,9 +314,9 @@ export function makeTeaTent(X, pos) {
       );
     }
   };
-  hang([-Q, 0, -Q + 0.03], [Q, 0, -Q + 0.03], 3.7, 1.55, 1.74, RUGS[1], 7, 3);
-  hang([-Q + 0.02, 0, Q], [-Q + 0.02, 0, -Q], 2.6, 1.5, 1.72, RUGS[2], 5, 3);
-  hang([Q - 0.02, 0, -Q], [Q - 0.02, 0, Q], 1.7, 1.5, 1.72, RUGS[3], 3, 3);
+  yield* hang([-Q, 0, -Q + 0.03], [Q, 0, -Q + 0.03], 3.7, 1.55, 1.74, RUGS[1], 7, 3);
+  yield* hang([-Q + 0.02, 0, Q], [-Q + 0.02, 0, -Q], 2.6, 1.5, 1.72, RUGS[2], 5, 3);
+  yield* hang([Q - 0.02, 0, -Q], [Q - 0.02, 0, Q], 1.7, 1.5, 1.72, RUGS[3], 3, 3);
   // rugs on the ground, one over the corner of the other
   const lie = (cx, cz, w, h, t, y, A, nx, ny) =>
     rug(
@@ -319,15 +337,15 @@ export function makeTeaTent(X, pos) {
       A,
       { flat: 1 }
     );
-  lie(-0.35, 0.35, 2.7, 2.1, 0.1, 0.03, RUGS[0], 5, 4);
-  lie(0.85, 1.05, 1.7, 1.5, -0.28, 0.062, RUGS[2], 3, 3);
+  yield* lie(-0.35, 0.35, 2.7, 2.1, 0.1, 0.03, RUGS[0], 5, 4);
+  yield* lie(0.85, 1.05, 1.7, 1.5, -0.28, 0.062, RUGS[2], 3, 3);
   // crates for a table, a cloth over the corner, and everything for tea
   crateBox(b, 0.5, -0.33, 0.03, 0.42, 0.06);
   crateBox(b, 0.5, 0.24, 0.05, 0.45, -0.07);
   crateBox(b, 0.36, -0.98, 0.03, 0.5, 0.35);
   const T = 0.565;
   b.mt = 5;
-  cloth(
+  yield* clothing(
     b,
     (u, v) => {
       const z = 0.14 + v * 0.9,
@@ -350,34 +368,40 @@ export function makeTeaTent(X, pos) {
             : '#c9b78c',
     { th: 0.008 }
   );
+  yield;
   CUP(b, 0.02, T + 0.02, 0.58, '#c9446a', 1.35);
   CUP(b, 0.2, T + 0.02, 0.6, '#2f8f8a', 1.35);
   CUP(b, -0.42, T, 0.5, '#e0922f', 1.35);
   CUP(b, -0.95, 0.395, 0.55, '#5d3f8c', 1.35);
-  on(b, [0.12, T + 0.02, 0.36], [0, -0.5, 0], () => {
-    // the teapot, fat and chipped
-    sculpt(
-      b,
-      [
-        ell([0, 0.085, 0], [0.1, 0.085, 0.1], '#3f8f86', 0.02),
-        ell([0.11, 0.1, 0], [0.05, 0.02, 0.018], '#3f8f86', 0.03),
-        ell([0.145, 0.125, 0], [0.018, 0.035, 0.016], '#3f8f86', 0.02)
-      ],
-      0.011,
-      {
-        box: [-0.12, -0.01, -0.12, 0.19, 0.19, 0.12],
-        mt: 7,
-        grain: 0.5,
-        paint: (p, n, c) => {
-          if (Math.abs(p[1] - 0.09) < 0.02 && Math.sin(Math.atan2(p[0], p[2]) * 9) > 0) blend(c, hue('#efe0bd'), 0.9);
+  yield* inside(
+    b,
+    f => on(b, [0.12, T + 0.02, 0.36], [0, -0.5, 0], f),
+    function* () {
+      // the teapot, fat and chipped
+      yield* sculpted(
+        b,
+        [
+          ell([0, 0.085, 0], [0.1, 0.085, 0.1], '#3f8f86', 0.02),
+          ell([0.11, 0.1, 0], [0.05, 0.02, 0.018], '#3f8f86', 0.03),
+          ell([0.145, 0.125, 0], [0.018, 0.035, 0.016], '#3f8f86', 0.02)
+        ],
+        0.011,
+        {
+          box: [-0.12, -0.01, -0.12, 0.19, 0.19, 0.12],
+          mt: 7,
+          grain: 0.5,
+          paint: (p, n, c) => {
+            if (Math.abs(p[1] - 0.09) < 0.02 && Math.sin(Math.atan2(p[0], p[2]) * 9) > 0) blend(c, hue('#efe0bd'), 0.9);
+          }
         }
-      }
-    );
-    b.mt = 7;
-    b.add(new Ring(0.046, 0.0095, 8, 22, 4.2), '#3f8f86', [-0.105, 0.09, 0], [0, 0, 1.05]);
-    b.cyl(0.03, 0.05, 0.018, '#35786f', 0, 0.172, 0, [0, 0, 0], { seg: 24 });
-    b.blob(0.016, '#e0a62e', 0, 0.193, 0, [1, 1, 1], { rough: 0 });
-  });
+      );
+      b.mt = 7;
+      b.add(new Ring(0.046, 0.0095, 8, 22, 4.2), '#3f8f86', [-0.105, 0.09, 0], [0, 0, 1.05]);
+      b.cyl(0.03, 0.05, 0.018, '#35786f', 0, 0.172, 0, [0, 0, 0], { seg: 24 });
+      b.blob(0.016, '#e0a62e', 0, 0.193, 0, [1, 1, 1], { rough: 0 });
+    }
+  );
+  yield;
   for (const [x, z, c, l] of [
     [-0.24, 0.3, '#c98a3a', '#a8323e'],
     [-0.12, 0.27, '#7f9a4a', '#25456b'],
@@ -388,6 +412,7 @@ export function makeTeaTent(X, pos) {
     b.mt = 5;
     b.cyl(0.05, 0.047, 0.02, l, x, T + 0.108, z, [0, 0, 0], { seg: 20 });
     b.add(new Ring(0.044, 0.005, 5, 20), ROPE, [x, T + 0.093, z], [Math.PI / 2, 0, 0]);
+    yield;
   }
   // cushions to sink into
   for (const [x, z, t, c1, c2] of [
@@ -396,51 +421,60 @@ export function makeTeaTent(X, pos) {
     [-1.35, -0.75, 1.1, '#2f8f8a', '#efe0bd'],
     [0.95, -1.15, 0.2, '#cf6224', '#5d3f8c']
   ])
-    on(b, [x, 0.05, z], [0, t, 0], () => {
-      const w = 0.31;
-      sculpt(
-        b,
-        [
+    yield* inside(
+      b,
+      f => on(b, [x, 0.05, z], [0, t, 0], f),
+      function* () {
+        const w = 0.31;
+        yield* sculpted(
+          b,
+          [
+            {
+              col: c1,
+              k: 0.02,
+              f: (x, y, z) =>
+                (Math.abs(x / w) ** 3.4 + Math.abs(z / w) ** 3.4) ** (1 / 3.4) + 0 > 0.001
+                  ? (Math.hypot((Math.abs(x / w) ** 3.4 + Math.abs(z / w) ** 3.4) ** (1 / 3.4), (y - 0.085) / 0.105) -
+                      1) *
+                    0.1
+                  : Math.abs(y - 0.085) - 0.105
+            }
+          ],
+          0.03,
           {
-            col: c1,
-            k: 0.02,
-            f: (x, y, z) =>
-              (Math.abs(x / w) ** 3.4 + Math.abs(z / w) ** 3.4) ** (1 / 3.4) + 0 > 0.001
-                ? (Math.hypot((Math.abs(x / w) ** 3.4 + Math.abs(z / w) ** 3.4) ** (1 / 3.4), (y - 0.085) / 0.105) -
-                    1) *
-                  0.1
-                : Math.abs(y - 0.085) - 0.105
+            box: [-0.38, -0.06, -0.38, 0.38, 0.24, 0.38],
+            mt: 5,
+            grain: 0.45,
+            safe: 9,
+            bump: (x, y, z) => -0.03 * Math.exp(-(x * x + z * z) * 60) * (y > 0.08 ? 1 : 0),
+            paint: (p, n, c) => {
+              const k = Math.abs(p[0]) + Math.abs(p[2]);
+              if (k < 0.13 || (k > 0.2 && k < 0.25)) blend(c, hue(c2), 0.92);
+            }
           }
-        ],
-        0.03,
-        {
-          box: [-0.38, -0.06, -0.38, 0.38, 0.24, 0.38],
-          mt: 5,
-          grain: 0.45,
-          safe: 9,
-          bump: (x, y, z) => -0.03 * Math.exp(-(x * x + z * z) * 60) * (y > 0.08 ? 1 : 0),
-          paint: (p, n, c) => {
-            const k = Math.abs(p[0]) + Math.abs(p[2]);
-            if (k < 0.13 || (k > 0.2 && k < 0.25)) blend(c, hue(c2), 0.92);
+        );
+        b.mt = 4;
+        b.blob(0.02, '#e0a62e', 0, 0.162, 0, [1, 0.5, 1], { rough: 0 });
+        b.mt = 5;
+        for (const sx of [-1, 1])
+          for (const sz of [-1, 1]) {
+            b.blob(0.022, c2, sx * w * 0.86, 0.085, sz * w * 0.86, [1, 1, 1], { rough: 0 });
+            for (let i = 0; i < 5; i++)
+              b.beam(
+                [sx * w * 0.88, 0.08, sz * w * 0.88],
+                [
+                  sx * (w * 1.02 + 0.012 * Math.sin(i * 2)),
+                  -0.02 + 0.006 * i,
+                  sz * (w * 1.02 + 0.012 * Math.cos(i * 2))
+                ],
+                0.006,
+                c2,
+                { seg: 4 }
+              );
           }
-        }
-      );
-      b.mt = 4;
-      b.blob(0.02, '#e0a62e', 0, 0.162, 0, [1, 0.5, 1], { rough: 0 });
-      b.mt = 5;
-      for (const sx of [-1, 1])
-        for (const sz of [-1, 1]) {
-          b.blob(0.022, c2, sx * w * 0.86, 0.085, sz * w * 0.86, [1, 1, 1], { rough: 0 });
-          for (let i = 0; i < 5; i++)
-            b.beam(
-              [sx * w * 0.88, 0.08, sz * w * 0.88],
-              [sx * (w * 1.02 + 0.012 * Math.sin(i * 2)), -0.02 + 0.006 * i, sz * (w * 1.02 + 0.012 * Math.cos(i * 2))],
-              0.006,
-              c2,
-              { seg: 4 }
-            );
-        }
-    });
+      }
+    );
+  yield;
   for (const [x, z] of [
     [-2.2, 1.9],
     [2.25, 1.75],
@@ -448,15 +482,18 @@ export function makeTeaTent(X, pos) {
     [-2.25, -1.7],
     [0.6, -2.3],
     [-0.9, -2.35]
-  ])
+  ]) {
     tuftOf(b, x, 0, z, 9, 0.28);
-  S.show(b);
+    yield;
+  }
+  yield;
+  yield* S.showing(b);
   const lamp = S.group(0.62, roof(0.62, 0.62) - 0.02, 0.62),
     l = new Fine(9565);
   l.mt = 5;
   l.beam([0, 0.03, 0], [0, -0.3, 0], 0.008, ROPE, { seg: 6 });
   stormLamp(l, 0, -0.27, 0, 0.45, 1.5);
-  S.show(l, lamp);
+  yield* S.showing(l, lamp);
   return {
     root: S.root,
     spot: S.w(0.1, 1.2, 1.5),
@@ -499,13 +536,13 @@ export function makeTeaTent(X, pos) {
 }
 const T0 = 0.7;
 // ------------------------------------------------------------------ the kettle stove: fits 0.9 by 0.8. power(on) lights it
-export function makeStove(X, pos) {
+function* stoveSteps(X, pos) {
   const S = stand(X, pos),
     b = new Fine(9570);
   const IRON = '#4a3f40',
     RUST = '#9a4f2c';
   // the cracked flagstone
-  sculpt(
+  yield* sculpted(
     b,
     [
       {
@@ -570,12 +607,14 @@ export function makeStove(X, pos) {
     0,
     0.07
   );
+  yield;
   for (const [y, r, c] of [
     [0.25, 0.158, RUST],
     [0.628, 0.223, RUST],
     [0.884, 0.25, '#6b4a3c']
   ])
     b.add(new Ring(r, 0.0125, 8, 44), c, [0, y, 0], [Math.PI / 2, 0, 0]);
+  yield;
   // rings of the hot plate
   for (const r of [0.07, 0.13, 0.19]) b.add(new Ring(r, 0.004, 6, 34), '#2f2829', [0, 0.901, 0], [Math.PI / 2, 0, 0]);
   // ribs cast into the belly, rust in the dips
@@ -593,6 +632,7 @@ export function makeStove(X, pos) {
       i % 3 ? '#6b4438' : RUST,
       { per: 3, seg: 7 }
     );
+    yield;
   }
   // lion feet
   for (let i = 0; i < 4; i++) {
@@ -612,6 +652,7 @@ export function makeStove(X, pos) {
       { per: 5, seg: 10 }
     );
     b.blob(0.034, '#3f3536', c * 0.255, 0.075, s * 0.255, [1, 0.7, 1], { rough: 0 });
+    yield;
   }
   // the door with its grille, hinge and a handle of coiled wire
   on(b, [0, 0.455, 0.222], [-0.02, 0, 0], () => {
@@ -634,6 +675,7 @@ export function makeStove(X, pos) {
         [Math.PI / 2, 0, 0]
       );
   });
+  yield;
   // ash door below, a little drawer left open
   b.box(0.13, 0.04, 0.09, '#3f3536', 0, 0.262, 0.15, [0.02, 0, 0], { bevel: 0.008 });
   b.blob(0.011, '#b9853a', 0, 0.262, 0.2, [1, 1, 1], { rough: 0 });
@@ -654,6 +696,7 @@ export function makeStove(X, pos) {
     [0.394, 1.7]
   ])
     b.add(new Ring(0.068, 0.0115, 7, 28), '#4f4745', [x, y, -0.168], [Math.PI / 2, 0, 0]);
+  yield;
   on(b, [0.397, 1.72, -0.172], [0, 0, -0.05], () => {
     for (let i = 0; i < 3; i++)
       b.beam(
@@ -666,32 +709,36 @@ export function makeStove(X, pos) {
     b.add(new THREE.ConeGeometry(0.125, 0.075, 26, 1).toNonIndexed(), RUST, [0, 0.108, 0]);
     b.add(new Ring(0.123, 0.0065, 6, 30), '#6d3a22', [0, 0.072, 0], [Math.PI / 2, 0, 0]);
   });
+  yield;
   // split logs, a hatchet left in one, a spoon and a rag on a nail
   const wedge = (x, y, z, t, L, r, seed) =>
-    on(b, [x, y, z], [0, t, 0], () =>
-      sculpt(
-        b,
-        [
+    inside(
+      b,
+      f => on(b, [x, y, z], [0, t, 0], f),
+      () =>
+        sculpted(
+          b,
+          [
+            {
+              col: '#dcae74',
+              k: 0.01,
+              f: (px, py, pz) =>
+                Math.max(Math.hypot(py, pz) - r, -py - r * 0.35, Math.abs(px) - L, 0.55 * pz - 0.84 * py - r * 0.5)
+            }
+          ],
+          0.02,
           {
-            col: '#dcae74',
-            k: 0.01,
-            f: (px, py, pz) =>
-              Math.max(Math.hypot(py, pz) - r, -py - r * 0.35, Math.abs(px) - L, 0.55 * pz - 0.84 * py - r * 0.5)
+            box: [-L - 0.05, -r, -r - 0.05, L + 0.05, r + 0.05, r + 0.05],
+            mt: 2,
+            safe: 8,
+            bump: (px, py, pz) => 0.0035 * Math.sin(pz * 90 + seed) * Math.sin(px * 6),
+            paint: (p, n, c) => {
+              if (Math.hypot(p[1], p[2]) > r * 0.9 && Math.abs(n.x) < 0.5) blend(c, hue('#6a4632'), 0.95);
+              else if (Math.abs(n.x) > 0.6)
+                blend(c, hue('#a87442'), 0.55 * sm(0, 0.8, Math.sin(Math.hypot(p[1], p[2]) * 190)));
+            }
           }
-        ],
-        0.02,
-        {
-          box: [-L - 0.05, -r, -r - 0.05, L + 0.05, r + 0.05, r + 0.05],
-          mt: 2,
-          safe: 8,
-          bump: (px, py, pz) => 0.0035 * Math.sin(pz * 90 + seed) * Math.sin(px * 6),
-          paint: (p, n, c) => {
-            if (Math.hypot(p[1], p[2]) > r * 0.9 && Math.abs(n.x) < 0.5) blend(c, hue('#6a4632'), 0.95);
-            else if (Math.abs(n.x) > 0.6)
-              blend(c, hue('#a87442'), 0.55 * sm(0, 0.8, Math.sin(Math.hypot(p[1], p[2]) * 190)));
-          }
-        }
-      )
+        )
     );
   const px = -0.56;
   for (const [x, y, z, k] of [
@@ -702,42 +749,48 @@ export function makeStove(X, pos) {
     [px - 0.01, 0.235, 0.09, 4],
     [px, 0.365, -0.02, 5]
   ])
-    wedge(x, y, z, 0.06 * Math.sin(k * 4), 0.19 + 0.015 * (k % 3), 0.105, k);
-  on(b, [0.56, 0, 0.3], 0, () => {
-    sculpt(
-      b,
-      [
-        cap([0, -0.1, 0], [0, 0.4, 0], 0.135, 0.125, '#7a5238', 0.02),
-        { col: '#d8b27c', k: 0.01, cut: 1, f: (x, y) => 0.295 - y }
-      ],
-      0.022,
-      {
-        box: [-0.18, -0.06, -0.18, 0.18, 0.34, 0.18],
-        mt: 2,
-        safe: 7,
-        bump: (x, y, z) => (y > 0.28 ? 0 : 0.008 * Math.sin(Math.atan2(z, x) * 15 + y * 9)),
-        paint: (p, n, c) =>
-          blend(
-            c,
-            hue('#4f3426'),
-            p[1] > 0.285 ? 0 : 0.55 * sm(0, 0.8, Math.sin(Math.atan2(p[2], p[0]) * 15 + p[1] * 9))
-          )
-      }
-    );
-    b.mt = 2;
-    b.cyl(0.118, 0.118, 0.02, '#d8b27c', 0, 0.3, 0, [0, 0, 0], { seg: 24 });
-    for (const r of [0.035, 0.065, 0.095])
-      b.add(new Ring(r, 0.0032, 5, 24), '#a87442', [0, 0.311, 0], [Math.PI / 2, 0, 0]);
-    b.beam([0.0, 0.4, 0.01], [0.2, 0.66, 0.03], 0.0155, '#a8643a', { seg: 10 });
-    b.mt = 4;
-    on(b, [0.0, 0.375, 0.01], [0, 0, -0.66], () => {
-      b.box(0.05, 0.135, 0.032, '#8d939c', 0, 0, 0, [0, 0, 0], { bevel: 0.01 });
-      b.box(0.075, 0.07, 0.014, '#cfd5dc', -0.003, -0.085, 0, [0, 0, 0], { bevel: 0.005 });
-    });
-  });
+    yield* wedge(x, y, z, 0.06 * Math.sin(k * 4), 0.19 + 0.015 * (k % 3), 0.105, k);
+  yield;
+  yield* inside(
+    b,
+    f => on(b, [0.56, 0, 0.3], 0, f),
+    function* () {
+      yield* sculpted(
+        b,
+        [
+          cap([0, -0.1, 0], [0, 0.4, 0], 0.135, 0.125, '#7a5238', 0.02),
+          { col: '#d8b27c', k: 0.01, cut: 1, f: (x, y) => 0.295 - y }
+        ],
+        0.022,
+        {
+          box: [-0.18, -0.06, -0.18, 0.18, 0.34, 0.18],
+          mt: 2,
+          safe: 7,
+          bump: (x, y, z) => (y > 0.28 ? 0 : 0.008 * Math.sin(Math.atan2(z, x) * 15 + y * 9)),
+          paint: (p, n, c) =>
+            blend(
+              c,
+              hue('#4f3426'),
+              p[1] > 0.285 ? 0 : 0.55 * sm(0, 0.8, Math.sin(Math.atan2(p[2], p[0]) * 15 + p[1] * 9))
+            )
+        }
+      );
+      b.mt = 2;
+      b.cyl(0.118, 0.118, 0.02, '#d8b27c', 0, 0.3, 0, [0, 0, 0], { seg: 24 });
+      for (const r of [0.035, 0.065, 0.095])
+        b.add(new Ring(r, 0.0032, 5, 24), '#a87442', [0, 0.311, 0], [Math.PI / 2, 0, 0]);
+      b.beam([0.0, 0.4, 0.01], [0.2, 0.66, 0.03], 0.0155, '#a8643a', { seg: 10 });
+      b.mt = 4;
+      on(b, [0.0, 0.375, 0.01], [0, 0, -0.66], () => {
+        b.box(0.05, 0.135, 0.032, '#8d939c', 0, 0, 0, [0, 0, 0], { bevel: 0.01 });
+        b.box(0.075, 0.07, 0.014, '#cfd5dc', -0.003, -0.085, 0, [0, 0, 0], { bevel: 0.005 });
+      });
+    }
+  );
+  yield;
   tuftOf(b, -0.74, 0, 0.5, 8, 0.2);
   tuftOf(b, 0.7, 0, -0.45, 9, 0.24);
-  S.show(b);
+  yield* S.showing(b);
   // behind the grille
   const g = new Fine(9575);
   g.mt = 1;
@@ -752,14 +805,15 @@ export function makeStove(X, pos) {
       [1, 1.1 + 0.3 * (i % 2), 0.14],
       { glow: 1.7, rough: 0 }
     );
-  const hot = S.show(g);
+  yield;
+  const hot = yield* S.showing(g);
   hot.castShadow = false;
   // the kettle, loose on its plate, so that it can rattle
   const K = S.group(0, 0.904, 0.01),
     k = new Fine(9576),
     s = 1.45;
   on(k, [0, 0.32 * s, 0], [0, -0.75, 0], () => KETTLE(k, s));
-  S.show(k, K);
+  yield* S.showing(k, K);
   const tip = [Math.cos(0.75) * 0.225 * s, 0.904 + (0.32 - 0.13) * s, Math.sin(0.75) * 0.225 * s];
   let lit = 0,
     on1 = 0;
@@ -820,3 +874,5 @@ export function makeStove(X, pos) {
     }
   };
 }
+export const makeTeaTent = paced(teaTentSteps);
+export const makeStove = paced(stoveSteps);
