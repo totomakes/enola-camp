@@ -80,11 +80,11 @@ export const corr = (b, x0, x1, y0, y1, cols, o = {}) => {
   });
 };
 // the same, lying as a roof: from (x, y, z) eave up to the ridge
-const pitch = (b, x0, x1, y0, z0, y1, z1, cols, o = {}) => {
+export const pitch = (b, x0, x1, y0, z0, y1, z1, cols, o = {}) => {
   const L = Math.hypot(y1 - y0, z1 - z0);
   on(b, [0, y0, z0], [Math.atan2(z1 - z0, y1 - y0), 0, 0], () => corr(b, x0, x1, 0, L, cols, o));
 };
-const gable = (b, x, z0, z1, y0, yr, col, s) => {
+export const gable = (b, x, z0, z1, y0, yr, col, s) => {
   const g = [x, y0, z0, x, y0, z1, x, yr, (z0 + z1) / 2];
   raw(b, g, col);
 };
@@ -110,7 +110,7 @@ export const win = (b, x, y, w, h, col = '#6a5648', lit = 0) => {
     b.box(w, 0.035, 0.03, col, x, y, 0.055);
   });
 };
-const roller = (b, x, y0, w, h, col, open = 0) => {
+export const roller = (b, x, y0, w, h, col, open = 0) => {
   slab(b, x - w / 2 - 0.14, x - w / 2, y0, y0 + h + 0.1, -0.02, 0.12, '#75655a');
   slab(b, x + w / 2, x + w / 2 + 0.14, y0, y0 + h + 0.1, -0.02, 0.12, '#75655a');
   b.cyl(0.14, 0.14, w + 0.2, '#8a7a6e', x, y0 + h + 0.1, 0.05, [0, 0, Math.PI / 2], { seg: 12 });
@@ -132,14 +132,14 @@ const roller = (b, x, y0, w, h, col, open = 0) => {
   });
   if (open) slab(b, x - w / 2, x + w / 2, y0, y, -0.4, -0.38, '#1d1a1a');
 };
-const face = (b, a, dx, dz, f) => on(b, [dx, 0, dz], a, f); // a: 0 +z, 90° +x
-const sides4 = (hx, hz) => [
+export const face = (b, a, dx, dz, f) => on(b, [dx, 0, dz], a, f); // a: 0 +z, 90° +x
+export const sides4 = (hx, hz) => [
   [0, 0, hz, hx],
   [Math.PI / 2, hx, 0, hz],
   [Math.PI, 0, -hz, hx],
   [-Math.PI / 2, -hx, 0, hz]
 ];
-const beds = (b, hx, hz, n = 8, h = 0.5) => {
+export const beds = (b, hx, hz, n = 8, h = 0.5) => {
   for (let i = 0; i < n; i++) {
     const s = b.R() < 0.5,
       k = b.R() < 0.5 ? -1 : 1;
@@ -481,8 +481,8 @@ export const radioBox = (b, x, y, z, yaw) =>
     b.box(0.24, 0.07, 0.02, '#d2c7a2', 0.13, 0.25, 0.115);
     b.beam([0.25, 0.36, 0], [0.45, 0.8, 0], 0.01, '#a8a298');
   });
-const oildrum = (b, x, z, col, o = {}) => drum(b, 0.42, 1.25, x, 0, z, col, o.r);
-const tiresUp = (b, x, z, n, R = 0.5) => {
+export const oildrum = (b, x, z, col, o = {}) => drum(b, 0.42, 1.25, x, 0, z, col, o.r);
+export const tiresUp = (b, x, z, n, R = 0.5) => {
   for (let i = 0; i < n; i++)
     tire(b, x + rr(b, -0.06, 0.06), R * 0.3 + i * R * 0.58, z + rr(b, -0.06, 0.06), [Math.PI / 2, 0, b.R() * 6], R);
 };

@@ -1,6 +1,7 @@
 // The streets of Ripio. Pale shell and crushed brick swept over the mud, a dark ditch either side, and along the edge whatever could be whitewashed: if it is pale, you can walk on it. They join every stall, every light and every story in the yard.
 import * as THREE from 'three';
 import D from './streets.json';
+import { cutSheet } from './areakit.js';
 import { Build } from './models.js';
 import { YARD } from './yard.js';
 import { on, board, rope, tire, WOODS, TRUNK } from './kit.js';
@@ -287,65 +288,8 @@ export function streets({ W, group, step, things, small, cast }) {
     x0 = 187,
     z0 = -135,
     edge = [];
-  // one sheet, cut along the edge, so crossings and corners need no seam
-  const sheet = (o, lift, colour, keep) => {
-    const V = new Float32Array((nx + 1) * (nz + 1));
-    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) V[j * (nx + 1) + i] = inside(x0 + i * s, z0 + j * s, o);
-    const P = [],
-      C = [],
-      t = new THREE.Color(),
-      pt = p => {
-        P.push(p[0], W.heightAt(p[0], p[1]) + lift, p[1]);
-        colour(t, p[0], p[1]);
-        C.push(t.r, t.g, t.b);
-      };
-    for (let j = 0; j < nz; j++)
-      for (let i = 0; i < nx; i++) {
-        const q = [
-            [i, j],
-            [i, j + 1],
-            [i + 1, j + 1],
-            [i + 1, j]
-          ],
-          v = q.map(([a, b]) => V[b * (nx + 1) + a]);
-        if (v.every(k => k <= 0)) continue;
-        const R = [],
-          cut = [];
-        for (let k = 0; k < 4; k++) {
-          const a = q[k],
-            b = q[(k + 1) % 4],
-            u = v[k],
-            w = v[(k + 1) % 4];
-          if (u > 0) R.push([x0 + a[0] * s, z0 + a[1] * s]);
-          if (u > 0 !== w > 0) {
-            const f = u / (u - w),
-              p = [x0 + (a[0] + (b[0] - a[0]) * f) * s, z0 + (a[1] + (b[1] - a[1]) * f) * s];
-            R.push(p);
-            cut.push(p);
-          }
-        }
-        if (keep && cut.length === 2) edge.push(cut);
-        for (let k = 1; k < R.length - 1; k++) {
-          pt(R[0]);
-          pt(R[k]);
-          pt(R[k + 1]);
-        }
-      }
-    const g = new THREE.BufferGeometry(),
-      n = P.length / 3,
-      N = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) N[i * 3 + 1] = 1;
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3));
-    g.setAttribute('normal', new THREE.BufferAttribute(N, 3));
-    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(C), 3));
-    g.setAttribute('fx', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
-    g.computeBoundingSphere();
-    g.userData.land = true;
-    const m = new THREE.Mesh(g, W.grd);
-    m.matrixAutoUpdate = false;
-    group.add(m);
-    return n / 3;
-  };
+  const sheet = (o, lift, colour, keep) =>
+    cutSheet({ W, group, x0, z0, nx, nz, s }, (x, z) => inside(x, z, o), lift, colour, keep && edge);
   const A = new THREE.Color('#d8c8a0'),
     B = new THREE.Color('#b9a077'),
     E = new THREE.Color('#9c8159'),
