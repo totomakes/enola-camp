@@ -46,6 +46,7 @@ import { makeFinds, CASES } from './finds.js';
 import { makeTinker, PARTS, DOG, STOPS, KEEP } from './tinker.js';
 import { makeExtras } from './extras.js';
 import { LOOKS } from './kartlooks.js';
+import { BODIES, SLOTS, STATS, slotOf, deal } from './karts.js';
 import { makeNights, DRINKS, LIGHTS, DISCS } from './nights.js';
 import { makeJunk, JUNK, TIP, KILO } from './junk.js';
 import { heap } from './heap.js';
@@ -1908,10 +1909,32 @@ function showCook() {
 const isOff = id => (G.off || []).includes(id),
   flipOff = id => {
     G.off = isOff(id) ? G.off.filter(k => k !== id) : [...(G.off || []), id];
+    if (!isOff(id)) alone(id);
     snd.clunk(0.5);
     kart.fresh();
     dress();
   };
+// two things cannot sit in the same place on a kart: the new one goes on, the other one waits
+function alone(id) {
+  const S = SLOTS.find(q => q[0] === slotOf(id));
+  if (!S) return;
+  const rest = S[2].map(q => q[0]).filter(k => k !== id);
+  G.off = [
+    ...new Set([
+      ...(G.off || []).filter(k => k !== id),
+      ...rest.filter(k => junk.has(k) || ginger.rig(k) || ginger.gear(k))
+    ])
+  ];
+}
+// which kart you drive: one of Ginger's bodies, the juice kart as she painted it, or just the juice kart
+function takeKart(id) {
+  const s = ginger.st();
+  s.body = BODIES[id] ? id : 0;
+  if (!s.body) s.plain = id === 'plain' ? 1 : 0;
+  snd.clunk(0.7);
+  ginger.bring();
+  kart.fresh();
+}
 function myThings() {
   const r = G.rip || {},
     list = [],
@@ -1929,11 +1952,16 @@ function myThings() {
   if (r.glove) gear('Pockets', 'glove', 'Magnet glove', 'Scrap comes to you from further away.');
   const who = kids.on ? kids.id : 'wisp';
   if (ginger.has(who))
-    add('Kart', 'look', LOOKS[who].n, LOOKS[who].p, !ginger.st().plain, () => {
-      ginger.st().plain = ginger.st().plain ? 0 : 1;
-      snd.clunk(0.7);
-      kart.fresh();
-    });
+    add('Kart', 'look', LOOKS[who].n, LOOKS[who].p, !ginger.st().plain && !ginger.st().body, () =>
+      takeKart(ginger.st().plain || ginger.st().body ? who : 'plain')
+    );
+  for (const id in BODIES)
+    if (ginger.has(id))
+      add('Kart', id, BODIES[id].n, BODIES[id].p, ginger.st().body === id, () =>
+        takeKart(ginger.st().body === id ? (ginger.st().plain ? 'plain' : who) : id)
+      );
+  for (const [, , L] of SLOTS)
+    for (const [id, n, how] of L) if (n && ginger.gear(id)) gear('Kart', id, n, `${how} ${deal(id)}.`);
   for (const [id, n, how] of RIGS) if (ginger.rig(id)) gear('Kart', id, n, how);
   for (const [id, n, how] of DOG) if (tinker.has(id)) gear('The dog', id, n, how);
   return list;
@@ -2216,6 +2244,7 @@ function forSale(where, row, btn, again) {
           k ? (s.scrap -= cost) : (G.caps -= cost);
           s.junk.push(id);
           if (where === 'slings') wilds.parade();
+          if (k) alone(id);
           if (k) kart.fresh();
           junk.sold();
           snd.chord([2, 5, 7, 9], 0.08, 0.08);
@@ -2390,6 +2419,7 @@ function showDiscs() {
   });
   sideShop(btn);
 }
+let stand = null;
 // Ginger's garage: scrap in, a kart of your own out
 function showGinger(line) {
   const el = (t, c, x) => {
@@ -2440,67 +2470,94 @@ function showGinger(line) {
     junk.state().scrap -= n;
     snd.tink(1);
   };
-  for (const id of [me1, ...['cat', 'fox', 'gas', 'wisp'].filter(k => k !== me1)]) {
-    const L = LOOKS[id],
+  // four bars: how it drives
+  const bars = (v, n) => {
+      const d = el('div', 'kb');
+      if (n) d.append(el('b', '', n));
+      STATS.forEach(([, name], i) => {
+        const t = el('span', '', name),
+          m = el('i');
+        m.style.setProperty('--v', Math.round((v[i] / 8) * 100) + '%');
+        m.setAttribute('role', 'img');
+        m.setAttribute('aria-label', `${name} ${Math.round(v[i])} of 8`);
+        d.append(t, m);
+      });
+      return d;
+    },
+    now = s.body && ginger.has(s.body) ? s.body : ginger.has(me1) && !s.plain ? me1 : 'plain',
+    name = now === 'plain' ? 'The juice kart' : (BODIES[now] || LOOKS[now]).n,
+    under = x => box.lastChild.firstChild.append(x);
+  box.append(bars(kart.bars(), `${name}, as it stands`));
+  box.append(el('h3', 'wg', 'Karts'));
+  row(
+    'The juice kart',
+    'The crate that started it. Good at everything, best at nothing.',
+    btn(now === 'plain' ? 'You drive this' : 'Drive this one', () => (takeKart('plain'), redo()), now !== 'plain')
+  );
+  under(bars(kart.bars('plain')));
+  for (const id of [me1, ...Object.keys(BODIES), ...['cat', 'fox', 'gas', 'wisp'].filter(k => k !== me1)]) {
+    const B = BODIES[id],
+      L = B || LOOKS[id],
       has = ginger.has(id),
-      mine = id === me1,
-      worn = has && !s.plain;
+      cost = B ? B.cost : COSTK;
     row(
       L.n,
-      L.p,
-      !mine
+      B ? L.p : id === me1 ? `The juice kart, done up for you. ${L.p}` : L.p,
+      !B && id !== me1
         ? btn(has ? `Waits for ${L.who}` : `For ${L.who}`, () => {}, false)
         : has
-          ? btn(
-              worn ? 'Take it all off again' : 'Put it back on',
-              () => {
-                s.plain = worn ? 1 : 0;
-                snd.clunk(0.7);
-                kart.fresh();
-                redo();
-              },
-              true,
-              !worn
-            )
+          ? btn(now === id ? 'You drive this' : 'Drive this one', () => (takeKart(id), redo()), now !== id)
           : btn(
-              `${COSTK} scrap`,
+              `${cost} scrap`,
               () => {
-                if (junk.state().scrap < COSTK || ginger.has(id)) return;
-                pay(COSTK);
+                if (junk.state().scrap < cost || ginger.has(id)) return;
+                pay(cost);
                 closePanel();
                 ginger.make(id);
                 store();
                 hud();
               },
-              bits >= COSTK
+              bits >= cost
             )
     );
+    if (B || id === me1) under(bars(kart.bars(id)));
   }
-  for (const [id, n, how, cost] of RIGS) {
-    const has = ginger.rig(id);
-    row(
-      n,
-      how,
-      btn(
-        has ? (isOff(id) ? 'Put it on' : 'Take it off') : `${cost} scrap`,
-        () => {
-          if (ginger.rig(id)) {
-            flipOff(id);
-            return redo();
-          }
-          if (junk.state().scrap < cost) return;
-          pay(cost);
-          ginger.bolt(id);
-          kart.fresh();
-          redo();
-        },
-        has || bits >= cost,
-        has ? isOff(id) : bits >= cost
-      )
-    );
+  box.append(el('h3', 'wg', 'Parts'), el('p', 'sm', 'They fit every kart. One in each place.'));
+  for (const [slot, title, L] of SLOTS) {
+    box.append(el('h4', 'ks', title));
+    for (const [id, n0, how0, cost0] of L) {
+      const old = JUNK.find(q => q[0] === id) || RIGS.find(q => q[0] === id),
+        [, n, how, cost] = n0 ? [id, n0, how0, cost0] : old,
+        own = () => junk.has(id) || ginger.rig(id) || ginger.gear(id),
+        has = own(),
+        on = has && !isOff(id);
+      row(
+        n,
+        how,
+        btn(
+          has ? (on ? 'Take it off' : 'Put it on') : `${cost} scrap`,
+          () => {
+            if (own()) flipOff(id);
+            else {
+              if (junk.state().scrap < cost) return;
+              pay(cost);
+              if (JUNK.includes(old)) junk.state().junk.push(id);
+              ginger.bolt(id);
+              alone(id);
+              kart.fresh();
+            }
+            ginger.bring();
+            redo();
+          },
+          has || bits >= cost,
+          has ? !on : bits >= cost
+        )
+      );
+      if (deal(id)) under(el('p', 'sm', deal(id)));
+    }
   }
-  forSale('kart', row, btn, redo);
   $('#plr').replaceChildren(btn('Back to the yard', closePanel, true));
+  if (!stand && ginger.bring()) stand = { t: 0 };
   if (panel !== 'play') open('play');
   $('#play').classList.add('side');
 }
@@ -2876,6 +2933,9 @@ const mods0 = {
         const s = ginger.st();
         s.karts = ['cat', 'fox', 'gas', 'wisp'];
         s.rigs = RIGS.map(r => r[0]);
+        s.bodies = Object.keys(BODIES);
+        s.gear = SLOTS.flatMap(q => q[2].filter(p => p[1]).map(p => p[0]));
+        for (const [, , L] of SLOTS) alone(L[junk.has(L[0][0]) || !L[1] ? 0 : 1][0]);
         s.plain = 0;
         kart.fresh();
         store();
@@ -3351,6 +3411,7 @@ function closePanel() {
   if (tour) {
     tour = null;
   }
+  stand = null;
   if (fit) {
     fit = null;
   }
@@ -5247,6 +5308,24 @@ function step(dt) {
     }
     U.near.value = 0.3;
     gaze.pose('fit', tmp, gaze.look(tmp, t2, gq), 1.4, dt);
+  } else if (stand) {
+    // while you choose, you look at your kart and not at the back of your own head
+    stand.t += dt;
+    const a = 0.3 + (calmMotion ? 0 : Math.sin(stand.t * 0.35) * 0.65),
+      tall = innerWidth < innerHeight,
+      r = tall ? 7.2 : 5.2,
+      p = kart.at;
+    tmp.set(p.x + Math.sin(a) * r, p.y + (tall ? 3 : 2), p.z + Math.cos(a) * r);
+    t2.copy(p).setY(p.y + (tall ? -0.9 : 0.95));
+    if (!tall) {
+      t2.x -= Math.cos(a) * 1.25;
+      t2.z += Math.sin(a) * 1.25;
+    }
+    U.near.value = 0.3;
+    gaze.pose('stand', tmp, gaze.look(tmp, t2, gq), 1.6, dt);
+    U.me.value.copy(p).setY(p.y + 3.4);
+    body.visible = body.visible && stand.t < 0.4;
+    pts.visible = true;
   } else if (tour) {
     // back away from the pile, then drift all the way round it
     tour.t += dt;
