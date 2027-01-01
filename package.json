@@ -4,7 +4,11 @@
   "private": true,
   "description": "Camp Enola from Fort Gotten, as a 3D game that runs in the browser",
   "scripts": {
-    "build": "./build.sh"
+    "build": "./build.sh",
+    "check": "node tools/check.mjs",
+    "format": "prettier --write --log-level warn \"src/**/*.js\" web/api/spark.js convert-models.mjs",
+    "format:check": "prettier --check --log-level warn \"src/**/*.js\" web/api/spark.js convert-models.mjs",
+    "smoke": "node tools/smoke.mjs"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

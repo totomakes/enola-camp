@@ -1,0 +1,9 @@
+* text=auto
+*.png binary
+*.jpg binary
+*.ico binary
+# the list of features: when two people add a line, keep both
+src/extras/index.js merge=union
+# measured or packed data, not written by hand
+src/*.json linguist-generated
+package-lock.json linguist-generated

@@ -43,6 +43,7 @@ import { makeKart } from './ripkart.js';
 import { makeGinger, RIGS, MADE, COSTK, GARAGE } from './ginger.js';
 import { makeFinds, CASES } from './finds.js';
 import { makeTinker, PARTS, DOG, STOPS, KEEP } from './tinker.js';
+import { makeExtras } from './extras.js';
 import { LOOKS } from './kartlooks.js';
 import { makeJunk, JUNK, JUICE, KILO } from './junk.js';
 import { heap } from './heap.js';
@@ -1557,6 +1558,22 @@ const tinker = makeTinker(
   junk,
   finds
 );
+// features that live on their own in src/extras
+const extras = makeExtras({
+  ...climbX,
+  rip,
+  small: touch,
+  touch,
+  hud: () => hud(),
+  panel: redo => panelKit(redo),
+  openPanel: title => {
+    $('#plt').textContent = title;
+    if (panel !== 'play') open('play');
+  },
+  closePanel: () => closePanel(),
+  saved: id => ((G.extra ||= {})[id] ||= {}),
+  go: (x, z) => mods0.go(V(x, W.heightAt(x, z) + 2.4, z), V(x, W.heightAt(x, z) + 1.5, z - 4), 0)
+});
 const ripSign = makeRipSign({ scene, W, small: touch }, rip),
   chat = makeHeap({
     ...climbX,
@@ -2536,6 +2553,7 @@ const mods0 = {
         mods0.go(V(x + 2.6, W.heightAt(x + 2.6, z) + 1.2, z + 1), V(x, W.heightAt(x, z) + 0.4, z), 0);
       }
     },
+    extras: () => extras.menu,
     tinker: {
       shop: () => showBench(),
       all: () => {
@@ -3194,6 +3212,7 @@ function ripMap() {
   junk.map(x, P);
   ginger.map(x, P);
   tinker.map(x, P);
+  extras.map(x, P);
   chat.map(x, P);
   const disc = (p, r, f, s, t) => {
     const [a, b] = P(p);
@@ -3991,6 +4010,7 @@ function step(dt) {
   ginger.tick(dt, go);
   finds.tick(dt, T, go);
   tinker.tick(dt, T, go);
+  extras.tick(dt, T, go);
   chat.tick(dt, T, go);
   ripSign.tick(dt, T, cam.position);
   radio.tick(dt, T, go);
@@ -4300,6 +4320,7 @@ function step(dt) {
     if (!kart.on && !play.run) {
       finds.see(see);
       tinker.see(see);
+      extras.see(see);
     }
     if (!play.run) chat.see(see);
     see(stall.spot, 3, 0, { x: showWear, say: 'Look at the masks', p: stall.spot });
@@ -4667,6 +4688,7 @@ function step(dt) {
   ginger.draw(dot, T, cam.position);
   finds.draw(dot, T, cam.position);
   tinker.draw(dot, T, cam.position);
+  extras.draw(dot, T, cam.position);
   if (stall.is('goggles'))
     for (const b of junk.bits)
       if (b.t <= 0) {
@@ -4707,6 +4729,7 @@ function step(dt) {
   ginger.show(dt, T, cam.position);
   finds.show(dt, T, cam.position);
   tinker.show(dt, T, cam.position);
+  extras.show(dt, T, cam.position);
   kids.seat = kart.on ? kart.seat(seatO) : null;
   {
     const w = kart.on && !calmMotion ? kart.rush : 0,
@@ -5155,6 +5178,7 @@ if (/[?&]debug/.test(location.search) && /[?&]ripio/.test(location.search))
   }, 1500);
 if (new URLSearchParams(location.search).has('debug'))
   window.ENOLA = {
+    extras,
     tinker,
     showBench,
     showStops,
