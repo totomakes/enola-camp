@@ -114,7 +114,7 @@ A copy goes to `web/`, the folder that is put online.
 | `src/kat.js`, `fight.js` | The giant kat, its fight, and the music for it |
 | `src/climb.js`, `towers.js`, `tower.js` | The climbs: a shared engine, the clock and the flip road, and Buruka's tower |
 | `src/wilds.js`, `asks.js`, `fish.js`, `radio.js`, `stall.js` | The slingshot and mosslings, favours, fishing, the radio, and the mask stall |
-| `src/treehouse.js`, `treemap.js` | A treehouse in the western woods, still being built and off by default |
+| `src/treehouse.js`, `treemap.js` | The treehouse: a house grown into one enormous weeping tree, with seven rooms, two bridges, four things to wake and a boat on top to look out from |
 | `src/rigs.js` | The joints, lights and screen that bring the relics to life |
 | `src/boards.js` | The plank walks over the water |
 | `src/mods.js` | The workshop behind Y |

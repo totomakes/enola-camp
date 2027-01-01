@@ -65,21 +65,21 @@ export class Build {
   }
   // the same, from a middle line of points, the side it spreads to, and a width
   strip(tile, pts, side, w, col, n, o) { const s = V(...side).normalize(); return this.card(tile, pts.map((p, i) => { const h = (typeof w === 'function' ? w(i / (pts.length - 1)) : w) / 2; return [[p[0] - s.x * h, p[1] - s.y * h, p[2] - s.z * h], [p[0] + s.x * h, p[1] + s.y * h, p[2] + s.z * h]]; }), col, n, o); }
-  box(w, h, d, col, x = 0, y = 0, z = 0, r = [0, 0, 0], o = {}) { return this.add(this.far ? new THREE.BoxGeometry(w, h, d) : chamfer(w, h, d), col, [x, y, z], r, [1, 1, 1], o.sway, o.glow, o.vary); }
-  cyl(rt, rb, h, col, x = 0, y = 0, z = 0, r = [0, 0, 0], o = {}) { return this.add(new THREE.CylinderGeometry(rt, rb, h, this.far ? 7 : Math.max(sides(Math.max(rt, rb)), 9, o.seg || 7), 1), col, [x, y, z], r, [1, 1, 1], o.sway, o.glow, o.vary); }
+  box(w, h, d, col, x = 0, y = 0, z = 0, r = [0, 0, 0], o = {}) { return this.add(this.far || (Build.lite && Math.min(w, h, d) < .13) ? new THREE.BoxGeometry(w, h, d) : chamfer(w, h, d), col, [x, y, z], r, [1, 1, 1], o.sway, o.glow, o.vary); }
+  cyl(rt, rb, h, col, x = 0, y = 0, z = 0, r = [0, 0, 0], o = {}) { return this.add(new THREE.CylinderGeometry(rt, rb, h, this.far ? 7 : Build.lite ? Math.max(8, Math.round(Math.max(sides(Math.max(rt, rb)), o.seg || 7) * .55)) : Math.max(sides(Math.max(rt, rb)), 9, o.seg || 7), 1), col, [x, y, z], r, [1, 1, 1], o.sway, o.glow, o.vary); }
   blob(rad, col, x, y, z, s = [1, 1, 1], o = {}) {
     // lumps are soft swells now, not dented corners
-    const size = rad * Math.max(...s), d = this.far || o.plain ? (o.d ?? 1) : size > .5 ? 4 : size > .14 ? 3 : size > .05 ? 2 : 1, g = new THREE.IcosahedronGeometry(rad, d), a = g.attributes.position, h = this.R() * 40, e = (o.rough ?? .35) * .36;
+    const size = rad * Math.max(...s), d = this.far || o.plain ? (o.d ?? 1) : Build.lite ? (size > .5 ? 3 : size > .2 ? 2 : 1) : size > .5 ? 4 : size > .14 ? 3 : size > .05 ? 2 : 1, g = new THREE.IcosahedronGeometry(rad, d), a = g.attributes.position, h = this.R() * 40, e = (o.rough ?? .35) * .36;
     for (let i = 0; i < a.count; i++) { const X = a.getX(i) / rad, Y = a.getY(i) / rad, Z = a.getZ(i) / rad, q = 1 + e * (Math.sin(X * 2.3 + h) * Math.sin(Y * 2.6 + h * 1.7) + Math.sin(Z * 2.9 + h * .6) * .7 + Math.sin(X * 5.1 - Z * 4.3 + h) * .28); a.setXYZ(i, a.getX(i) * q, a.getY(i) * q, a.getZ(i) * q); }
     return this.add(g, col, [x, y, z], [0, this.R() * 6, 0], s, o.sway, o.glow, o.vary ?? .14);
   }
   beam(a, b, r, col, o = {}) {
     a = V(...a); b = V(...b); const d = b.clone().sub(a), L = d.length();
-    const g = o.flat ? new THREE.BoxGeometry(r * 2, L, r) : new THREE.CylinderGeometry(o.r2 ?? r, r, L, this.far ? (r < .03 ? 4 : 6) : Math.max(o.seg || 5, sides(Math.max(r, o.r2 ?? r))), 1); own(g);
+    const g = o.flat ? new THREE.BoxGeometry(r * 2, L, r) : new THREE.CylinderGeometry(o.r2 ?? r, r, L, this.far ? (r < .03 ? 4 : 6) : Build.lite ? (r < .03 ? 4 : r < .08 ? 6 : 9) : Math.max(o.seg || 5, sides(Math.max(r, o.r2 ?? r))), 1); own(g);
     g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize()));
     return this.add(g, col, a.add(b).multiplyScalar(.5).toArray(), [0, 0, 0], [1, 1, 1], o.sway, o.glow, o.vary);
   }
-  tube(pts, r0, r1, col, o = {}) { return this.add(tube(pts, r0, r1, this.far ? 6 : Math.max(sides(Math.max(r0, r1)), 6), this.far ? 1 : o.per ?? 3), col, [0, 0, 0], [0, 0, 0], [1, 1, 1], o.sway, o.glow, o.vary ?? .04); }
+  tube(pts, r0, r1, col, o = {}) { return this.add(tube(pts, r0, r1, this.far ? 6 : Math.max(Math.round(sides(Math.max(r0, r1)) * (Build.lite ? .6 : 1)), Build.lite ? 5 : 6), this.far ? 1 : Build.lite ? Math.min(2, o.per ?? 3) : o.per ?? 3), col, [0, 0, 0], [0, 0, 0], [1, 1, 1], o.sway, o.glow, o.vary ?? .04); }
   // colliders in local space: posts and boxes
   post(r, h, x = 0, z = 0) { this.col.push({ t: 0, x, z, r, y0: -2, y1: h }); return this; }
   // steps: a block that only stands in for stairs. Flying things bump into it, feet walk up the real treads
