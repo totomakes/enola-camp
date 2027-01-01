@@ -82,7 +82,10 @@ export class Build {
   tube(pts, r0, r1, col, o = {}) { return this.add(tube(pts, r0, r1, this.far ? 6 : Math.max(sides(Math.max(r0, r1)), 6), this.far ? 1 : o.per ?? 3), col, [0, 0, 0], [0, 0, 0], [1, 1, 1], o.sway, o.glow, o.vary ?? .04); }
   // colliders in local space: posts and boxes
   post(r, h, x = 0, z = 0) { this.col.push({ t: 0, x, z, r, y0: -2, y1: h }); return this; }
-  solid(w, h, d, x = 0, y0 = -1, z = 0) { this.col.push({ t: 1, x, z, w: w / 2, d: d / 2, y0, y1: h }); return this; }
+  // steps: a block that only stands in for stairs. Flying things bump into it, feet walk up the real treads
+  // a rail, a fence, a rope: somebody on two feet is held back by it, from both sides, unless they jump over
+  rail(a, c, h = 1) { const p = V(...a), q = V(...c); if (this.m) { p.applyMatrix4(this.m); q.applyMatrix4(this.m); } (this.rl ||= []).push([p.x, p.y, p.z, q.x, q.y, q.z, h]); return this; }
+  solid(w, h, d, x = 0, y0 = -1, z = 0, steps = 0) { this.col.push({ t: 1, x, z, w: w / 2, d: d / 2, y0, y1: h, steps }); return this; }
   finish() {
     const pos = new Float32Array(this.p), g = new THREE.BufferGeometry(), N = pos.length / 3, nr = new Float32Array(pos.length), fn = new Float32Array(N), sm = new Map(), keys = new Array(N);
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(this.c), 3)); g.setAttribute('fx', new THREE.BufferAttribute(new Float32Array(this.f), 2)); g.setAttribute('lc', new THREE.BufferAttribute(new Float32Array(this.l), 4));

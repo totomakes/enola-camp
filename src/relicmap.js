@@ -1,19 +1,19 @@
 // Where the relic field lies: a long clearing past the camp's south edge. The big things that washed up there stand to the east, the kat keeps the west end.
 const cl = (v, a, b) => Math.max(a, Math.min(b, v)), sm = (a, b, v) => { v = cl((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
-export const FIELD = [[-42, 86], [22, 86], 25], WAY = [[12.4, 48], [11, 68], 5.5], DEN = { x: -40, z: 86, r: 23 }, POOL = [-3, 91, 6.5];
+export const FIELD = [[-42, 86], [22, 86], 25], WAY = [[12.4, 48], [11, 68], 5.5], YARD = [[-16, 129], [5, 129], 13.5], GATE = [[-9, 104], [-7, 120], 5], DEN = { x: -40, z: 86, r: 23 }, POOL = [-3, 91, 6.5];
 const seg = (x, z, a, b) => { const u = b[0] - a[0], v = b[1] - a[1], t = cl(((x - a[0]) * u + (z - a[1]) * v) / (u * u + v * v), 0, 1); return [Math.hypot(x - a[0] - u * t, z - a[1] - v * t), a[0] + u * t, a[1] + v * t]; };
 // how far outside the open ground a point is (below zero: inside)
-export const beyond = (x, z) => Math.min(seg(x, z, FIELD[0], FIELD[1])[0] - FIELD[2], seg(x, z, WAY[0], WAY[1])[0] - WAY[2]);
+export const beyond = (x, z) => Math.min(seg(x, z, FIELD[0], FIELD[1])[0] - FIELD[2], seg(x, z, WAY[0], WAY[1])[0] - WAY[2], seg(x, z, YARD[0], YARD[1])[0] - YARD[2], seg(x, z, GATE[0], GATE[1])[0] - GATE[2]);
 // the giants: [name, x, z, turn, height in metres, how deep it sits, lean forward, lean sideways, how wide it is where it stands]
 export const GIANTS = [
   ['tiki', 34, 99, -2.75, 12.5, .7, -.05, .06, 4], ['centro', 17.4, 68.6, -2.75, 7.2, 0, 0, 0, 1.2], ['radio', 9, 102.5, 2.75, 6.4, .8, -.1, -.13, 4.4], ['rotten', 39.5, 79, -1.75, 6.1, .5, .02, .05, 4.6],
   ['ada', 21.5, 104.5, 2.95, 13.5, .5, 0, -.04, 3.6], ['box', 25, 72.5, -.55, 4.6, .55, -.07, .09, 3.4], ['vend', -13.5, 73.5, .5, 8.4, .35, -.03, .05, 2.6]
 ];
-const PATH = [[12.4, 46], [12.4, 58], [9, 70], [12, 82], [24, 88], [33, 89]], PATH2 = [[9, 70], [-6, 80.5], [-22, 85]];
-export const path = (x, z) => { let d = 99; for (const P of [PATH, PATH2]) for (let i = 1; i < P.length; i++) d = Math.min(d, seg(x, z, P[i - 1], P[i])[0]); return d; };
+const PATH = [[12.4, 46], [12.4, 58], [9, 70], [12, 82], [24, 88], [33, 89]], PATH2 = [[9, 70], [-6, 80.5], [-22, 85]], PATH3 = [[-10, 82.5], [-13, 93], [-9, 104], [-7, 118], [-12, 125]], PATH4 = [[-7, 118], [1, 124]];
+export const path = (x, z) => { let d = 99; for (const P of [PATH, PATH2, PATH3, PATH4]) for (let i = 1; i < P.length; i++) d = Math.min(d, seg(x, z, P[i - 1], P[i])[0]); return d; };
 export const giantAt = (x, z, r = 0) => GIANTS.some(g => Math.hypot(x - g[1], z - g[2]) < g[8] + r);
 // where you may fly in the field. Gives the nearest allowed spot, or null when you are inside
-export function bounds(x, z, den) { if (den) { const q = Math.hypot(x - DEN.x, z - DEN.z), R = DEN.r + 3; return q <= R ? null : [DEN.x + (x - DEN.x) / q * R, DEN.z + (z - DEN.z) / q * R]; } if (beyond(x, z) <= 2) return null; const f = (a, b, r) => { const [d, u, v] = seg(x, z, a, b); return [u + (x - u) / Math.max(d, .01) * (r + 2), v + (z - v) / Math.max(d, .01) * (r + 2)]; }; return [f(...FIELD), f(...WAY)].sort((p, q) => Math.hypot(p[0] - x, p[1] - z) - Math.hypot(q[0] - x, q[1] - z))[0]; }
+export function bounds(x, z, den) { if (den) { const q = Math.hypot(x - DEN.x, z - DEN.z), R = DEN.r + 3; return q <= R ? null : [DEN.x + (x - DEN.x) / q * R, DEN.z + (z - DEN.z) / q * R]; } if (beyond(x, z) <= 2) return null; const f = (a, b, r) => { const [d, u, v] = seg(x, z, a, b); return [u + (x - u) / Math.max(d, .01) * (r + 2), v + (z - v) / Math.max(d, .01) * (r + 2)]; }; return [f(...FIELD), f(...WAY), f(...YARD), f(...GATE)].sort((p, q) => Math.hypot(p[0] - x, p[1] - z) - Math.hypot(q[0] - x, q[1] - z))[0]; }
 export function relicHeight(x, z, base, ns) {
   const k = sm(52, 59, z + 3 * (ns(x * .2, 3) - .5)) * sm(62, 52, x) * sm(-104, -92, x); if (!k) return base; const o = beyond(x, z), wood = sm(-2, 6, o);
   let h = .5 + (ns(x * .8, z * .8) - .5) * .24 + (ns(x * .12 + 13, z * .12) - .45) * (.7 + wood * 1.2) + Math.min(2.4, Math.max(0, o) * .12) * (.4 + ns(x * .1, z * .1));

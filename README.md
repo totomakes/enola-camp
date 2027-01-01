@@ -35,6 +35,9 @@ The 18 keepsakes are 3D models from Fort Gotten, reduced in size for the web and
 - **Walk among the relics.** A path leads south out of camp to a long clearing where giant things came to rest: a tiki, a radio, a doll, a sneaker with teeth and more. Each has a story, and each one moves: the tiki chants, the radio dances, the cooler opens. The Burukatz machine hops about, and pays out a sweet that makes you quick.
 - **Feed the Kat.** The giant Burukat at the end of the clearing is not angry, it is hungry. Bring it eight sweets while it chases you with laser eyes. Hide behind the stones, and Blink to dazzle it. Step into its den without sweets and it hunts you, to its own music.
 - **Choose who you are.** The wisp, the masked kid, the fox kid or the gas mask kid. The kids walk, run, jump and glide. Plank walks cross the deep water, and they can wade through the shallows.
+- **Climb things, each in its own way.** Buruka's tower comes and goes, with planks that blink in and out. The clock stands open at the far end of the field: belts, wheels, half-cogs, pistons and swinging weights, and two gongs that stop time. The flip road hangs over the field, and its red and blue panels change places every time you jump. Each one leaves you something to wear.
+- **Use the slingshot.** Smash pots, hit painted eyes, and spend the bottle caps at the Burukatz machine or the mask stall. A mask you buy replaces your own and changes what you can do. The crown sits on top and draws caps to you.
+- **Find the small things.** Twelve mosslings, favours for them, a fishing line, a radio to tune, and places that say "Dig here".
 - **Look for the red button.** It is at the top of the old tower, and it starts 46 Breakdown. Blink scares Kid 46 away for a moment, and is ready again after two seconds.
 
 ## The camp notices you
@@ -109,6 +112,9 @@ A copy goes to `web/`, the folder that is put online.
 | `src/relicmap.js`, `relics.js` | The clearing south of camp, and what lies in it |
 | `src/kids.js` | The three playable kids and how they move |
 | `src/kat.js`, `fight.js` | The giant kat, its fight, and the music for it |
+| `src/climb.js`, `towers.js`, `tower.js` | The climbs: a shared engine, the clock and the flip road, and Buruka's tower |
+| `src/wilds.js`, `asks.js`, `fish.js`, `radio.js`, `stall.js` | The slingshot and mosslings, favours, fishing, the radio, and the mask stall |
+| `src/treehouse.js`, `treemap.js` | A treehouse in the western woods, still being built and off by default |
 | `src/rigs.js` | The joints, lights and screen that bring the relics to life |
 | `src/boards.js` | The plank walks over the water |
 | `src/mods.js` | The workshop behind Y |
