@@ -74,7 +74,8 @@ const PLAIN = {
   slow: false,
   assist: true,
   grain: 1,
-  step: 'auto'
+  step: 'auto',
+  beat: 'cool'
 };
 export function makeMods(X) {
   const M = { ...PLAIN },
@@ -306,12 +307,26 @@ export function makeMods(X) {
           X.pin(id);
         }
       ),
+      ...(X.beats
+        ? [
+            one(
+              'Movement',
+              X.beats,
+              () => M.beat,
+              id => {
+                M.beat = id;
+                X.beat(id);
+              }
+            )
+          ]
+        : []),
       group(
         'Start again',
         btn('Turn every change off', () => {
           const s = M.step;
           Object.assign(M, PLAIN);
           if (s !== 'auto') X.pin('auto');
+          X.beat?.(M.beat);
           X.changed();
           draw();
         })

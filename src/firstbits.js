@@ -42,9 +42,9 @@ const BARK = ['#7a5038', '#6a4430', '#8a5c40'],
   Bk = (b, f) => made(b, MT.BARK, f),
   V = (...a) => new THREE.Vector3(...a);
 // how many corners: near on a computer, near on a phone, far off
-const few = (b, a, c, d) => (b.far ? d : b.constructor.lite ? c : a);
+export const few = (b, a, c, d) => (b.far ? d : b.constructor.lite ? c : a);
 // a skin over f(u, v): u goes round, v goes up. col may be a function of the cell
-const hull = (b, f, nu, nv, col, o = {}) => {
+export const hull = (b, f, nu, nv, col, o = {}) => {
   const by = {},
     Q = [];
   for (let i = 0; i <= nu; i++) {
@@ -71,7 +71,7 @@ const hull = (b, f, nu, nv, col, o = {}) => {
   for (const c in by) raw(b, by[c], c, { vary: o.vary ?? 0.05, sway: o.sway, glow: o.glow });
 };
 // a branch or a trunk along points, never quite round: r(v) is how thick. cut: pale sawn ends with their rings
-const limb = (b, pts, r, col, o = {}) => {
+export const limb = (b, pts, r, col, o = {}) => {
   const curve = new THREE.CatmullRomCurve3(pts.map(p => V(...p))),
     n = o.n ?? few(b, 12, 7, 6),
     m = o.m ?? few(b, pts.length * 3, pts.length + 1, pts.length),
@@ -109,14 +109,21 @@ const limb = (b, pts, r, col, o = {}) => {
             hull(b, (u, v) => at(u, j, a + (c - a) * v, k * lift), n, 1, cl, { flip: !e, vary: 0.06 });
         ringed(1, 0, 0.002, o.pale || PALE);
         if (!b.far)
-          for (const q of few(b, [0.3, 0.55, 0.8], [0.45, 0.75]))
+          for (const q of o.rings || few(b, [0.3, 0.55, 0.8], [0.45, 0.75]))
             ringed(q + 0.05, q - 0.03, 0.005, o.grain || '#a8703f');
       }
     });
+  // a place on the bark: u round it, v along it, k how far out
+  F.on = (u, v, k = 1) => {
+    const j = Math.min(m - 1e-6, Math.max(0, v * m)),
+      i = Math.floor(j),
+      [p, q] = [at(u, i, k), at(u, i + 1, k)];
+    return p.map((t, x) => t + (q[x] - t) * (j - i));
+  };
   return F;
 };
 // a stuffed cushion with corners; sag: how far somebody has sat it in
-const pad = (b, w, h, d, p, rot, col, o = {}) =>
+export const pad = (b, w, h, d, p, rot, col, o = {}) =>
   C(b, () =>
     on(b, p, rot, () => {
       const e = o.e ?? 0.5,
@@ -145,7 +152,7 @@ const pad = (b, w, h, d, p, rot, col, o = {}) =>
       );
     })
   );
-const stone = (b, r, p, s, col, flat = 0.55) =>
+export const stone = (b, r, p, s, col, flat = 0.55) =>
   made(b, MT.STONE, () => {
     const h = b.R() * 20;
     hull(
@@ -237,7 +244,7 @@ const cap = (b, x, z, h, r, lean, col) => {
     });
   });
 };
-const green = (b, x, y, z, rx, rz, h = 0.05) =>
+export const green = (b, x, y, z, rx, rz, h = 0.05) =>
   made(b, MT.MOSS, () => {
     const q = b.R() * 9;
     hull(
@@ -254,7 +261,7 @@ const green = (b, x, y, z, rx, rz, h = 0.05) =>
     );
   });
 // a tyre with tread; paint: a ring of colour round its side. hub: a wheel in it
-const tyre4 = (b, x, y, z, rot, R, w, paint, hub) =>
+export const tyre4 = (b, x, y, z, rot, R, w, paint, hub) =>
   on(b, [x, y, z], rot, () => {
     const n = few(b, 36, 16, 10),
       T = [
@@ -291,7 +298,7 @@ const tyre4 = (b, x, y, z, rot, R, w, paint, hub) =>
       });
   });
 // a packing crate. k: which one, for its marks and its damage
-const chest = (b, s, x, y, z, yaw, k) =>
+export const chest = (b, s, x, y, z, yaw, k) =>
   on(b, [x, y + s / 2, z], yaw, () => {
     const h = s / 2,
       f = s * 0.14,
@@ -383,7 +390,7 @@ const chest = (b, s, x, y, z, yaw, k) =>
         });
       });
   });
-const star = (b, r, col, z = 0.012, n = 5) =>
+export const star = (b, r, col, z = 0.012, n = 5) =>
   P(b, () =>
     plate(
       b,
@@ -398,7 +405,7 @@ const star = (b, r, col, z = 0.012, n = 5) =>
     )
   );
 // a bound joint: string round two sticks
-const bind = (b, x, y, z, r, n = 3) => wrap(b, x, y, z, r, few(b, n, Math.min(2, n), 1), ROPE, 0.02);
+export const bind = (b, x, y, z, r, n = 3) => wrap(b, x, y, z, r, few(b, n, Math.min(2, n), 1), ROPE, 0.02);
 const nails = (b, L) =>
   b.far ||
   M(b, () => {
@@ -408,19 +415,55 @@ const nails = (b, L) =>
 export const FIRSTBITS = {
   // ---- along the paths
   'kerb-log': b => {
-    const c = pick(b, BARK);
-    limb(
-      b,
-      [
-        [-0.47, 0.03, 0.01],
-        [-0.15, 0.05, -0.025],
-        [0.2, 0.035, 0.02],
-        [0.48, 0.045, 0]
-      ],
-      v => 0.082 - 0.016 * v,
-      (u, v) => (v < 0.62 && Math.abs(u - 0.5) < (b.far || b.constructor.lite ? 0.17 : 0.15) ? '#7f9a3a' : c),
-      { n: few(b, 11, 6, 5), m: few(b, 7, 3, 2), rough: 0.14, cut: 1, ref: [0, 1, 0.1] }
-    );
+    const c = pick(b, BARK),
+      F = limb(
+        b,
+        [
+          [-0.47, 0.03, 0.01],
+          [-0.15, 0.05, -0.025],
+          [0.2, 0.035, 0.02],
+          [0.48, 0.045, 0]
+        ],
+        v => 0.082 - 0.016 * v,
+        c,
+        { n: few(b, 11, 6, 5), m: few(b, 7, 3, 2), rough: 0.14, cut: 1, ref: [0, 1, 0.1] }
+      );
+    // moss creeps in from one end: thick in the middle, torn at the edge, and a few crumbs of it ahead of the rest
+    if (!b.far)
+      made(b, MT.MOSS, () => {
+        const h = b.R() * 9,
+          n = few(b, 17, 6),
+          k = few(b, 4, 2),
+          creep = (v0, v1, mid, wide, lift, n2, col = '#7f9a3a') =>
+            hull(
+              b,
+              (x, y) => {
+                const e = Math.sin(Math.PI * (v0 < 0.02 ? 0.18 + 0.82 * y : y)) ** 0.42,
+                  i = y * n2,
+                  q = x < 0.5 ? 0 : 1.7,
+                  w =
+                    wide *
+                    e *
+                    (1 - 0.3 * y * (v0 < 0.02 ? 1 : 0)) *
+                    (1 + (0.42 * Math.sin(i * 2.4 + h + q) + 0.26 * Math.sin(i * 4.3 - h + q * 2)) * (1 - 0.8 * y * y));
+                return F.on(
+                  mid + (x - 0.5) * 2 * w,
+                  v0 + (v1 - v0) * y,
+                  1.01 + lift * (1 - (x * 2 - 1) ** 4) * (0.5 + 0.5 * e)
+                );
+              },
+              k,
+              n2,
+              col,
+              { open: 1, flip: 0, vary: 0.1 }
+            );
+        creep(0.005, 0.64, 0.5, 0.17, 0.16, n);
+        if (few(b, 1, 0)) {
+          creep(0.7, 0.79, 0.43, 0.055, 0.12, 5, '#93aa46');
+          creep(0.8, 0.85, 0.56, 0.035, 0.1, 4);
+          creep(0.3, 0.42, 0.8, 0.05, 0.12, 5);
+        }
+      });
     // where a branch was sawn off
     if (!b.far)
       limb(
@@ -634,12 +677,21 @@ export const FIRSTBITS = {
       b,
       [
         [0, 0.6, 0],
-        [0, 0.67, 0.004],
+        [0, 0.665, 0.002],
         [0, 0.73, 0]
       ],
-      (v, a) => 0.255 * (1 - 0.1 * Math.exp(-(((a - 1.1) / 0.16) ** 2))),
-      '#7a5038',
-      { m: few(b, 3, 2, 1), n: few(b, 20, 12, 8), rough: 0.05, cut: 1 }
+      // worn round above and below, and smooth where the legs go over the edge
+      (v, a) => 0.262 * (1 - 0.13 * Math.abs(v * 2 - 1) ** 3.2) * (1 - 0.06 * Math.exp(-(((a - 1.1) / 0.14) ** 2))),
+      (u, v) => (v > 0.84 ? '#c08a58' : '#80553a'),
+      {
+        m: few(b, 8, 4, 1),
+        n: few(b, 34, 16, 8),
+        rough: 0.022,
+        cut: 1,
+        pale: '#e0b47c',
+        grain: '#a0622f',
+        rings: few(b, [0.16, 0.32, 0.48, 0.64, 0.8, 0.93], [0.3, 0.6, 0.88], [0.5])
+      }
     );
     b.far ||
       N(b, () =>
