@@ -36,7 +36,10 @@ The 18 keepsakes are 3D models from Fort Gotten, reduced in size for the web and
 - **Feed the Kat.** The giant Burukat at the end of the clearing, which a second path reaches from the treehouse woods, is not angry, it is hungry. Bring it eight sweets while it chases you with laser eyes. Hide behind the stones, and Blink to dazzle it. Step into its den without sweets and it hunts you, to its own music.
 - **Choose who you are.** The wisp, the masked kid, the fox kid or the gas mask kid. The kids walk, run, jump and glide. Plank walks cross the deep water, and they can wade through the shallows.
 - **Walk to Ripio.** A path leaves camp by the ice cream van and winds through the woods to the other camp: a junkyard town of stacked cars, containers, caravans and a radio mast, laid out as it stands in the Fort Gotten world. Light its six numbered barrels in order, wake the radio tower, set off the car alarms, read sixteen pieces of lore, and ride the crane's magnet to the top.
-- **Race juice karts.** Two karts the kids nailed together from crates, bicycle wheels and bottles of juice. Race Nine-Bolt three laps round the junkyard: hold the jump key in a bend to drift, let go for a push.
+- **Race juice karts.** Karts the kids nailed together from crates, bicycle wheels and bottles of juice, on a track round the edge of the junkyard that is made the same way: painted tins and tyres for kerbs, signs spelled in scrap, banked bends, ramps, and a full loop. Race Nine-Bolt for two laps. Hold the jump key in a bend to drift, let go for a push.
+- **Have a kart built.** Ginger's garage stands beside the track. Bring her scrap and she welds a kart for whoever you are, one for each of the four characters, each with its own way of driving. She also fits mattress springs (Space makes the kart jump) and a beach umbrella (every jump floats). Parts from the junk stores show on the kart.
+- **Find the lost suitcases.** Eight of them, in the swamp, the meadow, the relic field, the clockmaker's yard, the helmet field, the woods path and Ripio. Each holds one thing to wear: rubber boots, roller skates, a propeller beanie, a saucepan, a rubber ring, a paint belt, a scout whistle or a lantern pack. The notebook gives a hint for each. Ginger makes three more: a soda rocket for a second jump, a magnet rucksack, and welding goggles.
+- **Dress up.** Twenty-eight things to wear in six places on the body, and every one changes how you play. What you add to the slingshot shows on the slingshot.
 - **Shop at the junk stores.** Pick up scrap round Ripio, sell it for bottle caps, and buy tyres, mango concentrate, a goat horn, bolts or tape. Each one changes how you drive or fight.
 - **Fight Chatarrón.** A giant cat made of junk sleeps in the pit past Ripio. Shoot the juice bottles that power it: it walks, then drives, then spins.
 - **Climb things, each in its own way.** Buruka's tower comes and goes, with planks that blink in and out. The clock stands open at the far end of the field: belts, wheels, half-cogs, pistons and swinging weights, and two gongs that stop time. The flip road hangs over the field, and its red and blue panels change places every time you jump. The gator crossing goes up the camp river on lilies that sink and on the backs of alligators, and one of them throws you over a footbridge. The scales stand by the crew fort: pans, an anvil, a jack and a long beam, all moved by your own weight. Each one leaves you something to wear.
@@ -123,6 +126,9 @@ A copy goes to `web/`, the folder that is put online.
 | `src/ripio.json`, `ripiomap.js`, `ripio.js`, `ripquest.js` | Ripio: its map, the path there, how it is built, and what there is to do |
 | `src/ripsign.js` | The welcome sign over the road into Ripio, made of trash |
 | `src/ripkart.js` | The juice karts and the race |
+| `src/kartlooks.js`, `ginger.js` | The four karts and their parts, and Ginger's garage |
+| `src/trash.js`, `letters.js` | The track edges, loop and signs, built out of scrap |
+| `src/finds.js` | The lost suitcases |
 | `src/junk.js` | Scrap, the junk stores and what they sell |
 | `src/chatarron.js` | The junk giant and its three shapes |
 | `src/cars.js`, `yard.js` | The vehicles and everything else that stands in the junkyard |

@@ -121,7 +121,7 @@ export const litMat = (ground = false, mod = null) => new THREE.ShaderMaterial({
   op=mix(${ground ? '.3' : '.38'},1.,op);
   vec3 li=mix(gnd,sky,n.y*.5+.5)*op*1.12+moonC*key*1.25;
   li+=moonC*thin*pow(max(dot(-V,moonD),0.),3.)*sh*.8;
-  float sp=1.-rough,ex=mix(6.,90.,sp*sp);vec3 h=normalize(V+moonD);vec3 hi=moonC*pow(max(dot(n,h),0.),ex)*sp*1.5*sh*step(0.,md);hi+=sky*pow(1.-nv,4.)*(.08+sp*.5)*op;
+  float sp=1.-rough,ex=mix(6.,90.,sp*sp);vec3 h=normalize(V+moonD);vec3 hi=moonC*pow(max(dot(n,h),0.),ex)*sp*1.5*sh*step(0.,md)*mix(1.,.3,smoothstep(.8,1.9,moonC.r));hi+=sky*pow(1.-nv,4.)*(.08+sp*.5)*op;
   for(int i=0;i<${NL};i++){vec3 d=L[i].xyz-vW;float l=length(d);float a=clamp(1.-l/L[i].w,0.,1.);if(a<=0.)continue;vec3 ci=C[i];${mod?.whole ? 'if(i==0){a*=.6;ci=mix(ci,dot(ci,vec3(.3,.5,.2))*vec3(1.12,.97,.8),.8);}' : ''}d/=max(l,.001);float q=a*a*(.55+.9/(1.+l*l*.12));float nd=dot(n,d);float f=max(mix(nd,nd*.6+.4,.25+thin*.6),0.);f+=thin*.25*max(-nd,0.);li+=ci*q*f*mix(.75,1.,op);hi+=ci*q*sp*pow(max(dot(n,normalize(V+d)),0.),ex)*.7*step(0.,nd);}
   {float l=max(li.r,max(li.g,li.b));li/=1.+max(l-1.5,0.)*.4;}
   vec3 c=b*li+hi*.55;float cl=exp(-dot(vW-wisp,vW-wisp)*.13);c+=b*(vG*(.10+wake*.6)+min(vG,1.)*cl*.9);if(abs(mt-${(CARD + TILE.petal).toFixed(1)})<.4)c+=b*cl*.85;${mod?.after || ''}gl_FragColor=vec4(fogged(c,vW),alpha);}`
@@ -166,7 +166,7 @@ function bodyOf(geo, M) {
 }
 export async function makeWorld(scene, D, tick = () => {}) {
   const R = rng(41), rows = D.rows, N = rows.length, cl = (v, a, b) => Math.max(a, Math.min(b, v));
-  const mats = {}, lit = litMat(), grd = litMat(true);
+  const mats = {}, lit = litMat(), held = litMat(false, { whole: 1 }), grd = litMat(true);
   const hash = (x, y) => { const t = Math.sin(x * 127.1 + y * 311.7) * 43758.5; return t - Math.floor(t); };
   const ns = (x, y) => { const i = Math.floor(x), j = Math.floor(y); let f = x - i, g = y - j; f = f * f * (3 - 2 * f); g = g * g * (3 - 2 * g); return (hash(i, j) * (1 - f) + hash(i + 1, j) * f) * (1 - g) + (hash(i, j + 1) * (1 - f) + hash(i + 1, j + 1) * f) * g; };
   const cell = (c, r) => (c >= N - 3 && wx(r) < 8 && wayOut(wx(c + .5), wx(r + .5)) < 2 && ripioGround(wx(c + .5), wx(r + .5), ns)) || (c >= N && fortGround(wx(c + .5), wx(r + .5), ns)) || (c < 0 && track(wx(c + .5), wx(r + .5))[0] < 1.1 + ns(wx(c + .5) * .5, wx(r + .5) * .5) && 'd') || (r >= N && relicGround(wx(c + .5), wx(r + .5), ns)) || (c < 0 && treeGround(wx(c + .5), wx(r + .5), ns)) || rows[Math.floor(cl(r, 0, N - 1))][Math.floor(cl(c, 0, N - 1))];
@@ -401,5 +401,5 @@ export async function makeWorld(scene, D, tick = () => {}) {
   const shelves2 = [], key2 = {}; const shelves = []; for (const key in by) { const { k, g } = made[key]; if (PLANTS[k] || FLORA[k] || /^(lily|hyac|rowboat|log-float|laundry|bunting|paper|chime|tarp|lean)/.test(k)) continue; for (const o of by[key]) shelves.push([o, key]); }
   const keepTops = () => { for (const [, key] of shelves) { const g = made[key].g.geo; g.userData.top ||= tops(g); } };
   const extra = [], hit = [0, 0], cache = {}; function below(x, y, z) { let h = heightAt(x, z), lv = 1; for (const [o, key] of x > 130 ? shelves2 : shelves) { const dx = x - o.x, dz = z - o.z; if (dx * dx + dz * dz > 400) continue; const q = cache[key] ||= shelf(made[key]?.g.geo || key2[key]); if (Math.hypot(dx, dz) > q.r * o.s) continue; const c = Math.cos(o.a), t = Math.sin(o.a); q.under((dx * c - dz * t) / o.s, (dz * c + dx * t) / o.s, (y - o.y) / o.s, hit); if (hit[0] > -90 && o.y + hit[0] * o.s > h) { h = o.y + hit[0] * o.s; lv = hit[1]; } } const d = boards.at(x, z); if (d > h && d <= y) h = d; for (const f of extra) { const v = f(x, y, z); if (v > h && v <= y) { h = v; lv = 1; } } return { y: h, level: lv }; }
-  return { cut, ripGround: (x, z) => ripioGround(x, z, ns), shelves2, key2, tops, lods, thin, nearM, farM, grd, bodyOf, plant, GC, tiles: () => tiles, land, tile, water: wmesh, ground: gm, keepTops, below, extra, boards, heightAt, collide, reach, collideBody, hold, rails, addRail, cols: grid, posts, props, skin, addCol, still, ns, items, made, lit, tris, weight, grown, by, bake: (r, tell) => bakeShadows(r, still, U.moonD.value, tell), groundColor: (c, r) => GC[cell(c, r)] };
+  return { cut, ripGround: (x, z) => ripioGround(x, z, ns), shelves2, key2, tops, lods, thin, nearM, farM, grd, bodyOf, plant, GC, tiles: () => tiles, land, tile, water: wmesh, ground: gm, keepTops, below, extra, boards, heightAt, collide, reach, collideBody, hold, rails, addRail, cols: grid, posts, props, skin, addCol, still, ns, items, made, lit, held, tris, weight, grown, by, bake: (r, tell) => bakeShadows(r, still, U.moonD.value, tell), groundColor: (c, r) => GC[cell(c, r)] };
 }

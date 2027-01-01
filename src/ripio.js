@@ -4,7 +4,7 @@ import { Build, KIND, rng } from './models.js';
 import { YARD } from './yard.js';
 import { litMat, letGo, pack } from './world.js';
 import { shadowSet, bakeInto, wearShadows } from './look.js';
-import { Y, RIP, SIDE, at, trail, along, TRAIL, HALFW, yardOut, wayOut, isRoad, pitWay, signWay, lapOut } from './ripiomap.js';
+import { Y, RIP, SIDE, at, trail, along, TRAIL, HALFW, yardOut, wayOut, isRoad, pitWay, signWay, lapOut, LHW } from './ripiomap.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), TAU = Math.PI * 2;
 const COL = { g: '#5c6a3c', f: '#68763f', m: '#516a3b', l: '#6b4b33', n: '#73482f', d: '#7a6248', p: '#82796a', k: '#6e6353', v: '#817768', u: '#55463a', s: '#94845c', t: '#80694c', '~': '#4a4a42' };
 for (const c of 'BCDFEVHMNOIJKL') COL[c] = '#4b4a50'; for (const c of 'PQRZ') COL[c] = '#67615b'; for (const c of '17ST') COL[c] = '#39373a'; for (const c of '6AU') COL[c] = '#5b5d45'; for (const c of '2345') COL[c] = '#6d665a'; for (const c of '0GX') COL[c] = '#77604a'; for (const c of 'WY') COL[c] = '#5c4937';
@@ -23,6 +23,8 @@ export function makeRipio(X) {
       const long = c.w > c.d, L = Math.max(c.w, c.d), r = Math.min(c.w, c.d), n = Math.max(1, Math.ceil(L / r * 1.3)); for (let j = 0; j < n; j++) { const t = n > 1 ? (j / (n - 1) * 2 - 1) * (L - r) : 0, [x, z] = to(c.x + (long ? t : 0), c.z + (long ? 0 : t)); cols.push({ t: 0, x, z, r: r * s * 1.06, y0, y1, steps: c.steps }); } }
     W.addCol(cols); for (const q of rl || []) { const [a, b] = to(q[0], q[2]), [c, d] = to(q[3], q[5]); W.addRail([a, o.y + q[1] * s, b, c, o.y + q[4] * s, d, q[6] * s]); } return cols;
   }
+  // a shape nobody reads again: phones drop their own copy as soon as the graphics chip has it
+  const spare = g => { if (!small) return; thinner(g); for (const n of ['position', 'fx']) { const a = g.attributes[n]; if (a && a.count > 900) a.onUpload(function () { this.array = new this.array.constructor(0); }); } };
   const thinner = (...gs) => { if (small) pack({ traverse: f => gs.forEach(g => g && f({ geometry: g })) }, new Set()); };
   const m4 = o => new THREE.Matrix4().compose(V(o.x, o.y, o.z), new THREE.Quaternion().setFromAxisAngle(UP, o.a), V(o.s || 1, o.s || 1, o.s || 1));
   // many copies of one shape: the real thing near you, a plainer one further off
@@ -44,7 +46,7 @@ export function makeRipio(X) {
     await X.compile((() => { const g = new THREE.BufferGeometry(), P = new Float32Array(9); for (const [n, s] of [['position', 3], ['normal', 3], ['color', 3], ['fx', 2], ['lc', 4]]) g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(3 * s), s)); const q = new THREE.Group(); for (const m of [lodN, lodF]) q.add(new THREE.InstancedMesh(g, m, 1)); return q; })());
     // ---- who stands where
     const by = {}, put = (k, x, z, a = 0, s = 1) => { (by[k] ||= []).push({ x: RIP.x + x, z: RIP.z + z, a, s }); };
-    for (const [k, x, z, a] of [...Y.things, ...Y.lines, ...Y.walks]) if (!(/^(tire|crate|barrel|drum|can|pallet|plant|box|sticks|cone)/.test(k) && lapOut(RIP.x + x, RIP.z + z) < 3.9)) put(k, x, z, a); // nothing loose lies on the kart track
+    for (const [k, x, z, a] of [...Y.things, ...Y.lines, ...Y.walks]) if (k === 'mask-wall') put(k, x + 5.6, z, a); else if (Math.abs(RIP.x + x - 218.3) < 3.9 && Math.abs(RIP.z + z + 55) < 3.9) continue; /* Ginger builds here */ else if (/^(warehouse|container|office|garage|chimney|workshop|crane|water|stacked|junk-store)/.test(k) || lapOut(RIP.x + x, RIP.z + z) > LHW + (/^(car|flat|van|pick|oops|shack|shed|camo|radio|excav|conv)/.test(k) ? 2.1 : .9)) put(k, x, z, a); // nothing stands on the kart track
     for (const k in by) for (const o of by[k]) o.y = /^walk/.test(k) ? .6 : heights(o.x, o.z, 1.2, 1.2);
     const dark = []; for (const k in by) if (!/^(walk|can|mat|sticks|paint|cone)/.test(k)) for (const o of by[k]) dark.push([o.x, o.z, /warehouse/.test(k) ? 7.5 : /^(car|cont|flat|van|box|garage|shack|junk-store|oops|office|chim|pick|radio|work)/.test(k) ? 3.4 : 1.5]);
     // ---- ground, a strip at a time
@@ -61,7 +63,7 @@ export function makeRipio(X) {
     const ks = Object.keys(by); for (const [i, k] of ks.entries()) { things(k, by[k]); await step(.15 + .55 * (i + 1) / ks.length); }
     { const u = {}; for (const [k, x, z, a] of Y.up) { const o = { x: RIP.x + x, z: RIP.z + z, a, s: 1 }, h = W.below(o.x, 12, o.z); o.y = h.y; if (h.y > .9 && h.level > .85) (u[k] ||= []).push(o); } for (const k in u) { things(k, u[k], { up: 1 }); await step(.72); } }
     // ---- plants: the same ones that grow in the camp
-    const pl = {}, room = (x, z, r) => stand.every(o => Math.abs(o.x - x) > 9 || !(o.cols || []).some(c => Math.hypot(Math.max(0, Math.abs(x - c.x) - (c.w ?? c.r)), Math.max(0, Math.abs(z - c.z) - (c.d ?? c.r))) < r)), grow = (k, x, z, s = 1) => { if (lapOut(x, z) < (/pine|spruce|oak|birch|dead/.test(k) ? 5 : 4)) return; if (!W.made[k]) k = W.made[k + '~'] ? k + '~' : 'bush-green'; if (!W.made[k]) return; (pl[k] ||= []).push({ x, z, y: W.heightAt(x, z) - (/pine|spruce|oak|birch/.test(k) ? .1 : .03), a: R() * TAU, s }); };
+    const pl = {}, room = (x, z, r) => stand.every(o => Math.abs(o.x - x) > 9 || !(o.cols || []).some(c => Math.hypot(Math.max(0, Math.abs(x - c.x) - (c.w ?? c.r)), Math.max(0, Math.abs(z - c.z) - (c.d ?? c.r))) < r)), grow = (k, x, z, s = 1) => { if (lapOut(x, z) < LHW + (/pine|spruce|oak|birch|dead/.test(k) ? 2.6 : 1.3) || (Math.abs(x - 218.3) < 3.6 && z > -58.4 && z < -50.6)) return; /* Ginger's garage */ if (!W.made[k]) k = W.made[k + '~'] ? k + '~' : 'bush-green'; if (!W.made[k]) return; (pl[k] ||= []).push({ x, z, y: W.heightAt(x, z) - (/pine|spruce|oak|birch/.test(k) ? .1 : .03), a: R() * TAU, s }); };
     for (const [k, x, z, s] of Y.plants) if (!pitWay(RIP.x + x, RIP.z + z) && (trail(RIP.x + x, RIP.z + z)[0] > 3.6 || !/pine|spruce|oak|birch|dead/.test(k))) grow(k, RIP.x + x, RIP.z + z, s * (.85 + R() * .3));
     const keep = X.keeps(); const PINE = ['pine-a', 'pine-b', 'spruce-a', 'pine-c'], trees = [], tree = (x, z) => { if (wayOut(x, z) < 1.2 || pitWay(x, z) || signWay(x, z) || keep.some(q => Math.hypot(q[0] - x, q[1] - z) < 3.6) || trees.some(t => Math.hypot(t[0] - x, t[1] - z) < 2.9)) return; trees.push([x, z]); grow(PINE[Math.floor(R() * 4)], x, z, .85 + R() * .45); };
     for (let s = 6; s < TRAIL; s += 2.3) for (const q of [-1, 1]) for (const d of [5.6, 9.2, 13]) { const [x, z, a] = along(s), e = d + (R() - .5) * 2; if (d > 6 && x < 150 && R() < .45) continue; tree(x + Math.cos(a) * e * q + (R() - .5), z - Math.sin(a) * e * q + (R() - .5)); }
@@ -80,7 +82,7 @@ export function makeRipio(X) {
   let away = null; // what belongs to the camp, put out of sight while you are in the yard
   const hide = on => { if (!away) { const lod = new Set(W.lods.map(l => l.a)); away = W.still.filter(o => !lod.has(o) && (o.boundingSphere || o.geometry.boundingSphere) && (() => { const b = o.boundingSphere || o.geometry.boundingSphere; return b.center.x + o.position.x < 108; })()); for (const t of W.tiles() || []) if (t.box.max.x < 112) away.push(t.m); away.push(W.water); } for (const o of away) o.visible = !on; hushed = on; };
   const api = {
-    info, thinner, stand, group, walls, furnish: null, get ready() { return state === 2; }, get prog() { return prog; }, get state() { return state; }, get shadows() { return S; },
+    info, thinner, spare, stand, group, walls, furnish: null, get ready() { return state === 2; }, get prog() { return prog; }, get state() { return state; }, get shadows() { return S; },
     load(fast) { if (fast) pace = 0; return wait ||= (state = 1, pace = fast ? 0 : 34, build().catch(e => { console.error(e); state = 0; throw e; })); }, hurry() { pace = 0; },
     inside: p => p.x > 176,
     show(eye) { group.visible = eye.x > 84 && state === 2; if (state === 2) wearShadows(eye.x > 117 ? S : null); const h = state === 2 && eye.x > 178; if (h !== hushed) hide(h); }
