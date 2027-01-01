@@ -1,8 +1,8 @@
 // What the tents, the cave and the people of Jesterday have in common: a place to stand, and things that lie snugly on a round surface - patches, paint, buttons, stitches.
 import * as THREE from 'three';
 import { Build } from './models.js';
-import { cloth } from './kit.js';
-import { later } from './sculpt.js';
+import { clothing } from './kit.js';
+import { later, atOnce } from './sculpt.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z),
   TAU = Math.PI * 2,
   UP = V(0, 1, 0);
@@ -35,16 +35,21 @@ export const stand = (X, { x, z, y, a = 0 }) => {
     V(px, py, pz)
       .applyAxisAngle(UP, a)
       .add(V(x, y, z));
+  const put = (geo, p) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.castShadow = true;
+    m.userData.always = true;
+    p.add(m);
+    return m;
+  };
   return {
     root,
     mat,
     w,
-    show: (b, p = root) => {
-      const m = new THREE.Mesh(b.finish().geo, mat);
-      m.castShadow = true;
-      m.userData.always = true;
-      p.add(m);
-      return m;
+    show: (b, p = root) => put(b.finish().geo, p),
+    // the same for a maker that stops for breath: yield* showing(b)
+    *showing(b, p = root) {
+      return put((yield* b.finishing()).geo, p);
     },
     group: (px, py, pz, p = root) => {
       const g = new THREE.Group();
@@ -114,12 +119,13 @@ export const onto = (F, c, d, o = {}) => {
   }
 };
 // a patch of any round-ish outline R(angle) on that surface
-export const stick = (b, on, R, col, o = {}) => {
+export const stick = (...a) => atOnce(sticking(...a));
+export function* sticking(b, on, R, col, o = {}) {
   const [cx, cy] = o.at || [0, 0],
     l = o.lift ?? 0.004,
     nu = o.nu ?? 32,
     nv = o.nv ?? 4;
-  cloth(
+  yield* clothing(
     b,
     (u, v) => {
       const a = u * TAU,
@@ -138,7 +144,7 @@ export const stick = (b, on, R, col, o = {}) => {
         q = k => on(cx + Math.cos(a) * r * k, cy + Math.sin(a) * r * k, l + 0.003);
       b.beam(q(0.84), q(1.12), o.sr ?? 0.0035, o.stitch, { seg: 5 });
     }
-};
+}
 // outlines
 export const square =
   (w, h, p = 6) =>
@@ -152,10 +158,11 @@ export const star =
     return r1 + (r0 - r1) * k ** 1.3;
   };
 // a brush stroke along points of the drawing, thin at both ends
-export const stroke = (b, on, P, w, col, o = {}) => {
+export const stroke = (...a) => atOnce(stroking(...a));
+export function* stroking(b, on, P, w, col, o = {}) {
   const C = new THREE.CatmullRomCurve3(P.map(p => V(p[0], p[1], 0))),
     at = u => C.getPoint(Math.max(0, Math.min(1, u)));
-  cloth(
+  yield* clothing(
     b,
     (u, v) => {
       const p = at(u),
@@ -170,4 +177,4 @@ export const stroke = (b, on, P, w, col, o = {}) => {
     col,
     { th: o.th ?? 0.002, vary: 0.03 }
   );
-};
+}

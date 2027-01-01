@@ -1,10 +1,11 @@
 // Jesterday's carousel: carved horses on twisted brass, a torn striped roof with its ribs showing, and an old bicycle where one horse went missing.
 // Built about its middle on the ground. It stands still and dark until the carnival has power; then it winds up, and you can ride it.
+import { paced } from './jestkit.js';
 import * as THREE from 'three';
 import { Build } from './models.js';
 import { Ring, Turned } from './look.js';
-import { cloth, moss, patch, plate } from './kit.js';
-import { ell, cap, chain, body, both, sculpt, hue, blend, sm, fleck } from './sculpt.js';
+import { clothing, moss, patch, plate } from './kit.js';
+import { ell, cap, chain, body, both, sculpted, atOnce, hue, blend, sm, fleck } from './sculpt.js';
 import { at, board, lash, nail, rim } from './trim.js';
 const TAU = Math.PI * 2,
   CREAM = '#efe0bd',
@@ -15,12 +16,13 @@ export const CAROUSEL = { R: 5.1, H: 7.6, deck: 0.62, ring: 3.75, n: 8, bike: 5 
 const C = CAROUSEL,
   P = (a, r, y) => [Math.cos(a) * r, y, Math.sin(a) * r];
 // one horse, leaping, its nose towards +z and its saddle at the height 0
-export function horse(b, o) {
+export const horse = (b, o) => atOnce(horseSteps(b, o));
+function* horseSteps(b, o) {
   const [coat, mane, cloth1, trim] = o.c,
     L = (pts, r) => chain(pts, r, coat, 0.05),
     k = o.k || 0,
     g = o.cell || 1; // how coarse: the ones that stand about on their own are carved with a wider knife
-  sculpt(
+  yield* sculpted(
     b,
     [
       body(
@@ -132,6 +134,7 @@ export function horse(b, o) {
       ],
       0.05
     );
+    yield;
   }
   lock(
     [
@@ -156,6 +159,7 @@ export function horse(b, o) {
       ],
       0.06
     );
+    yield;
   }
   // eyes, bridle, reins
   for (const s of [-1, 1]) {
@@ -178,6 +182,7 @@ export function horse(b, o) {
     );
     b.mt = 4;
     b.add(new Ring(0.035, 0.009, 6, 14), GOLD, [s * 0.108, 0.46, 1.24], [0, Math.PI / 2, 0]);
+    yield;
   }
   b.mt = 5;
   b.add(new Ring(0.108, 0.013, 6, 20), trim, [0, 0.49, 1.22], [1.02, 0, 0], [1, 1, 1]);
@@ -191,7 +196,7 @@ export function horse(b, o) {
       z
     ];
   };
-  cloth(
+  yield* clothing(
     b,
     over,
     g > 1 ? 5 : 8,
@@ -205,8 +210,9 @@ export function horse(b, o) {
       const q = over(i / (fr - 1), v);
       b.beam(q, [q[0] * 1.02, q[1] - 0.07, q[2]], 0.009, GOLD, { r2: 0.014, seg: 5 });
     }
+  yield;
   b.mt = 7;
-  sculpt(
+  yield* sculpted(
     b,
     [
       ell([0, -0.005, -0.04], [0.17, 0.06, 0.28], '#7a3f26', 0.05),
@@ -222,6 +228,7 @@ export function horse(b, o) {
     b.mt = 4;
     b.add(new Ring(0.055, 0.012, 6, 16), GOLD, [s * 0.335, -0.56, 0.04], [0, Math.PI / 2, 0]);
   }
+  yield;
   b.mt = 5;
   b.add(new Ring(0.285, 0.016, 6, 30), trim, [0, -0.33, 0.1], [0, 0, 0], [0.97, 1.13, 1]);
   const br = i => {
@@ -237,10 +244,11 @@ export function horse(b, o) {
         vary: 0,
         rough: 0
       });
+    yield;
   }
 }
 // the bicycle somebody tied in place of the horse that went missing
-function bike(b) {
+function* bike(b) {
   const T = '#3f8f8a';
   b.mt = 4;
   const wheel = (y, z) => {
@@ -271,6 +279,7 @@ function bike(b) {
     [[0, 0.02, 0.37], [0, -0.3, 0.48], 0.02]
   ])
     b.beam(p, q, r, T, { seg: 9 });
+  yield;
   for (const s of [-1, 1]) b.beam([0, -0.3, 0.48], [s * 0.05, -0.72, 0.62], 0.014, T, { seg: 7 });
   b.tube(
     [
@@ -285,6 +294,7 @@ function bike(b) {
     '#a9abb3',
     { per: 4 }
   );
+  yield;
   b.mt = 8;
   for (const s of [-1, 1]) b.beam([s * 0.28, 0.1, 0.22], [s * 0.3, 0.095, 0.1], 0.024, '#8c4230', { seg: 9 });
   b.mt = 5;
@@ -296,6 +306,7 @@ function bike(b) {
     b.beam([s * 0.07, -0.74, 0], [s * 0.07, -0.74 - s * 0.13, s * 0.1], 0.012, '#8d8f96', { seg: 6 });
     b.box(0.09, 0.025, 0.06, '#2c2a2e', s * 0.13, -0.74 - s * 0.13, s * 0.1);
   }
+  yield;
   // rope round frame and pole
   b.mt = 5;
   for (let i = 0; i < 5; i++)
@@ -307,7 +318,7 @@ const COATS = [
   ['#8fa9a8', '#efe0bd', '#c9962c', RED]
 ];
 const roofY = r => C.H - 0.5 - 1.55 * (r / 5.4) ** 0.82; // how high the canvas is, that far from the middle
-export function makeCarousel(X, { x, z, y, a = 0 }) {
+function* carouselSteps(X, { x, z, y, a = 0 }) {
   const { W } = X,
     mat = X.mat || W.lit,
     root = new THREE.Group(),
@@ -315,8 +326,8 @@ export function makeCarousel(X, { x, z, y, a = 0 }) {
   root.position.set(x, y, z);
   root.rotation.y = a;
   root.add(turn);
-  const mesh = (b, p) => {
-    const m = new THREE.Mesh(b.finish().geo, mat);
+  const mesh = function* (b, p) {
+    const m = new THREE.Mesh((yield* b.finishing()).geo, mat);
     m.castShadow = true;
     m.userData.always = true;
     p.add(m);
@@ -340,6 +351,7 @@ export function makeCarousel(X, { x, z, y, a = 0 }) {
       '#8f8a7d',
       [0, 0, 0]
     );
+    yield;
     b.mt = 7;
     const n = 30;
     for (let i = 0; i < n; i++) {
@@ -352,12 +364,14 @@ export function makeCarousel(X, { x, z, y, a = 0 }) {
       g.setAttribute('position', new THREE.Float32BufferAttribute([...tri[0], ...tri[1], ...tri[2]], 3));
       g.computeVertexNormals();
       b.add(g, i % 2 ? RED : GOLD, [0, 0, 0], [0, 0, 0], [1, 1, 1], 0, 0, 0.1);
+      yield;
     }
     rim(b, C.R + 0.2, 0.3, 0.05, '#b08a2c', 30);
     for (let k = 0; k < 2; k++)
       at(b, 0, 0.17 + k * 0.17, C.R + 0.72 - k * 0.3, 0, () =>
         board(b, 1.9, 0.36, 0.09, k ? '#8a5f38' : '#a87849', { split: 1 })
       );
+    yield;
     for (const s of [-1, 1]) at(b, s * 0.8, 0, C.R + 0.58, 0, () => b.box(0.09, 0.3, 0.62, '#5f4029', 0, 0.06, 0));
     for (const [u, w] of [
       [0.5, 1],
@@ -366,7 +380,8 @@ export function makeCarousel(X, { x, z, y, a = 0 }) {
       [5.4, 1]
     ])
       moss(b, ...P(u, C.R + 0.15, 0.3), 0.55 * w, 0.3, 0.35);
-    mesh(b, root);
+    yield;
+    yield* mesh(b, root);
   }
   // ---- what turns: boards laid like slices, the painted drum, the poles that carry the roof, the roof
   {
@@ -390,6 +405,7 @@ export function makeCarousel(X, { x, z, y, a = 0 }) {
       b.m = g0;
       for (const r of [1.5, 3.1, 4.8]) nail(b, Math.cos(u) * r, -Math.sin(u) * r, 0.024, undefined, C.deck);
     }
+    yield;
     b.mt = 2;
     b.add(new Ring(C.R - 0.08, 0.09, 8, 60), '#5f4029', [0, C.deck - 0.16, 0], [Math.PI / 2, 0, 0]);
     // drum: twelve panels, pink and cream, every other one with a clouded mirror in a gold frame
@@ -427,6 +443,7 @@ export function makeCarousel(X, { x, z, y, a = 0 }) {
             );
         }
       });
+    yield;
     for (const yy of [0.12, 4.4, 5.85])
       b.add(new Ring(1.0, 0.07, 8, 40), GOLD, [0, C.deck + yy, 0], [Math.PI / 2, 0, 0]);
     // the roof: canvas stretched on ribs, sagging between them, with the sky coming through in three places
@@ -457,7 +474,7 @@ export function makeCarousel(X, { x, z, y, a = 0 }) {
         return false;
       };
     b.mt = 5;
-    cloth(
+    yield* clothing(
       b,
       top,
       Build.lite ? 96 : 208,
@@ -468,17 +485,19 @@ export function makeCarousel(X, { x, z, y, a = 0 }) {
         under: '#9a7a68'
       }
     );
+    yield;
     for (const [u, v, c] of [
       [0.19, 0.55, '#2f7f88'],
       [0.55, 0.7, '#c9a04a'],
       [0.9, 0.4, '#8fa9a8']
     ])
       patch(b, top, u, u + 0.032, v, v + 0.13, c, -1);
+    yield;
     // scallops along the edge, ragged, two of them gone
     for (let i = 0; i < 32; i++) {
       if (i === 9 || i === 22 || i === 23) continue;
       const u0 = i / 32;
-      cloth(
+      yield* clothing(
         b,
         (u, v) => {
           const t = (u0 + u / 32) * TAU,
@@ -491,6 +510,7 @@ export function makeCarousel(X, { x, z, y, a = 0 }) {
         i % 2 ? CREAM : RED,
         { th: 0.016, sway: 0.03 }
       );
+      yield;
     }
     b.mt = 2;
     for (let i = 0; i < N; i++) {
@@ -498,6 +518,7 @@ export function makeCarousel(X, { x, z, y, a = 0 }) {
         Q = [0.1, 1.6, 3.4, E].map(r => P(u, r, roofY(r) - 0.06));
       b.tube(Q, 0.045, 0.035, '#6b4a2e', { per: 3 });
     }
+    yield;
     for (const r of [2.6, E - 0.05])
       b.add(new Ring(r, 0.04, 7, 64), '#6b4a2e', [0, roofY(r) - 0.1, 0], [Math.PI / 2, 0, 0]);
     // the crown on top
@@ -522,17 +543,20 @@ export function makeCarousel(X, { x, z, y, a = 0 }) {
       GOLD,
       [0, C.H - 0.55, 0]
     );
-    mesh(b, turn);
+    yield;
+    yield* mesh(b, turn);
   }
   // ---- the riders: every one goes up and down on its own twisted pole
-  const looks = COATS.map((c, i) => {
-      const b = new Build(9710 + i);
-      horse(b, { c, k: i * 7 });
-      return b.finish().geo;
-    }),
-    bk = new Build(9720);
-  bike(bk);
-  looks.push(bk.finish().geo);
+  const looks = [];
+  for (const c of COATS) {
+    const i = looks.length,
+      b = new Build(9710 + i);
+    yield* horseSteps(b, { c, k: i * 7 });
+    looks.push((yield* b.finishing()).geo);
+  }
+  const bk = new Build(9720);
+  yield* bike(bk);
+  looks.push((yield* bk.finishing()).geo);
   const poleB = new Build(9721);
   poleB.mt = 4;
   {
@@ -543,7 +567,7 @@ export function makeCarousel(X, { x, z, y, a = 0 }) {
     poleB.tube(Q, 0.014, 0.014, '#e0b552', { per: 1 });
     for (const q of [0.03, h - 0.08]) poleB.cyl(0.09, 0.11, 0.07, GOLD, 0, q, 0, [0, 0, 0], { seg: 18 });
   }
-  const poleG = poleB.finish().geo,
+  const poleG = (yield* poleB.finishing()).geo,
     seats = Array.from({ length: C.n }, (_, i) => {
       const u = (i / C.n) * TAU + 0.2,
         g = new THREE.Group(),
@@ -608,3 +632,4 @@ export function makeCarousel(X, { x, z, y, a = 0 }) {
   api.step(0, 0);
   return api;
 }
+export const makeCarousel = paced(carouselSteps);

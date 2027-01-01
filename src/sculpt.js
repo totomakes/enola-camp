@@ -115,6 +115,7 @@ const clear = () => {
   LATER.mode = '';
   LATER.done = [];
   LATER.told = [];
+  LATER.jobs = [];
   LATER.asks = [];
   LATER.at = 0;
 };
@@ -131,23 +132,66 @@ export function sculpt(b, S, h, o = {}) {
     while (!r.done);
     r = r.value;
   }
-  lay(b, r, o);
+  atOnce(lay(b, r, o));
   COST.ms += performance.now() - t0;
   return b;
 }
+// the same for a maker that stops for breath by itself: yield* sculpted(...) instead of sculpt(...)
+export function* sculpted(b, S, h, o = {}) {
+  yield* lay(b, yield* skin(b, S, h, o), o);
+  return b;
+}
+// work(), a maker that stops, somewhere else on the thing. place is on() or at() waiting for its last word:
+// yield* inside(b, f => on(b, p, r, f), function* () { ... })
+export function* inside(b, place, work) {
+  const was = b.m;
+  place(() => (work.m = b.m));
+  b.m = work.m;
+  yield* work();
+  b.m = was;
+}
+// runs such a maker to its end in one go
+export const atOnce = g => {
+  let r;
+  do r = g.next();
+  while (!r.done);
+  return r.value;
+};
 // make(dry) builds a thing; dry means nobody will see it. rest() lets the game draw a picture
 export async function calmly(make, rest, budget = 6) {
+  // a maker that stops by itself: others may sculpt in between, so the lists are put away at every stop
+  const walk = async (g, mine) => {
+    for (;;) {
+      let r;
+      Object.assign(LATER, mine);
+      try {
+        r = g.next();
+        mine.at = LATER.at;
+      } finally {
+        clear();
+      }
+      if (r.done) return r.value;
+      await rest();
+    }
+  };
+  const go = async (dry, mine) => {
+    clear();
+    Object.assign(LATER, mine);
+    let r;
+    try {
+      r = make(dry);
+    } finally {
+      clear();
+    }
+    return r?.next ? walk(r, mine) : r;
+  };
   let jobs = [];
-  clear();
-  LATER.jobs = jobs;
-  LATER.mode = 'list';
+  const asks = [];
   try {
-    make(true);
+    await go(true, { mode: 'list', jobs, asks });
   } catch {
     jobs = [];
   }
-  const asks = LATER.asks;
-  clear();
   await rest();
   const done = [];
   let t = performance.now();
@@ -169,14 +213,7 @@ export async function calmly(make, rest, budget = 6) {
     }
   }
   await rest();
-  LATER.done = done;
-  LATER.told = told;
-  LATER.mode = 'play';
-  try {
-    return make(false);
-  } finally {
-    clear();
-  }
+  return go(false, { mode: 'play', done, told, at: 0 });
 }
 function* skin(b, S, h, o) {
   if (small) h *= h < 0.018 ? 1.35 : 1.7; // faces stay finer than coats and rocks
@@ -335,9 +372,11 @@ function* skin(b, S, h, o) {
   }
   return { out, Q };
 }
-function lay(b, { out, Q }, o) {
+function* lay(b, { out, Q }, o) {
   const gr = o.grain ?? 1;
+  let n = 0;
   for (const i of Q) {
+    if (++n % 6000 === 0) yield;
     const q = out[i];
     b.p.push(q.p.x, q.p.y, q.p.z);
     b.c.push(...q.c);

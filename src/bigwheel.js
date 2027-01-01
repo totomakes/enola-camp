@@ -1,5 +1,6 @@
 // Jesterday's ferris wheel: rusted iron, two rims laced with spokes, eight tin gondolas that hang level, and creepers that have climbed one leg since the last show.
 // Dark and still until the old generator runs; then it turns, slowly, and you can step into a gondola at the bottom and look over the whole carnival.
+import { paced } from './jestkit.js';
 import * as THREE from 'three';
 import { Build } from './models.js';
 import { Ring } from './look.js';
@@ -18,7 +19,7 @@ const C = WHEEL,
     ['#7d9a58', '#efe0bd']
   ];
 // one gondola, hanging from y = 0: a round tin tub with a bench, a canopy on four bars, and its number
-function gondola(b, [c, c2], k) {
+function* gondola(b, [c, c2], k) {
   b.mt = 7;
   const n = 26,
     wall = (r0, r1, y0, y1, col, skip) => {
@@ -52,15 +53,18 @@ function gondola(b, [c, c2], k) {
     [-1.72, 1.05, 0.022]
   ])
     b.add(new Ring(r, t, 7, 40, TAU - (gap[1] - gap[0])), GOLD, [0, y, 0], [Math.PI / 2, 0, -gap[1]]);
+  yield;
   b.add(new Ring(0.97, 0.045, 7, 40), IRON, [0, -2.28, 0], [Math.PI / 2, 0, 0]);
   for (const g of gap)
     b.beam([Math.cos(g) * 1.02, -2.28, Math.sin(g) * 1.02], [Math.cos(g) * 1.0, -1.5, Math.sin(g) * 1.0], 0.035, GOLD, {
       seg: 8
     });
+  yield;
   for (let i = 0; i < 22; i++) {
     const a = gap[1] + ((i + 0.5) / 22) * (TAU - gap[1] + gap[0]);
     b.blob(0.022, '#d8b45a', Math.cos(a) * 1.075, -1.85, Math.sin(a) * 1.075, [1, 1, 1], { vary: 0, rough: 0 });
   }
+  yield;
   // floor and a bench round the back
   at(b, 0, -2.27, 0, 0.3, () => floor(b, 0.66, 0.66, ['#8a5f38', '#a87849', '#96683e'], { n: 4, bear: 0, h: 0.05 }));
   const S = [];
@@ -68,6 +72,7 @@ function gondola(b, [c, c2], k) {
     const a = gap[1] + 0.5 + (i / 18) * (TAU - gap[1] + gap[0] - 1);
     S.push(a);
   }
+  yield;
   const O = [
       ...S.map(a => [Math.cos(a) * 0.96, -Math.sin(a) * 0.96]),
       ...S.map(a => [Math.cos(a) * 0.56, -Math.sin(a) * 0.56]).reverse()
@@ -95,6 +100,7 @@ function gondola(b, [c, c2], k) {
       GOLD,
       { per: 4 }
     );
+    yield;
   }
   b.mt = 7;
   for (let i = 0; i < 12; i++) {
@@ -119,6 +125,7 @@ function gondola(b, [c, c2], k) {
     g.computeVertexNormals();
     b.add(g, i % 2 ? c : c2, [0, 0, 0], [0, 0, 0], [1, 1, 1], 0, 0, 0.04);
   }
+  yield;
   b.mt = 4;
   b.cyl(0.07, 0.1, 0.14, IRON, 0, -0.1, 0, [0, 0, 0], { seg: 16 });
   for (const s of [-1, 1]) b.beam([0, -0.05, 0], [0, 0, s * 0.3], 0.03, IRON, { seg: 8 });
@@ -126,7 +133,7 @@ function gondola(b, [c, c2], k) {
   b.mt = 5;
   if (k % 2) b.blob(0.22, k > 2 ? '#a33f4c' : '#3f8f8a', -0.35, -1.78, -0.62, [1.2, 0.35, 0.9], { rough: 0.03 });
 }
-export function makeWheel(X, { x, z, y, a = 0 }) {
+function* wheelSteps(X, { x, z, y, a = 0 }) {
   const { W } = X,
     mat = X.mat || W.lit,
     root = new THREE.Group(),
@@ -135,8 +142,8 @@ export function makeWheel(X, { x, z, y, a = 0 }) {
   root.rotation.y = a;
   wheel.position.y = C.axle;
   root.add(wheel);
-  const mesh = (b, p) => {
-    const m = new THREE.Mesh(b.finish().geo, mat);
+  const mesh = function* (b, p) {
+    const m = new THREE.Mesh((yield* b.finishing()).geo, mat);
     m.castShadow = true;
     m.userData.always = true;
     p.add(m);
@@ -189,6 +196,7 @@ export function makeWheel(X, { x, z, y, a = 0 }) {
           { seg: 6 }
         );
     }
+    yield;
     b.beam([0, C.axle, -H], [0, C.axle, H], 0.17, '#77736a', { seg: 18 });
     // the deck you step off
     at(b, 0, 0.62, C.half + 2.3, 0, () => floor(b, 1.9, 1.2, ['#8a5f38', '#a87849', '#96683e', '#7d5533']));
@@ -212,10 +220,12 @@ export function makeWheel(X, { x, z, y, a = 0 }) {
       );
       b.mt = 2;
     }
+    yield;
     for (let k = 0; k < 3; k++)
       at(b, 0, 0.47 - k * 0.17, C.half + 3.72 + k * 0.3, 0, () =>
         board(b, 1.7, 0.32, 0.08, k % 2 ? '#a87849' : '#8a5f38', { split: 1 })
       );
+    yield;
     for (const s of [-1, 1])
       b.beam([s * 0.72, 0.5, C.half + 3.45], [s * 0.72, -0.12, C.half + 4.5], 0.07, '#5f4029', { seg: 8 });
     // the motor: a green box with its lid up, a belt to the rim
@@ -232,11 +242,13 @@ export function makeWheel(X, { x, z, y, a = 0 }) {
       b.mt = 8;
       b.blob(0.065, '#b8404a', 0.5, 1.53, 0.42, [1, 1, 1], { vary: 0, rough: 0 });
     });
+    yield;
     // ivy up the lower half of one back leg, close to the iron
     for (let i = 0; i < 9; i++) {
       const t = 0.06 + i * 0.05;
       ivy(b, -5.3 + 5.08 * t, -0.6 + (C.axle + 0.6) * t + 0.35, -H - 1.5 + 1.5 * t - 0.06, 0.42, 0.7, 'x', { out: -1 });
     }
+    yield;
     for (const [u, v, w] of [
       [-5.3, -H - 1.5, 1],
       [5.3, H + 1.5, 1.1],
@@ -244,7 +256,8 @@ export function makeWheel(X, { x, z, y, a = 0 }) {
       [-5.3, H + 1.5, 0.7]
     ])
       moss(b, u, 0.3, v, 0.5 * w, 0.5 * w, 0.3);
-    mesh(b, root);
+    yield;
+    yield* mesh(b, root);
   }
   // ---- what turns
   {
@@ -271,6 +284,7 @@ export function makeWheel(X, { x, z, y, a = 0 }) {
           { seg: 7 }
         );
         b.blob(0.045, '#a9a294', c * 0.52, q * 0.52, s * (C.half + 0.06), [1, 1, 0.7], { vary: 0, rough: 0 });
+        yield;
       }
       // lacing between the two outer rings
       for (let i = 0; i < 48; i++) {
@@ -285,14 +299,17 @@ export function makeWheel(X, { x, z, y, a = 0 }) {
           IRON,
           { seg: 5 }
         );
+        yield;
       }
     }
+    yield;
     for (let i = 0; i < n; i++) {
       const u = ((i + (i % 2 ? 0 : 0)) / n) * TAU,
         c = Math.cos(u) * C.R,
         q = Math.sin(u) * C.R;
       b.beam([c, q, -C.half], [c, q, C.half], i % 2 ? 0.035 : 0.06, i % 2 ? IRON : GOLD, { seg: 9 });
     }
+    yield;
     // bulbs along the rim, a few of them missing
     b.mt = 1;
     for (const s of [-1, 1])
@@ -303,23 +320,27 @@ export function makeWheel(X, { x, z, y, a = 0 }) {
           vary: 0.05,
           rough: 0
         });
+        yield;
       }
+    yield;
     // a few metres of creeper that went up with it
     b.mt = 6;
-    mesh(b, wheel);
+    yield* mesh(b, wheel);
   }
-  const looks = TIN.map((c, i) => {
-      const b = new Build(9760 + i);
-      gondola(b, c, i);
-      return b.finish().geo;
-    }),
-    cars = Array.from({ length: C.n }, (_, i) => {
-      const m = new THREE.Mesh(looks[i % 4], mat);
-      m.castShadow = true;
-      m.userData.always = true;
-      wheel.add(m);
-      return { i, u: (i / C.n) * TAU, m, sw: 0, vs: 0 };
-    });
+  const looks = [];
+  for (const c of TIN) {
+    const i = looks.length,
+      b = new Build(9760 + i);
+    yield* gondola(b, c, i);
+    looks.push((yield* b.finishing()).geo);
+  }
+  const cars = Array.from({ length: C.n }, (_, i) => {
+    const m = new THREE.Mesh(looks[i % 4], mat);
+    m.castShadow = true;
+    m.userData.always = true;
+    wheel.add(m);
+    return { i, u: (i / C.n) * TAU, m, sw: 0, vs: 0 };
+  });
   X.scene.add(root);
   const v = new THREE.Vector3();
   let sp = 0,
@@ -395,3 +416,4 @@ export function makeWheel(X, { x, z, y, a = 0 }) {
   api.step(0, 0);
   return api;
 }
+export const makeWheel = paced(wheelSteps);
