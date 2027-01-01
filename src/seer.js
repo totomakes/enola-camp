@@ -1,10 +1,11 @@
 // Jesterday's fortune teller: a red cabinet with a carved crest, cracked glass, and a wax head in a turban that still turns to look at you.
+import { paced } from './jestkit.js';
 import * as THREE from 'three';
 import { Build } from './models.js';
-import { cloth, moss, plate } from './kit.js';
+import { clothing, moss, plate } from './kit.js';
 import { at } from './trim.js';
 import { makeSeerDoll } from './seerdoll.js';
-import { ell, sculpt, hue, blend, sm } from './sculpt.js';
+import { ell, sculpted, hue, blend, sm } from './sculpt.js';
 const TAU = Math.PI * 2,
   RED = '#a83a40',
   OAK = '#7a4a30',
@@ -22,12 +23,12 @@ export const FORTUNES = [
   'A robot is missing its body. Be kind to it.',
   'When the last light is up, something far away will finally hear us.'
 ];
-export function makeSeer(X, { x, z, y, a = 0 }) {
+function* seerSteps(X, { x, z, y, a = 0 }) {
   const mat = X.mat || X.W.lit,
     root = new THREE.Group(),
     W = 0.62,
-    show = (b, p) => {
-      const m = new THREE.Mesh(b.finish().geo, mat);
+    show = function* (b, p) {
+      const m = new THREE.Mesh((yield* b.finishing()).geo, mat);
       m.castShadow = true;
       m.userData.always = true;
       p.add(m);
@@ -59,6 +60,7 @@ export function makeSeer(X, { x, z, y, a = 0 }) {
         if (k) plate(b, O, W + 0.005, W + 0.025, GOLD, { bevel: 0.006 });
         b.box(W * 2 + 0.02, 0.12, 0.12, OAK, 0, 2.17, W - 0.02);
       });
+    yield;
     b.box(W * 2 - 0.1, 0.05, W * 2 - 0.1, '#3b2636', 0, 1.1, 0);
     // the sloping panel with its slot and its button
     b.box(W * 2 - 0.16, 0.07, 0.36, OAK, 0, 1.06, W + 0.16, [0.42, 0, 0]);
@@ -79,6 +81,7 @@ export function makeSeer(X, { x, z, y, a = 0 }) {
       0,
       0.06
     );
+    yield;
     b.box(W * 2 + 0.2, 0.06, W * 2 + 0.2, OAK, 0, 2.24, 0);
     const C = [
       [-0.66, 2.16],
@@ -88,6 +91,7 @@ export function makeSeer(X, { x, z, y, a = 0 }) {
       const u = 1 - (i / 30) * 2;
       C.push([u * 0.66, 2.34 + 0.2 * Math.exp(-((u / 0.36) ** 2)) + 0.07 * Math.cos(u * 7.5)]);
     }
+    yield;
     plate(b, C, W + 0.05, W + 0.11, RED, { bevel: 0.012 });
     b.mt = 4;
     for (let i = 0; i < 16; i++) {
@@ -101,6 +105,7 @@ export function makeSeer(X, { x, z, y, a = 0 }) {
         [1, 1, 0.6],
         { vary: 0, rough: 0 }
       );
+      yield;
     }
     // an eye on the crest
     b.mt = 1;
@@ -109,7 +114,7 @@ export function makeSeer(X, { x, z, y, a = 0 }) {
     b.blob(0.02, '#1d1512', 0, 2.37, W + 0.15, [1, 1, 0.3], { rough: 0 });
     // curtains drawn back inside
     for (const s of [-1, 1])
-      cloth(
+      yield* clothing(
         b,
         (u, v) => [
           s * (W - 0.1 - u * (0.2 + 0.18 * (1 - v) ** 2) * (1 - 0.35 * Math.sin(Math.PI * v))),
@@ -121,6 +126,7 @@ export function makeSeer(X, { x, z, y, a = 0 }) {
         '#6a3a78',
         { th: 0.01 }
       );
+    yield;
     b.mt = 5;
     b.box(W * 2 - 0.1, 1.0, 0.03, '#3b2636', 0, 1.64, -W + 0.08);
     // cobwebs in the corners by the ground, and moss
@@ -142,10 +148,12 @@ export function makeSeer(X, { x, z, y, a = 0 }) {
             '#d8d4cc',
             { seg: 4 }
           );
+        yield;
       }
+    yield;
     moss(b, 0.5, 0.08, W + 0.1, 0.3, 0.2, 0.18);
     moss(b, -0.3, 2.44, -0.3, 0.3, 0.3, 0.12);
-    show(b, root);
+    yield* show(b, root);
     // glass on three sides, the front one starred by something thrown
     const g = new Build(9832);
     g.mt = 1.1;
@@ -155,6 +163,7 @@ export function makeSeer(X, { x, z, y, a = 0 }) {
       [3, 1]
     ])
       at(g, 0, 0, 0, (k * TAU) / 4, () => g.box(W * 2 - 0.12, 1.0, 0.012, '#a8c4c4', 0, 1.61, W - 0.03));
+    yield;
     g.mt = 1;
     for (let i = 0; i < 9; i++) {
       const u = (i / 9) * TAU + 0.3,
@@ -164,6 +173,7 @@ export function makeSeer(X, { x, z, y, a = 0 }) {
       g.beam(m, [0.43 + Math.cos(u) * l, Math.min(2.1, 1.99 + Math.sin(u) * l), W - 0.018], 0.0025, '#e8f2f0', {
         seg: 4
       });
+      yield;
     }
     const gm = new THREE.Mesh(g.finish().geo, X.glass || mat);
     gm.userData.always = true;
@@ -183,19 +193,20 @@ export function makeSeer(X, { x, z, y, a = 0 }) {
           '#e8f2f0',
           { seg: 4 }
         );
+        yield;
       }
-      show(c, root);
+      yield* show(c, root);
     }
   }
   // she sits behind the ball on the shelf
-  const doll = makeSeerDoll(mat);
+  const doll = yield* makeSeerDoll(mat);
   doll.root.position.set(0, 1.13, -0.08);
   root.add(doll.root);
   {
     const o = new Build(9835);
     o.mt = 1;
     // the ball: night in the glass, with a pale swirl and a few stars
-    sculpt(o, [ell([0, 1.26, 0.36], [0.1, 0.1, 0.1], '#4fb3b8', 0.02)], 0.0085, {
+    yield* sculpted(o, [ell([0, 1.26, 0.36], [0.1, 0.1, 0.1], '#4fb3b8', 0.02)], 0.0085, {
       box: [-0.13, 1.13, 0.23, 0.13, 1.39, 0.49],
       mt: 1,
       glow: 0.1,
@@ -209,7 +220,7 @@ export function makeSeer(X, { x, z, y, a = 0 }) {
     });
     o.mt = 4;
     o.cyl(0.055, 0.1, 0.06, GOLD, 0, 1.15, 0.36, [0, 0, 0], { seg: 20 });
-    show(o, root);
+    yield* show(o, root);
   }
   X.scene.add(root);
   const ball = new THREE.Vector3(x + Math.sin(a) * 0.34, y + 1.25, z + Math.cos(a) * 0.34);
@@ -264,3 +275,4 @@ export function makeSeer(X, { x, z, y, a = 0 }) {
   api.step(0, 0);
   return api;
 }
+export const makeSeer = paced(seerSteps);

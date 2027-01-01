@@ -555,7 +555,12 @@ export const vineOn = (b, pts, r = 0.035, col = '#6f7a3c', leaf = MOSS2) =>
     );
   });
 // a sheet with thickness; f(u,v) -> [x,y,z]; colour may be a function of the cell; as: no finer than asked for
-export const cloth = (b, f, nu, nv, col, o = {}) => {
+export const cloth = (...a) => {
+  const g = clothing(...a);
+  while (!g.next().done);
+};
+// the same, stopping for breath after every row: yield* clothing(...), for a maker that stops too
+export function* clothing(b, f, nu, nv, col, o = {}) {
   if (b.mt === undefined) return made(b, MT.CLOTH, () => cloth(b, f, nu, nv, col, o));
   if (!b.far && !o.as && !light.on) {
     const p = f(0.37, 0.43),
@@ -571,6 +576,7 @@ export const cloth = (b, f, nu, nv, col, o = {}) => {
     by = {},
     e = 0.01;
   for (let i = 0; i <= nu; i++) {
+    yield;
     P[i] = [];
     N[i] = [];
     for (let j = 0; j <= nv; j++) {
@@ -603,7 +609,8 @@ export const cloth = (b, f, nu, nv, col, o = {}) => {
         .addScaledVector(N[i][j], s * th)
         .toArray(),
     quad = (c, p, q, r, t) => (by[c] = by[c] || []).push(...p, ...q, ...r, ...p, ...r, ...t);
-  for (let i = 0; i < nu; i++)
+  for (let i = 0; i < nu; i++) {
+    yield;
     for (let j = 0; j < nv; j++) {
       const c = typeof col === 'function' ? col((i + 0.5) / nu, (j + 0.5) / nv) : col;
       if (!c) continue;
@@ -614,8 +621,10 @@ export const cloth = (b, f, nu, nv, col, o = {}) => {
       if (!i && !shut) quad(c, at(0, j, 1), at(0, j + 1, 1), at(0, j + 1, -1), at(0, j, -1));
       if (i === nu - 1 && !shut) quad(c, at(nu, j, -1), at(nu, j + 1, -1), at(nu, j + 1, 1), at(nu, j, 1));
     }
+  }
+  yield;
   for (const c in by) raw(b, by[c], c, { sway: o.sway, glow: o.glow, vary: o.vary ?? 0.035 });
-};
+}
 // a sewn-on patch lying on a cloth function, with stitches
 export const patch = (b, f, u0, u1, v0, v1, col, sgn = 1) => {
   const L = (u, v, k) => {

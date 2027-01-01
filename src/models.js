@@ -449,12 +449,13 @@ export class Build {
     return this;
   }
   finish() {
-    const it = this.finishing();
+    const g = this.finishing();
     let r;
-    while (!(r = it.next()).done);
+    do r = g.next();
+    while (!r.done);
     return r.value;
   }
-  // the same with pauses, for big things made while you walk about
+  // the same, stopping for breath now and then
   *finishing() {
     const pos = new Float32Array(this.p),
       g = new THREE.BufferGeometry(),
@@ -469,7 +470,7 @@ export class Build {
     g.setAttribute('lc', new THREE.BufferAttribute(new Float32Array(this.l), 4));
     // round where the bend is gentle, crisp where it is sharp; big faces weigh more, so knocked-off edges look rounded
     for (let i = 0; i < N; i += 3) {
-      if (i % 9000 === 8997) yield;
+      if (i % 6000 === 0) yield;
       const a = i * 3,
         ux = pos[a + 3] - pos[a],
         uy = pos[a + 4] - pos[a + 1],
@@ -496,7 +497,7 @@ export class Build {
     }
     const out = new Float32Array(pos.length);
     for (let i = 0; i < N; i++) {
-      if (i % 9000 === 8999) yield;
+      if (i % 9000 === 0) yield;
       const q = i * 3;
       let x = nr[q],
         y = nr[q + 1],
@@ -521,6 +522,7 @@ export class Build {
       out[q + 2] = z / l;
     }
     g.setAttribute('normal', new THREE.BufferAttribute(out, 3));
+    yield;
     // the raw lists are far bigger than the finished shape: a plant that still gets a far-away twin keeps a slim copy, the rest go now
     for (const k of ['p', 'c', 'f', 'l', 'n', 'iw'])
       this[k] = this.swap ? new Float32Array(this[k]) : { length: this[k].length };

@@ -341,7 +341,8 @@ export const bell = (b, x, y, z, r, col = '#e0ae3c') => {
   });
 };
 // ---- put together. o: face, iris [dark, light], lid, rest (how far the lids hang), legs(b), torso(b), head(b), right, left: arms; idle(api, dt, T, near)
-export function makeKid(X, pos, o) {
+// a maker that stops for breath between the parts (see paced in jestkit.js)
+export function* makeKid(X, pos, o) {
   const S = stand(X, pos),
     { root } = S,
     size = o.size ?? 1,
@@ -352,11 +353,8 @@ export function makeKid(X, pos, o) {
     seed = o.seed;
   me.scale.setScalar(size);
   sight.scale.set(1, EYEH, 1);
-  const draw = (n, p, fn) => {
-    const b = new Fine(seed + n);
-    fn(b);
-    return S.show(b, p);
-  };
+  const parts = [],
+    draw = (n, p, fn) => parts.push([n, p, fn]);
   draw(0, me, o.legs);
   draw(1, hip, b => {
     o.torso(b);
@@ -463,6 +461,13 @@ export function makeKid(X, pos, o) {
     b.blob(0.03, '#fff1dc', 0, 0.016, 0.0055, [1.1, 0.24, 0.36], { vary: 0, rough: 0 });
   });
   const extra = o.extra ? o.extra({ S, hip, head, me, arms, draw }) : null;
+  for (const [n, p, fn] of parts) {
+    const b = new Fine(seed + n);
+    fn(b);
+    yield;
+    yield* S.showing(b, p);
+    yield;
+  }
   // ---- alive
   const c = S.w(0, 0, 0);
   let lx = 0,

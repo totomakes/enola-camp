@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import { Build } from './models.js';
 import { Ring, Turned } from './look.js';
-import { cloth } from './kit.js';
-import { ell, cap, chain, both, sculpt, hue, blend, sm, fleck } from './sculpt.js';
+import { cloth, clothing } from './kit.js';
+import { ell, cap, chain, both, sculpted, hue, blend, sm, fleck } from './sculpt.js';
 const TAU = Math.PI * 2,
   SKIN = '#c08a66',
   SKIN2 = '#a66d4e',
@@ -36,9 +36,9 @@ const LIPS = [
   ]
 ];
 const near = (p, q, r) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) / r;
-function face(b) {
+function* face(b) {
   const both2 = L => both(L);
-  sculpt(
+  yield* sculpted(
     b,
     [
       ell([0, 0.06, -0.03], [0.146, 0.165, 0.165], SKIN, 0.06),
@@ -100,7 +100,7 @@ function face(b) {
   );
   // painted lips, a skin of their own so that the edge is clean, with the parting drawn in between
   const mid = x => -0.1055 + (x < 0 ? 4.2 : 5.3) * x * x;
-  sculpt(
+  yield* sculpted(
     b,
     [
       chain(LIPS[0], [0.0036, 0.0066, 0.0084, 0.0076, 0.0084, 0.0066, 0.0036], '#a81f2c', 0.006),
@@ -121,6 +121,7 @@ function face(b) {
     [0.0575, -0.0875, 0.1355]
   ])
     b.blob(0.0046, '#8f5440', x, y, z, [0.7, 1.3, 0.7], { vary: 0, rough: 0 });
+  yield;
   // brows: two long carved arcs, one a little higher than the other
   b.mt = 1.15;
   for (const s of [-1, 1]) {
@@ -133,16 +134,18 @@ function face(b) {
         0.079 + 0.0165 * Math.sin(t * 2.7) - 0.016 * t * t + (s > 0 ? 0.008 * Math.sin(t * 2.6) : 0),
         0.1565 - t * t * 0.07 - t * 0.006
       ]);
+      yield;
     }
     for (let i = 0; i < 10; i++)
       b.beam(P[i], P[i + 1], 0.0068 * (1 - i * 0.075), '#33262a', { r2: 0.0068 * (1 - (i + 1) * 0.075), seg: 8 });
   }
+  yield;
   // beauty spot
   b.mt = 1;
   b.blob(0.0052, '#3a1f1c', 0.072, -0.096, 0.131, [1, 1, 0.5], { vary: 0, rough: 0 });
 }
-function turban(b) {
-  sculpt(
+function* turban(b) {
+  yield* sculpted(
     b,
     [
       ell([0, 0.17, -0.03], [0.152, 0.13, 0.16], '#b9a98a', 0.02),
@@ -180,7 +183,7 @@ function turban(b) {
   strip(0.152, -0.036, 0.163, 0.074, 4);
   strip(0.13, 0.03, 0.166, 0.07, 5);
   // the knot, wrapped once, and the loose tail falling behind one ear
-  cloth(
+  yield* clothing(
     b,
     (u, v) => {
       const a = u * TAU,
@@ -192,7 +195,8 @@ function turban(b) {
     '#ded0ad',
     { th: 0.003 }
   );
-  cloth(
+  yield;
+  yield* clothing(
     b,
     (u, v) => {
       const t = u;
@@ -207,9 +211,10 @@ function turban(b) {
     (u, v) => (u > 0.93 || v < 0.08 || v > 0.92 ? GOLD : LINEN),
     { th: 0.003 }
   );
+  yield;
 }
 // one hand, palm down, fingers towards +z and curling round something; s: -1 left, 1 right
-function hand(b, s) {
+function* hand(b, s) {
   const F = [
       [-0.032, 0.075, 0.004],
       [-0.011, 0.088, 0.008],
@@ -237,6 +242,7 @@ function hand(b, s) {
       )
     );
   });
+  yield;
   S.push(
     chain(
       [
@@ -249,7 +255,8 @@ function hand(b, s) {
       0.01
     )
   );
-  sculpt(b, S, 0.0066, {
+  yield;
+  yield* sculpted(b, S, 0.0066, {
     box: [-0.1, -0.06, -0.12, 0.1, 0.05, 0.145],
     safe: 7,
     paint: (p, n, c) => {
@@ -268,18 +275,20 @@ function hand(b, s) {
       b.blob(0.0075, i === 1 ? TEAL : '#a13b40', x * s * 1.1, y + 0.0185, 0.05, [1, 0.7, 1], { vary: 0, rough: 0 });
     }
   });
+  yield;
   b.mt = 4;
   for (const [z, r] of [
     [-0.068, 0.0305],
     [-0.079, 0.0315]
   ])
     b.add(new Ring(r, 0.004, 7, 26), GOLD, [0, 0.006, z]);
+  yield;
 }
 // M: material; gives a group whose ground is the shelf she sits on, and step(dt, T, look, talk, on)
-export function makeSeerDoll(M) {
+export function* makeSeerDoll(M) {
   const root = new THREE.Group(),
-    show = (b, p) => {
-      const m = new THREE.Mesh(b.finish().geo, M);
+    show = function* (b, p) {
+      const m = new THREE.Mesh((yield* b.finishing()).geo, M);
       m.castShadow = true;
       m.userData.always = true;
       p.add(m);
@@ -296,7 +305,7 @@ export function makeSeerDoll(M) {
     wrist = [0.205, 0.145, 0.265];
   {
     const b = new Build(9901);
-    sculpt(
+    yield* sculpted(
       b,
       [
         ell([0, 0.1, -0.12], [0.235, 0.24, 0.135], PLUM, 0.08),
@@ -317,7 +326,7 @@ export function makeSeerDoll(M) {
         paint: (p, n, c) => blend(c, hue('#8d62ac'), 0.35 * sm(0.3, 1, n.y))
       }
     );
-    sculpt(
+    yield* sculpted(
       b,
       [
         chain(
@@ -357,7 +366,7 @@ export function makeSeerDoll(M) {
       ];
     };
     b.mt = 5;
-    cloth(
+    yield* clothing(
       b,
       shawl,
       Build.lite ? 60 : 110,
@@ -373,6 +382,7 @@ export function makeSeerDoll(M) {
       },
       { th: 0.008 }
     );
+    yield;
     for (let i = 0; i < 58; i++) {
       const p = shawl((i + 0.5) / 58, 1);
       b.beam(p, [p[0] * 1.02, p[1] - 0.045 - 0.008 * (i % 2), p[2] + (p[2] > -0.1 ? 0.006 : -0.004)], 0.0042, GOLD, {
@@ -380,6 +390,7 @@ export function makeSeerDoll(M) {
         seg: 5
       });
     }
+    yield;
     // three strings of beads and a coin pendant on the breast
     for (const [r, d, c, n] of [
       [0.082, 0.02, '#a13b40', 22],
@@ -398,21 +409,23 @@ export function makeSeerDoll(M) {
           [1, 1, 1],
           { vary: 0.04, rough: 0 }
         );
+        yield;
       }
+    yield;
     b.mt = 4;
     b.cyl(0.03, 0.03, 0.008, GOLD, 0, 0.235, 0.087, [1.15, 0, 0], { seg: 28 });
     b.mt = 1;
     b.blob(0.0125, '#a13b40', 0, 0.236, 0.093, [1, 1, 0.5], { vary: 0, rough: 0 });
-    show(b, root);
+    yield* show(b, root);
   }
   // ---- head on its neck joint
   const head = grp(root, 0, 0.4, -0.08),
     inner = grp(head, 0, 0.185, 0.0);
   {
     const b = new Build(9902);
-    face(b);
+    yield* face(b);
     b.m = new THREE.Matrix4().setPosition(0, 0.022, 0);
-    turban(b);
+    yield* turban(b);
     b.m = null;
     // grey curls let out at the temples
     b.mt = 1.15;
@@ -433,9 +446,11 @@ export function makeSeerDoll(M) {
             0.112 - t * L,
             0.052 - g * 0.024 + Math.sin(a) * q + Math.sin(o) * 0.0052 * (1 - t * 0.5)
           ]);
+          yield;
         }
         b.tube(P, 0.0048, 0.0014, ['#c9c4be', '#a7a19d', '#86807e'][(i + j) % 3], { per: 2, vary: 0.06 });
       }
+    yield;
     b.mt = 4;
     for (const s of [-1, 1]) {
       b.add(new Ring(0.03, 0.0042, 7, 26), GOLD, [s * 0.158, -0.092, 0.0], [0, 0.35 * s, 0]);
@@ -445,6 +460,7 @@ export function makeSeerDoll(M) {
           seg: 7
         });
     }
+    yield;
     // the jewel where the bands cross, and three feathers behind it
     b.add(new Ring(0.029, 0.0055, 8, 30), GOLD, [0, 0.172, 0.199], [-0.22, 0, 0], [1, 1.25, 1]);
     b.mt = 1;
@@ -471,7 +487,7 @@ export function makeSeerDoll(M) {
           ];
         };
       b.mt = 5;
-      cloth(
+      yield* clothing(
         b,
         f,
         Build.lite ? 33 : 88,
@@ -492,8 +508,9 @@ export function makeSeerDoll(M) {
       );
       b.beam(f(0, 0.5), f(0.5, 0.5), 0.0034, '#efe6d0', { r2: 0.0024, seg: 6 });
       b.beam(f(0.5, 0.5), f(0.95, 0.5), 0.0024, '#efe6d0', { r2: 0.001, seg: 6 });
+      yield;
     }
-    show(b, inner);
+    yield* show(b, inner);
   }
   // ---- eyes that look, and lids that close over them
   const eyes = [],
@@ -521,7 +538,7 @@ export function makeSeerDoll(M) {
         0
       );
     b.blob(0.0034, '#ffffff', -0.007, 0.0085, ER - 0.0022, [1, 1, 0.5], { vary: 0, rough: 0 });
-    show(b, g);
+    yield* show(b, g);
     eyes.push(g);
     // upper lid: a shell of a ball with lashes on its edge
     for (const up of [1, 0]) {
@@ -550,20 +567,23 @@ export function makeSeerDoll(M) {
             '#2a1c1e',
             { r2: 0.0006, seg: 4 }
           );
+        yield;
       }
-      show(q, l);
+      yield* show(q, l);
       l.userData = { up, s };
       lids.push(l);
     }
   }
+  yield;
   // ---- hands over the ball
-  const hands = [-1, 1].map(s => {
+  const hands = [];
+  for (const s of [-1, 1]) {
     const g = grp(root, s * wrist[0], wrist[1] + 0.005, wrist[2] + 0.055),
       b = new Build(9912 + s);
-    hand(b, s);
-    show(b, g);
-    return { g, s };
-  });
+    yield* hand(b, s);
+    yield* show(b, g);
+    hands.push({ g, s });
+  }
   let lx = 0,
     hx = 0,
     bl = 1.5,

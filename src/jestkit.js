@@ -925,6 +925,22 @@ function* both(make, X, o) {
   X.scene.add(S.root);
   return api;
 }
+// makes a maker out of a generator that builds one thing in its place, without a far version:
+// make(X, pos) in one go, make.steps(X, pos) a little at a time
+export const paced = make => {
+  const steps = function* (X, p) {
+      return yield* turns(make(X, p), Build.lite || !!X.small);
+    },
+    whole = (X, p) => {
+      const g = steps(X, p);
+      let r;
+      do r = g.next();
+      while (!r.done);
+      return r.value;
+    };
+  whole.steps = steps;
+  return whole;
+};
 // makes a maker: on a phone (X.small) with fewer corners, and everywhere with a far version that comes in beyond about 45 metres.
 // make(X, o) builds it in one go, make.steps(X, o) is the same thing a little at a time
 export const light = make => {
