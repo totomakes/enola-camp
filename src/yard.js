@@ -598,7 +598,7 @@ const brick = (b, x, z, hx, hz, y0, y1, top = 1) =>
     b.box(hx * 2 + 0.16, 0.2, hz * 2 + 0.16, '#96543f', x, y1, z);
   });
 
-const hut = (name, x0, h0, awn, shut) => b => {
+const hut = (name, tilt, h0, awn, shut) => b => {
   const hx = 2.2,
     hz = 2;
   for (const [a, x, z, h] of sides4(hx, hz))
@@ -617,8 +617,32 @@ const hut = (name, x0, h0, awn, shut) => b => {
       awn,
       { th: 0.012, sway: 0.02 }
     );
-    board(b, [-0.5, 2.47, 0.2], [1.95, 2.44, 0.2], 0.42, 0.04, '#5b4334');
-    scrap(b, name, x0, 2.33, h0, { z: 0.24, step: 0.9, seed: 3 });
+  });
+  // the name stands up on the edge of the roof, on boards as wide as the word: pale letters on dark wood, to be read from across the yard
+  on(b, [0, 2.86, hz + 0.1], [-0.05, 0, tilt], () => {
+    const L = name.length * h0 * 0.92 + 0.5;
+    b.mt = 2;
+    for (const [i, y] of [0.12, 0.36, 0.6].entries())
+      board(
+        b,
+        [-L / 2 - 0.05 * i, y, 0],
+        [L / 2 + 0.07 * (1 - i), y + 0.01, 0],
+        0.235,
+        0.05,
+        ['#4a3528', '#54402f', '#463226'][i]
+      );
+    for (const e of [-1, 1]) {
+      board(b, [e * L * 0.36, -0.55, -0.055], [e * L * 0.36, 0.86, -0.055], 0.11, 0.06, '#7d6148');
+      b.beam([e * L * 0.36, 0.62, -0.09], [e * L * 0.36, -0.02, -0.62], 0.03, '#7d6148', { seg: 7 });
+    }
+    board(b, [-L / 2 - 0.12, 0.76, 0.035], [L / 2 + 0.1, 0.74, 0.035], 0.07, 0.05, awn);
+    scrap(b, name, -(name.length * h0 * 0.92 * 1.0 + 0.02) / 2, 0.36 - h0 / 2, h0, {
+      z: 0.07,
+      step: 1,
+      seed: 3,
+      wild: 0.55,
+      cols: ['#fff3d6', '#ffe2a0', '#f8ecd0']
+    });
   });
   W(b, () => {
     slab(b, -hx, hx, 0, 0.06, -hz, hz, '#6d5745');
@@ -680,10 +704,10 @@ export const YARD = {
     beds(b, 1.15, 1, 6);
     b.solid(2.35, 2.25, 2.1);
   },
-  'junk-store': hut('JUNK STORE', -0.38, 0.25, '#c79a7c'),
-  'hut-packs': hut('PACKS', -0.02, 0.33, '#5f8f7e'),
-  'hut-slings': hut('SLINGS', -0.22, 0.33, '#c8503a'),
-  'hut-shut': hut('SHUT', 0.1, 0.33, '#8f8064', 1),
+  'junk-store': hut('JUNK STORE', 0.015, 0.42, '#c79a7c'),
+  'hut-packs': hut('PACKS', -0.025, 0.48, '#5f8f7e'),
+  'hut-slings': hut('SLINGS', 0.03, 0.48, '#c8503a'),
+  'hut-shut': hut('SHUT', -0.05, 0.46, '#8f8064', 1),
   'oops-trailer': b => {
     const hx = 3,
       hz = 1.25,
@@ -857,7 +881,7 @@ export const YARD = {
           if (!a) {
             door(b, 0.9, 0, 0.85, 1.8, '#a8968a');
             win(b, -0.9, 1.35, 0.8, 0.6);
-            word(b, 'LOSE', -0.4, 0.55, 0.34, 0.025, '#2d2826', 0.03);
+            word(b, 'LOSE', -1.32, 0.5, 0.34, 0.025, '#2d2826', 0.03);
           } else if (x > 0) {
             win(b, 0.8, 1.4, 0.8, 0.8);
             poster(b, -0.5, 1.4, 0.5, 0.65, '#d9c478');

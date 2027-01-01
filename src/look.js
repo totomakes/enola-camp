@@ -696,7 +696,7 @@ export async function bakeShadows(renderer, meshes, moonDir, tell) {
     uniforms: { leaves: LOOK.leaves },
     vertexShader: `attribute vec4 lc;varying vec4 q;void main(){q=lc;mat4 m=modelMatrix;
   #ifdef USE_INSTANCING
-  m=m*instanceMatrix;
+  m=m*instanceMatrix;m[0].w=m[1].w=0.;
   #endif
   gl_Position=projectionMatrix*viewMatrix*m*vec4(position,1.);}`,
     fragmentShader: `uniform sampler2D leaves;varying vec4 q;void main(){if(q.w>9.5){float t=floor(q.w-9.5);vec2 u=clamp(q.xy,.01,.99);if(texture2D(leaves,(vec2(mod(t,4.),floor(t/4.))+vec2(u.x,1.-u.y))/4.).a<.35)discard;}gl_FragColor=vec4(1.);}`
@@ -785,7 +785,7 @@ export function bakeInto(renderer, S, meshes, moonDir) {
     uniforms: { leaves: LOOK.leaves },
     vertexShader: `attribute vec4 lc;varying vec4 q;void main(){q=lc;mat4 m=modelMatrix;
   #ifdef USE_INSTANCING
-  m=m*instanceMatrix;
+  m=m*instanceMatrix;m[0].w=m[1].w=0.;
   #endif
   gl_Position=projectionMatrix*viewMatrix*m*vec4(position,1.);}`,
     fragmentShader: `uniform sampler2D leaves;varying vec4 q;void main(){if(q.w>9.5){float t=floor(q.w-9.5);vec2 u=clamp(q.xy,.01,.99);if(texture2D(leaves,(vec2(mod(t,4.),floor(t/4.))+vec2(u.x,1.-u.y))/4.).a<.35)discard;}gl_FragColor=vec4(1.);}`

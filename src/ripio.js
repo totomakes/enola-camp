@@ -56,8 +56,8 @@ export function makeRipio(X) {
   const { scene, W, renderer, small } = X,
     group = new THREE.Group(),
     // things far off dissolve instead of being switched off; each crowd has its own distance
-    lodN = gone => litMat(false, { lod: 1, both: 1, dec: 'uniform vec3 eye;', uni: { gone } }),
-    lodF = gone => litMat(false, { lod: -1, both: 1, dec: 'uniform vec3 eye;', uni: { gone } }),
+    lodN = gone => litMat(false, { lod: 1, dec: 'uniform vec3 eye;', uni: { gone } }),
+    lodF = gone => litMat(false, { lod: -1, dec: 'uniform vec3 eye;', uni: { gone } }),
     plain = gone => litMat(false, { out: 1, dec: 'uniform vec3 eye;', uni: { gone } }),
     wide = small ? 1 : 1.35;
   group.name = 'ripio';
@@ -559,6 +559,18 @@ export function makeRipio(X) {
       if (i % 400 === 399) await rest();
     }
     await step(0.78);
+    // the plants' own surfaces are made ready here, so the first look at them costs nothing
+    {
+      const warm = new THREE.Group(),
+        met = new Set();
+      for (const k in pl) {
+        const m = W.made[k];
+        if (!m || !m.g.geo || !m.comes || W.thin[k] || met.has(m.kin)) continue;
+        met.add(m.kin);
+        warm.add(new THREE.InstancedMesh(m.g.geo, m.comes(U.gone), 1));
+      }
+      if (warm.children.length) await X.compile(warm);
+    }
     const cols = [];
     for (const k in pl) {
       const m = W.made[k],
@@ -567,7 +579,7 @@ export function makeRipio(X) {
       crowd(
         m.g.geo,
         thin || null,
-        thin ? [u => W.leafOut(1, u), u => W.leafOut(-1, u)] : [m.look || plain],
+        thin ? [u => W.leafOut(1, u), u => W.leafOut(-1, u)] : [m.comes || plain],
         pl[k],
         /pine|spruce|oak|birch/.test(k) ? 125 : /flora-(grass|clover)/.test(k) ? 42 : 70,
         !/^flora/.test(k)
