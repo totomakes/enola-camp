@@ -1,8 +1,8 @@
 // The ways through Enola. Worn, pale earth from where you wake to the van, the tents, the fire, the tower, and out of every side of the camp: if it is pale, you can walk on it. Where the swamp comes up, the way is banked so your feet stay dry.
 import { WAYJ } from './jestmap.js';
 import * as THREE from 'three';
-import { on, board, rope, stormLamp, WOODS } from './kit.js';
-import { word } from './letters.js';
+import { on, board, rope, stormLamp, plate, brush, WOODS } from './kit.js';
+import { write } from './letters.js';
 const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
   sm = (a, b, v) => {
     v = cl((v - a) / (b - a));
@@ -322,17 +322,46 @@ function fingerPost(b, arms, turn = 0) {
   b.cyl(0.03, 0.088, 0.1, '#94796a', -0.04, 2.8, 0, [0, 0, 0], { seg: 12, vary: 0.1 });
   arms.forEach(([text, a, col], i) =>
     on(b, [0, 2.45 - i * 0.44, 0], [0, a - turn, (i % 2 ? 1 : -1) * 0.03], () => {
-      const L = 0.3 + text.length * 0.2;
-      // turned to the side you come from, so that the word never reads backwards
+      // everything that is written stands clear of the post, which would hide a letter from behind
+      const L = 0.42 + text.length * 0.2;
       b.mt = 2;
-      board(b, [-0.3, 0, 0.11], [L, 0, 0.11], 0.33, 0.045, WOODS[i % WOODS.length], { vary: 0.14 });
+      board(b, [-0.24, 0, 0.11], [L, 0, 0.11], 0.33, 0.045, WOODS[i % WOODS.length], { vary: 0.14 });
       b.mt = 7;
-      board(b, [L - 0.02, 0, 0.11], [L + 0.24, 0, 0.11], 0.17, 0.045, col, { vary: 0.08 });
-      // painted thick on both sides, so that it reads from wherever you come
+      plate(
+        b,
+        [
+          [L - 0.02, -0.1],
+          [L + 0.11, -0.1],
+          [L + 0.25, 0],
+          [L + 0.11, 0.1],
+          [L - 0.02, 0.1]
+        ],
+        0.0875,
+        0.1325,
+        col,
+        { vary: 0.08 }
+      );
+      // painted on both sides, so that it reads from wherever you come
+      b.mt = 1;
       for (const q of [1, -1])
-        on(b, [0, 0, 0.11], [0, q > 0 ? 0 : Math.PI, 0], () =>
-          word(b, text, q * (L / 2 - 0.1) - text.length * 0.094, -0.1, 0.2, 0.021, '#fff3d6', 0.03)
-        );
+        on(b, [0, 0, 0.11], [0, q > 0 ? 0 : Math.PI, 0], () => {
+          for (const [x, y, l] of [
+            [0.1, 0.13, 0.5],
+            [L * 0.6, -0.135, 0.4],
+            [L * 0.8, 0.125, 0.25]
+          ])
+            brush(
+              b,
+              [
+                [q * (x - l / 2), y],
+                [q * (x + l / 2), y + 0.008]
+              ],
+              0.004,
+              '#3d332c',
+              0.028
+            );
+          write(b, text, q * (0.1 + L / 2), -0.1, 0.2, 0.021, '#fff3d6', 0.031, { mid: 1 });
+        });
       b.mt = 4;
       for (const x of [-0.06, 0.06])
         b.cyl(0.014, 0.014, 0.02, '#3d3a38', x, 0.06, 0.14, [Math.PI / 2, 0, 0], { seg: 6 });

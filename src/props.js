@@ -23,6 +23,7 @@ import {
   plate,
   paint,
   blot,
+  brush,
   drips,
   tuftOf,
   moss,
@@ -47,6 +48,7 @@ import {
   flower5,
   crack
 } from './kit.js';
+import { write } from './letters.js';
 const R90 = Math.PI / 2,
   PINKS = ['#ee6fb4', '#e2559f', '#f59ccb'];
 
@@ -570,7 +572,7 @@ const basketPost = b => {
   }
   b.post(0.18, 3.2, 0.5);
 };
-const arrowBoard = (b, y, l, h, dir, tilt, c, z = 0.15) =>
+const arrowBoard = (b, y, l, h, dir, tilt, c, text, z = 0.15) =>
   on(b, [0, y, z], [0, 0, tilt], () => {
     const e = h / 2,
       x0 = -l * 0.42,
@@ -586,19 +588,38 @@ const arrowBoard = (b, y, l, h, dir, tilt, c, z = 0.15) =>
         [x1 - 0.22, -e]
       ].map(q => [q[0] * dir, q[1]]);
     plate(b, dir > 0 ? p : p.reverse(), -0.04, 0.04, c, { bevel: 0.015 });
-    ink(b, 0, () => {
-      for (const f of [-1, 1]) {
-        for (let i = 0; i < 4; i++)
-          b.box(rr(b, 0.2, 0.6), 0.014, 0.01, INK, dir * rr(b, -0.2, 0.4) * l, rr(b, -e * 0.7, e * 0.7), f * 0.045);
-        b.cyl(0.03, 0.03, 0.02, '#3a3634', 0, 0.05, f * 0.045, [R90, 0, 0], { seg: 6 });
-      }
-    });
+    // split along the grain on both sides
+    for (const f of [0, 1])
+      on(b, [0, 0, 0], f * Math.PI, () => {
+        const d = f ? -dir : dir;
+        made(b, 1, () => {
+          for (let i = 0; i < 5; i++) {
+            const x = d * rr(b, -0.3, 0.3) * l,
+              y = rr(b, -e * 0.85, e * 0.85),
+              w = rr(b, 0.08, 0.22);
+            brush(
+              b,
+              [
+                [x - w, y],
+                [x, y + rr(b, -0.012, 0.012)],
+                [x + w, y]
+              ],
+              0.005,
+              '#463a31',
+              0.0455
+            );
+          }
+          // the post would stand in front of it on the other side
+          if (!f) write(b, text, d * l * 0.05, -h * 0.25, h * 0.5, 0.02, '#f3e6c4', 0.049, { mid: 1 });
+        });
+        for (const y of [0.13, -0.13]) blot(b, 0, y, 0.022, 0.022, '#4a4440', 0.052, { sides: 7 });
+      });
   });
 const signPost = b => {
   b.beam([0.05, -0.4, 0], [-0.05, 2.75, 0], 0.12, TRUNK, { r2: 0.1, seg: 7 });
-  arrowBoard(b, 2.35, 1.35, 0.36, -1, -0.14, '#8a7059');
-  arrowBoard(b, 1.92, 1.4, 0.34, 1, 0.06, '#7a6250');
-  arrowBoard(b, 1.5, 1.35, 0.33, 1, -0.32, '#8a7059');
+  arrowBoard(b, 2.35, 1.35, 0.36, -1, -0.14, '#a5866a', 'TOWER');
+  arrowBoard(b, 1.92, 1.4, 0.34, 1, 0.06, '#94785f', 'VAN');
+  arrowBoard(b, 1.5, 1.35, 0.33, 1, -0.32, '#a5866a', 'BRIDGE');
   tuftOf(b, 0, 0, 0.1, 9, 0.35);
   b.post(0.2, 2.7);
 };
@@ -627,18 +648,64 @@ const signPink = b => {
       '#ee62b0',
       { bevel: 0.02, vary: 0.03 }
     );
-    ink(b, 0, () => {
-      for (const [x, y, l] of [
-        [-0.6, 0.3, 0.7],
-        [0.5, 0.25, 0.6],
-        [-0.3, 0.02, 0.5],
-        [0.6, -0.02, 0.5],
-        [-0.7, -0.22, 0.5],
-        [0.3, -0.28, 0.8]
-      ])
-        for (const f of [-1, 1]) b.box(l, 0.014, 0.01, '#a93a7a', x, y, f * 0.053, [0, 0, (b.R() - 0.5) * 0.05]);
-    });
-    for (const y of [0.3, -0.25]) b.cyl(0.055, 0.055, 0.06, '#cbb8b0', 0, y, 0.05, [R90, 0, 0], { seg: 8 });
+    for (const f of [0, 1])
+      on(b, [0, 0, 0], f * Math.PI, () => {
+        const d = f ? -1 : 1;
+        made(b, 1, () => {
+          // three planks, and the gaps between them
+          for (const [y, x0, x1] of [
+            [0.165, -1.01, 1.0],
+            [-0.17, -1.0, 1.04]
+          ])
+            brush(
+              b,
+              Array.from({ length: 5 }, (_, i) => [d * (x0 + ((x1 - x0) * i) / 4), y + (i % 2 ? 0.006 : -0.004)]),
+              0.009,
+              '#8e2f66',
+              0.053
+            );
+          for (const [x, y, l] of [
+            [-0.75, 0.37, 0.3],
+            [0.72, 0.3, 0.26],
+            [-0.8, -0.3, 0.2],
+            [0.7, -0.34, 0.3]
+          ])
+            brush(
+              b,
+              [
+                [d * (x - l / 2), y],
+                [d * (x + l / 2), y + 0.01]
+              ],
+              0.005,
+              '#a93a7a',
+              0.053
+            );
+          // the name of the place, with its shadow
+          if (f) return;
+          for (const [o, c, z] of [
+            [0.02, '#8e2f66', 0.056],
+            [0, '#fff3d6', 0.06]
+          ]) {
+            write(b, 'CAMP', -0.42 * d + o, 0.2 - o, 0.19, 0.02, c, z, { mid: 1 });
+            write(b, 'ENOLA', 0.03 + o, -0.33 - o, 0.37, 0.036, c, z, { mid: 1 });
+          }
+        });
+        if (f) return;
+        // a flower, like on the crates
+        for (let i = 0; i < 5; i++)
+          blot(
+            b,
+            0.52 * d + Math.cos(i * 1.257 + 0.3) * 0.085,
+            0.29 + Math.sin(i * 1.257 + 0.3) * 0.085,
+            0.062,
+            0.062,
+            '#4fb7b0',
+            0.056 + i * 0.0006,
+            { sides: 9 }
+          );
+        blot(b, 0.52 * d, 0.29, 0.05, 0.05, '#f6c33c', 0.061, { sides: 8 });
+        for (const y of [0.42, -0.4]) blot(b, 0, y, 0.03, 0.03, '#5d4450', 0.0625, { sides: 7 });
+      });
   });
   tuftOf(b, 0, 0, 0.1, 8, 0.35);
   b.post(0.25, 2.6);
