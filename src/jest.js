@@ -5,7 +5,7 @@ import { rng } from './models.js';
 import { areaKit, cutSheet } from './areakit.js';
 import { letGo, U } from './world.js';
 import { shadowSet, wearShadows } from './look.js';
-import { JESTYARD } from './jestyard.js';
+import { JESTYARD, LEAN } from './jestyard.js';
 import { DROPPED } from './jestbits.js';
 import { fortGround, outside } from './fortmap.js';
 import {
@@ -69,7 +69,34 @@ const ROOMY = {
   'jest-kat-shack': [2.1, 1.9, 0.2],
   'jest-patch-hut': [1.8, 1.9, 0.3],
   'jest-bed-sand': [1.15, 1, -0.1],
-  'jest-bed-teal': [1.15, 1, -0.1]
+  'jest-bed-teal': [1.15, 1, -0.1],
+  // these only want their own floor: middle to side, middle to front, where the middle is, and how far tall plants stay off
+  'jest-covered-wagon': [1.95, 1.05, 0, 0.5],
+  'jest-wagon': [1.9, 1.15, 0, 0.5],
+  'jest-kettle-cart': [1.05, 0.7, 0, 0.5],
+  'jest-water-trailer': [1.9, 0.95, 0, 0.4],
+  'jest-cage': [1.5, 1, 0, 0.5],
+  'jest-organ': [1.2, 0.75, 0, 0.9],
+  'jest-jar-trolley': [0.8, 0.5, 0, 0.5],
+  'jest-vending-red': [0.6, 0.5, 0.1, 0.9],
+  'jest-vending-teal': [0.6, 0.5, 0.1, 0.9],
+  van: [2.5, 1.15, 0, 0.5],
+  'jest-boat-swing': [1.9, 1.2, 0, 0.9],
+  'jest-lone-horse': [0.85, 0.85, 0, 0.5],
+  'jest-dice-sign': [1.3, 0.8, 0.45, 1],
+  'jest-juggler': [1.25, 0.95, 0.1, 0.5],
+  'jest-washing': [1.7, 0.2, 0, 0.5],
+  'jest-mask-rack': [1.3, 0.25, 0, 1],
+  'jest-mask-totem': [0.45, 0.45, 0, 1],
+  'jest-scarecrow': [0.5, 0.45, 0, 1],
+  'jest-canes': [0.45, 0.45, 0, 0.5],
+  'jest-flag': [0.35, 0.35, 0.05, 0.5],
+  'jest-mushroom': [0.45, 0.45, 0, 0.9],
+  'jest-planter': [1.35, 0.75, 0, 0.4],
+  'jest-log-bench': [1.15, 0.65, 0, 0.9],
+  'jest-smile-seat': [0.85, 0.75, 0, 0.9],
+  'jest-duck-rail': [1.8, 0.15, 0, 0.7],
+  'jest-screen': [2.3, 0.2, 0, 0.4]
 };
 export function makeJest(X) {
   const { scene, W, renderer, small, me } = X,
@@ -179,7 +206,12 @@ export function makeJest(X) {
           JEST.things.some(
             t =>
               Math.hypot(t[1] - x, t[2] - z) <
-              r + (ROOMY[t[0]] ? 3.2 : /stalls|stage|contain|car|van|truck/.test(t[0]) ? 4 : 1.2)
+              r +
+                (ROOMY[t[0]] && !ROOMY[t[0]][3]
+                  ? 3.2
+                  : /stalls|stage|contain|car|van|truck|wagon|trailer|swing|screen/.test(t[0])
+                    ? 4
+                    : 1.2)
           ) ||
           Object.entries(KEY).some(
             ([k, o]) =>
@@ -342,7 +374,10 @@ export function makeJest(X) {
     // ---- everything people built and dragged here
     const ks = Object.keys(by);
     for (const [i, k] of ks.entries()) {
-      things(k, by[k], { to: /stage|tent|pavilion|bridge|swing|line/.test(k) ? 110 : /bit/.test(k) ? 34 : 80 });
+      things(k, by[k], {
+        to: /stage|tent|pavilion|bridge|swing|line/.test(k) ? 110 : /bit/.test(k) ? 34 : 80,
+        most: LEAN.has(k) ? 2600 : undefined
+      });
       await step(0.24 + (0.36 * (i + 1)) / ks.length);
     }
     await X.furnish?.({ group, stand, step, shape, walls, cast, things, heights, spare, rest, lights, pool });
@@ -386,13 +421,14 @@ export function makeJest(X) {
       homes = stand.filter(o => ROOMY[o.k]),
       free = (x, z, big) =>
         homes.every(o => {
-          const [hx, hz, oz = 0] = ROOMY[o.k],
+          const [hx, hz, oz = 0, off = 6.5] = ROOMY[o.k],
+            by = Math.min(1.6, off),
             c = Math.cos(o.a || 0),
             s = Math.sin(o.a || 0),
             u = (x - o.x) * c - (z - o.z) * s,
             v = (x - o.x) * s + (z - o.z) * c - oz;
           return big
-            ? Math.abs(u) > hx + 1.6 || v < -hz - 1.6 || v > hz + 6.5
+            ? Math.abs(u) > hx + by || v < -hz - by || v > hz + off
             : Math.abs(u) > hx || Math.abs(v) > hz || (/tent/.test(o.k) && Math.hypot(u / hx, v / hz) > 1.12);
         }),
       grow = (k, x, z, s = 1) => {
