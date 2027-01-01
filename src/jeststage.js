@@ -1,7 +1,6 @@
 // Jesterday's stage: a raised deck of worn boards with a hole in it, a frame of lashed poles behind, and what is left of the red curtain.
 // The front looks along +z. You walk up two steps at the left and can stand on the boards.
 import * as THREE from 'three';
-import { Build } from './models.js';
 import { moss, plate, rope, tuftOf } from './kit.js';
 import { corr } from './yard.js';
 import { at, board, lash } from './trim.js';
@@ -19,7 +18,7 @@ const { PI, TAU, GOLD, CORD, fray } = J,
   TOP = 4.35;
 // the curtain: folds that hang from rings, and tears that go up from the floor. x0..x1 along the pole
 const REDS = ['#8f403c', '#984742', '#a5524a', '#7a3433'];
-function curtain(b) {
+function* curtain(b) {
   const X0 = -2.45,
     X1 = 2.45,
     z = ZB + 0.16,
@@ -34,7 +33,9 @@ function curtain(b) {
       [1.72, 2.45, 1, 0.13, 6]
     ],
     fold = (x, v) => 0.1 * Math.sin(x * 13.5 + 0.5 * Math.sin(v * 3)) + 0.045 * Math.sin(x * 29 + v * 2.2);
+  yield;
   for (const [a, c, h, tear, k] of P) {
+    yield;
     const f = (u, v) => {
       // the edges of a length have frayed away further down
       const w = v ** 1.6,
@@ -45,6 +46,7 @@ function curtain(b) {
       return [x, TOP - 0.2 - v * len * end, z + fold(x, v) * (0.35 + 0.65 * v) + 0.05 * v * Math.sin(k * 2)];
     };
     b.mt = 5;
+    yield;
     cloth(
       b,
       (u, v) => f(1 - u, v),
@@ -62,7 +64,9 @@ function curtain(b) {
     if (k === 5) J.mend(b, (u, v) => f(1 - u, v), 0.5, 0.56, 0.45, 0.11, '#c98a4a', 1, 1);
   }
   // swags over the top: four loops gathered up between knots, gold braid along their hem
+  yield;
   for (let s = 0; s < 4; s++) {
+    yield;
     const a = X0 + ((X1 - X0) * s) / 4,
       c = X0 + ((X1 - X0) * (s + 1)) / 4,
       drop = [0.62, 0.72, 0.5, 0.66][s],
@@ -76,6 +80,7 @@ function curtain(b) {
         ];
       };
     b.mt = 5;
+    yield;
     cloth(
       b,
       (u, v) => f(1 - u, v),
@@ -87,6 +92,7 @@ function curtain(b) {
     );
     const E = Array.from({ length: 15 }, (_, i) => f(i / 14, 1));
     b.tube(E, 0.022, 0.022, GOLD, { per: 2 });
+    yield;
     for (let i = 1; i < 14; i++)
       if ((i * 3 + s) % 7)
         b.beam(
@@ -97,10 +103,13 @@ function curtain(b) {
           { r2: 0.018, seg: 6, sway: 0.03 }
         );
   }
+  yield;
   for (let s = 0; s <= 4; s++) {
+    yield;
     const x = X0 + ((X1 - X0) * s) / 4;
     b.mt = 5;
     b.blob(0.1, REDS[1], x, TOP - 0.1, ZB + 0.36, [0.9, 1.1, 0.8], { rough: 0.1 });
+    yield;
     cloth(
       b,
       (u, v) => [
@@ -117,6 +126,7 @@ function curtain(b) {
   }
   // wooden rings on the pole
   b.mt = 2;
+  yield;
   for (let i = 0; i < 17; i++)
     b.add(
       new Ring(0.085, 0.013, 6, 18),
@@ -125,7 +135,7 @@ function curtain(b) {
       [0, PI / 2 + 0.2 * Math.sin(i * 3), 0]
     );
 }
-function deck(b) {
+function* deck(b) {
   // joists and the posts they lie on; the grass has come up between them
   for (const z of [ZB + 0.12, -0.45, 0.85, ZF - 0.12])
     at(b, 0, Y - 0.055, z, 0, () => board(b, HX * 2 - 0.08, 0.12, 0.16, '#6b4a2e', { split: 0.3, nails: 0 }));
@@ -137,7 +147,9 @@ function deck(b) {
   // the boards run from front to back; the ones over the hole stop where they broke
   const n = 26,
     w = (HX * 2) / n;
+  yield;
   for (let i = 0; i < n; i++) {
+    yield;
     const x = -HX + (i + 0.5) * w,
       c = DECK[(i * 7 + 2) % 5],
       e0 = ZB - 0.03 + 0.03 * Math.sin(i * 5.1),
@@ -179,6 +191,7 @@ function deck(b) {
   // one came loose and lies across
   at(b, -1.25, Y + 0.05, 1.0, 0.35, () => board(b, 1.5, 0.19, 0.045, '#b08d62', { split: 1 }));
   // a bit of tin nailed over an older hole
+  yield;
   at(b, 1.95, Y + 0.022, 1.05, 0.25, () => {
     const g = b.m;
     b.m = g.clone().multiply(new THREE.Matrix4().makeRotationX(-PI / 2));
@@ -186,6 +199,7 @@ function deck(b) {
     corr(b, -0.42, 0.42, -0.3, 0.3, ['#8fa0a6'], { sheet: 0.84, pitch: 0.12, deep: 0.02 });
     b.m = g;
   });
+  yield;
   for (const [x, z] of [
     [1.6, 0.82],
     [2.3, 0.9],
@@ -196,10 +210,13 @@ function deck(b) {
     b.blob(0.022, '#6b4632', x, Y + 0.045, z, [1, 0.5, 1], { rough: 0 });
   }
   // front and sides: a skirt of short boards with gaps you can look through
+  yield;
   for (let i = 0; i < 19; i++) {
+    yield;
     if ([4, 11, 12, 16].includes(i)) continue;
     const x = -HX + 0.15 + (i * (HX * 2 - 0.3)) / 18,
       h = 0.6 + 0.07 * Math.sin(i * 4);
+    yield;
     at(b, x, Y - 0.1 - h / 2, ZF - 0.03, 0, () => {
       const g = b.m;
       b.m = g
@@ -214,6 +231,7 @@ function deck(b) {
     });
   }
   // two steps at the left: a crate and a shorter one before it
+  yield;
   for (const [z, h, d] of [[ZF + 0.3, 0.5, 0.5]])
     at(b, -2.05, 0, z, 0.04, () => {
       for (const x of [-0.48, 0.48]) {
@@ -230,8 +248,9 @@ function deck(b) {
       });
     });
 }
-function frame(b) {
+function* frame(b) {
   for (const x of [-HX + 0.2, HX - 0.2]) {
+    yield;
     J.trunk(b, [x, -0.3, ZB], [x + 0.02, TOP + 0.42, ZB], 0.115, { k: x, stubs: 3, bend: 0.006 });
     J.wound(b, x + 0.01, TOP - 0.13, TOP + 0.1, ZB, 0.104, 0.021);
     lash(b, x, TOP, ZB + 0.05, 0.13, 0.13, 4);
@@ -260,7 +279,7 @@ function frame(b) {
 }
 // footlights made of tins, a stool, and a trunk that never got unpacked
 const TINS = [-2.2, -1.3, -0.35, 0.6, 1.5, 2.3];
-function props(b) {
+function* props(b) {
   TINS.forEach((x, i) => {
     at(b, x, Y + 0.01, ZF - 0.13, 0.1 * Math.sin(i * 4), () => {
       b.mt = 4;
@@ -295,6 +314,7 @@ function props(b) {
   b.mt = 1;
   rope(b, [TINS[0], Y + 0.02, ZF - 0.22], [TINS[5], Y + 0.02, ZF - 0.22], 0, 0.011, '#2b2a2d', 10);
   // the stool under the spot where everybody forgot their lines
+  yield;
   at(b, -0.75, Y, -0.35, 0.4, () => {
     b.mt = 7;
     b.cyl(0.24, 0.235, 0.05, '#c0533f', 0, 0.55, 0, [0, 0, 0], { seg: 32 });
@@ -331,6 +351,7 @@ function props(b) {
     }
   });
   // the trunk: arched lid, straps, a stocking caught in it
+  yield;
   at(b, -2.15, Y, -0.85, 0.5, () => {
     const w = 0.42,
       d = 0.27,
@@ -410,6 +431,7 @@ function props(b) {
       { th: 0.008 }
     );
   });
+  yield;
   for (const [x, z, r, k] of [
     [-HX + 0.05, ZF + 0.1, 0.34, 1],
     [HX - 0.2, ZF + 0.12, 0.42, 2],
@@ -419,6 +441,7 @@ function props(b) {
     [-HX, ZB - 0.1, 0.4, 6]
   ])
     J.overgrown(b, x, z, r, k);
+  yield;
   for (const [x, z, r] of [
     [HX - 0.35, ZF - 0.55, 0.28],
     [-HX + 0.3, -1.3, 0.24],
@@ -441,24 +464,26 @@ const mul = (b, m) => {
     fn();
     b.m = g;
   };
-function stage(X, o) {
+function* stage(X, o) {
   const S = J.stand(X, o),
     lamps = TINS.map(x => [x, Y + 0.11, ZF - 0.13]);
+  yield;
   for (const [seed, fn] of [
     [9941, deck],
     [9942, frame],
     [9943, curtain],
     [9944, props]
   ]) {
-    const b = new Build(seed);
-    fn(b);
+    yield;
+    const b = J.build(seed);
+    yield* fn(b);
     if (fn === frame)
       lamps.push(
         ...J.bulbs(b, [-HX + 0.25, TOP + 0.02, ZB + 0.5], [HX - 0.25, TOP + 0.02, ZB + 0.5], 0.16, 11, {
           cols: ['#ffdf9a', '#ff9a8a', '#ffe9b8', '#9fd8d0']
         })
       );
-    S.show(b);
+    yield* S.show(b);
   }
   const wl = lamps.map(p => S.w(...p));
   let on = 0,

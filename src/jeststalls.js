@@ -90,7 +90,8 @@ const apple = (b, x, y, z, r, col) => {
   loaf = (b, x, y, z, s, a) =>
     at(b, x, y, z, a, () => {
       b.mt = 3;
-      b.blob(0.1 * s, '#b9793f', 0, 0.06 * s, 0, [1.9, 0.72, 1], { rough: 0.05 });
+      // not a blob: those turn any way they like, and a loaf lies along its cuts
+      b.add(new THREE.IcosahedronGeometry(0.1 * s, 2), '#b9793f', [0, 0.06 * s, 0], [0, 0, 0], [1.9, 0.72, 1]);
       for (const q of [-0.09, 0, 0.09])
         b.beam([(q - 0.02) * s, 0.128 * s, -0.045 * s], [(q + 0.02) * s, 0.128 * s, 0.045 * s], 0.01 * s, '#e3bd85', {
           seg: 7
@@ -435,9 +436,9 @@ const apple = (b, x, y, z, r, col) => {
       );
     });
 // ---------------------------------------------------------------- the ticket booth
-function ticketBooth(X, o) {
+function* ticketBooth(X, o) {
   const S = J.stand(X, o),
-    b = new Build(9931),
+    b = J.build(9931),
     W = 0.74,
     H = 2.25,
     BARN = ['#a8343a', '#b23e40', '#9a2d35', '#a8383c'],
@@ -457,6 +458,7 @@ function ticketBooth(X, o) {
   // it stands on a skirt of boards, two to a side, and a floor
   for (let i = 0; i < 8; i++)
     at(b, 0, 0.14, (i - 3.5) * 0.2, 0, () => board(b, W * 2 + 0.16, 0.19, 0.04, WOOD[(i * 3) % 4], { split: 0.3 }));
+  yield;
   for (let s = 0; s < 4; s++)
     at(b, 0, 0, 0, (s * PI) / 2, () => {
       for (const [y, h] of [
@@ -469,6 +471,7 @@ function ticketBooth(X, o) {
       b.mt = 3;
       b.blob(0.13, '#8d8a82', W * 0.9, -0.03, W * 0.98, [1.1, 0.7, 1], { rough: 0.12 });
     });
+  yield;
   for (const x of [-1, 1])
     for (const z of [-1, 1]) {
       b.mt = 7;
@@ -496,6 +499,7 @@ function ticketBooth(X, o) {
   plate(b, arch(0.41, 1.12, 1.58), W - 0.03, W + 0.014, GILT, { bevel: 0.008, holes: [[...win].reverse()] });
   frame(-0.44, 0.44, 0.34, 0.86, W - 0.03, 0.05, F);
   // ply over the window; the top half still holds
+  yield;
   panel(
     b,
     [...jag(b, -0.37, 1.4, 0.37, 1.33, 9, 0.06), [0.37, 1.62], ...arch(0.37, 1.6, 1.6).slice(2)],
@@ -505,6 +509,7 @@ function ticketBooth(X, o) {
     2,
     0.003
   );
+  yield;
   for (const [x, y] of [
     [-0.31, 1.5],
     [0.31, 1.47],
@@ -518,6 +523,7 @@ function ticketBooth(X, o) {
   for (const x of [-0.147, 0.147]) panel(b, box(x - 0.014, x + 0.014, 0.34, 0.86), W - 0.055, 0.03, F, 7, 0.004);
   panel(b, box(-0.44, 0.44, 0.587, 0.615), W - 0.055, 0.03, F, 7, 0.004);
   b.mt = 1;
+  yield;
   for (const [x, y, t] of [
     [-0.433, 0.34, 0],
     [-0.133, 0.34, 1],
@@ -525,6 +531,7 @@ function ticketBooth(X, o) {
     [-0.433, 0.615, 3],
     [0.16, 0.34, 1]
   ]) {
+    yield;
     const w = 0.274,
       h = 0.245,
       P = [
@@ -559,6 +566,7 @@ function ticketBooth(X, o) {
           [0, h]
         ]
       ][t];
+    yield;
     plate(
       b,
       P.map(q => [q[0] + x, q[1] + y]),
@@ -570,6 +578,7 @@ function ticketBooth(X, o) {
   }
   // the counter on its two brackets, worn round by elbows
   b.mt = 2;
+  yield;
   at(b, 0, 1.13, W + 0.1, 0, () =>
     slabOf(
       b,
@@ -586,6 +595,7 @@ function ticketBooth(X, o) {
       { bevel: 0.014 }
     )
   );
+  yield;
   for (const x of [-0.3, 0.3])
     at(b, x, 1.08, W - 0.02, -PI / 2, () =>
       panel(
@@ -604,6 +614,7 @@ function ticketBooth(X, o) {
       )
     );
   // one roll of tickets left, and the bell
+  yield;
   at(b, 0.17, 1.13, W + 0.08, 0.5, () => {
     b.mt = 2;
     b.cyl(0.07, 0.075, 0.016, '#5f4029', 0, 0.008, 0, [0, 0, 0], { seg: 24 });
@@ -628,6 +639,7 @@ function ticketBooth(X, o) {
       { th: 0.002 }
     );
   });
+  yield;
   at(b, -0.24, 1.13, W + 0.11, 0, () => {
     b.mt = 4;
     b.cyl(0.05, 0.055, 0.012, '#4a4746', 0, 0.006, 0, [0, 0, 0], { seg: 22 });
@@ -650,6 +662,7 @@ function ticketBooth(X, o) {
   });
   // inside: dark sacking on the walls, and a stool
   b.mt = 5;
+  yield;
   cloth(
     b,
     (u, v) => {
@@ -674,6 +687,7 @@ function ticketBooth(X, o) {
   b.mt = 2;
   b.mt = 2;
   b.cyl(0.17, 0.17, 0.04, '#8a5f38', 0.05, 0.72, -0.15, [0, 0, 0], { seg: 24 });
+  yield;
   for (let i = 0; i < 3; i++)
     b.beam(
       [0.05 + Math.cos(i * 2.1) * 0.08, 0.71, -0.15 + Math.sin(i * 2.1) * 0.08],
@@ -683,6 +697,7 @@ function ticketBooth(X, o) {
       { seg: 9 }
     );
   // the three closed sides: boards, battens, and a framed panel nailed shut
+  yield;
   [PI / 2, PI, -PI / 2].forEach((a, i) =>
     at(b, 0, 0, 0, a, () => {
       up(b, -W + 0.1, W - 0.1, 0.13, H + 0.05, W - 0.085, BARN, i);
@@ -714,6 +729,7 @@ function ticketBooth(X, o) {
       ];
     };
   b.mt = 7;
+  yield;
   cloth(
     b,
     vault,
@@ -728,6 +744,7 @@ function ticketBooth(X, o) {
     { th: 0.018, under: '#5a2026' }
   );
   at(b, 0, H + 0.06, 0, 0, () => slabOf(b, box(-A, A, -A, A), 0.05, '#e8dcc2', { bevel: 0.012 }));
+  yield;
   for (let s = 0; s < 4; s++)
     at(b, 0, 0, 0, (s * PI) / 2, () => {
       for (let i = 0; i < 7; i++) {
@@ -748,6 +765,7 @@ function ticketBooth(X, o) {
       }
     });
   b.mt = 7;
+  yield;
   turned(
     b,
     [
@@ -766,6 +784,7 @@ function ticketBooth(X, o) {
     26
   );
   // the board over the window, hung a little crooked
+  yield;
   on(b, [0.02, H + 0.3, A + 0.03], [-0.1, 0, 0.045], () => {
     on90h(b, () => board(b, 1.46, 0.4, 0.04, '#a98a63', { split: 0.7 }));
     b.mt = 7;
@@ -783,6 +802,7 @@ function ticketBooth(X, o) {
     [W + 0.06, 2.62, -0.2]
   ];
   vineOn(b, V, 0.022);
+  yield;
   vineOn(
     b,
     [
@@ -794,6 +814,7 @@ function ticketBooth(X, o) {
     ],
     0.018
   );
+  yield;
   for (const [x, z, r] of [
     [-W - 0.1, 0.5, 0.2],
     [W + 0.05, 0.62, 0.17],
@@ -805,7 +826,7 @@ function ticketBooth(X, o) {
   }
   const L = J.bulbs(b, [-A + 0.05, H - 0.02, A + 0.06], [A - 0.05, H - 0.02, A + 0.06], 0.13, 7),
     lamps = L.map(p => S.w(...p));
-  S.show(b);
+  yield* S.show(b);
   return lit(S, o, lamps, {
     solid: { x: o.x, z: o.z, hx: W + 0.07, hz: W + 0.07, a: o.a || 0, y0: o.y - 1, y1: o.y + H + 0.7 },
     half: [0.95, 1.05],
@@ -837,15 +858,16 @@ const lit = (S, o, lamps, r, col) => {
   };
 };
 // ---------------------------------------------------------------- the row of three
-function market(X, o) {
+function* market(X, o) {
   const S = J.stand(X, o),
-    b = new Build(9932),
+    b = J.build(9932),
     PX = [-5.1, -1.7, 1.7, 5.1],
     ZF = 1.3,
     ZB = -1.25,
     TOP = [0, 0.18, 0.06, 0.24],
     PEAK = [1.3, 1.5, 1.35],
     lamps = [];
+  yield;
   PX.forEach((x, i) => {
     for (const [z, h] of [
       [ZF, 2.42],
@@ -863,6 +885,7 @@ function market(X, o) {
     b.mt = 2;
     b.beam([x, 2.36 + TOP[i], ZF + 0.16], [x, 2.6 + TOP[i], ZB - 0.16], 0.04, '#7d5a3c', { seg: 12 });
   });
+  yield;
   for (const [z, h] of [
     [ZF, 2.38],
     [ZB, 2.6]
@@ -882,7 +905,9 @@ function market(X, o) {
     ['#4f86ad', '#d9705c', '#7a6fa6', '#3f9a97', '#e49a82', '#5b7fbb'],
     ['#7fa35c', '#d9b94e', '#5f8f6a', '#cfc06a', '#9cb56a', '#e0a04a']
   ];
+  yield;
   for (let s = 0; s < 3; s++) {
+    yield;
     const x0 = PX[s],
       x1 = PX[s + 1],
       cz = -0.3,
@@ -919,6 +944,7 @@ function market(X, o) {
       },
       colr = (u, v) => wear(hue(Math.min(NX - 1, Math.floor(u * NX)), Math.min(NZ - 1, Math.floor(v * NZ))), u, v);
     b.mt = 5;
+    yield;
     cloth(b, f, NX * 5, NZ * 5, colr, {
       th: 0.014,
       cells: [NX, NZ],
@@ -934,6 +960,7 @@ function market(X, o) {
     for (let i = 1; i < NX; i++) for (let j = 0; j < 20; j++) th(i / NX, (j + 0.5) / 20, 0.0085, 0.004);
     for (let j = 1; j < NZ; j++) for (let i = 0; i < 26; i++) th((i + 0.5) / 26, j / NZ, 0.003, 0.011);
     // what hangs down in front and behind: torn, every stall differently
+    yield;
     for (const [v, l, out] of [
       [1, 0.34, 1],
       [0, 0.26, -1]
@@ -953,6 +980,7 @@ function market(X, o) {
         { cells: [NX, 1], th: 0.012, sway: 0.03 }
       );
     // patches on the patches
+    yield;
     (s === 0
       ? [
           [0.3, 0.7, 0.15, 0.17, '#7d9f8c'],
@@ -973,6 +1001,7 @@ function market(X, o) {
     // the counter
     const W2 = 1.38,
       cy = 0.96;
+    yield;
     at(b, mx, 0, 0.82, 0, () => {
       for (let i = 0; i < 4; i++)
         at(b, 0, cy, -0.27 + i * 0.18, 0, () =>
@@ -1260,6 +1289,7 @@ function market(X, o) {
   sack(b, -2.3, 1.66, 0.85, 0.3, '#c8a25a');
   sack(b, -1.92, 1.74, 0.72, 1.6, '#8f4a34');
   sack(b, 4.5, 1.68, 0.8, 2.4, '#d8c9a0');
+  yield;
   basket(b, 1.3, 0, 1.72, 0.24, 0.24, h => {
     for (let i = 0; i < 9; i++)
       apple(
@@ -1271,6 +1301,7 @@ function market(X, o) {
         i % 2 ? '#7a6fa6' : '#8d4f7a'
       );
   });
+  yield;
   for (const [x, z, a, h] of [
     [-3.0, -1.0, 0.1, 0.5],
     [0.5, -1.0, -0.12, 0.42],
@@ -1298,6 +1329,7 @@ function market(X, o) {
         at(b, 0, h + 0.01, -0.18 + i * 0.12, 0, () => board(b, w * 2 + 0.06, 0.11, 0.022, WOOD[i], { split: 0.3 }));
     });
   J.drape(b, [-3.0, 0.5, -1.0], 0.1, 0.5, 0.2, 0.25, '#7a6fa6', { r: 0.28, k: 2 });
+  yield;
   for (const [x, z] of [
     [-5.25, 1.45],
     [-3.5, 1.35],
@@ -1309,7 +1341,7 @@ function market(X, o) {
   ])
     tuftOf(b, x, 0, z, 10, 0.36);
   J.pennants(b, [PX[0], 2.3, ZB + 0.06], [PX[3], 2.55, ZB + 0.06], 0.3, 20);
-  S.show(b);
+  yield* S.show(b);
   const sol = [
     S.box(-3.4, 0.82, 1.42, 0.36, -1, 0.96),
     S.box(0, 0.82, 1.42, 0.36, -1, 0.96),
@@ -1334,15 +1366,17 @@ function market(X, o) {
   );
 }
 // ---------------------------------------------------------------- the jar stall
-function jarStall(X, o) {
+function* jarStall(X, o) {
   const S = J.stand(X, o),
-    b = new Build(9933),
-    g = new Build(9934),
+    b = J.build(9933),
+    g = J.build(9934),
     HX = 1.45,
     ZF = 1.05,
     ZB = -1.05,
     lamps = [];
+  yield;
   for (const x of [-HX, HX]) {
+    yield;
     J.trunk(b, [x, -0.3, ZF], [x, 2.42, ZF], 0.07, { k: x * 3, stubs: 2, bend: 0.008 });
     J.trunk(b, [x, -0.3, ZB], [x, 2.88, ZB], 0.075, { k: x * 5, stubs: 2, bend: 0.008 });
     J.wound(b, x, 2.2, 2.38, ZF, 0.066, 0.016);
@@ -1370,14 +1404,18 @@ function jarStall(X, o) {
       ZB - 0.14 + v * (ZF - ZB + 0.52)
     ];
   b.mt = 5;
+  yield;
   cloth(b, f, N * 3, 16, (u, v) => ST[Math.floor(u * N) % 2][Math.sin(u * 19 + v * 8) > 0.55 ? 1 : v < 0.25 ? 2 : 0], {
     th: 0.014,
     cells: [N, 1],
     under: '#8f6a58',
     sway: 0.01
   });
+  yield;
   for (let i = 0; i < N; i++) {
+    yield;
     const short = i === 6 ? 0.45 : 1;
+    yield;
     cloth(
       b,
       (u, v) => {
@@ -1393,6 +1431,7 @@ function jarStall(X, o) {
   J.mend(b, f, 0.66, 0.6, 0.17, 0.24, '#4f86ad', 1, 2);
   J.mend(b, f, 0.13, 0.78, 0.12, 0.17, '#c98a4a', 1, 5);
   // a blue sheet thrown over the back corner, a pole end pushing it up
+  yield;
   cloth(
     b,
     (u, v) => {
@@ -1411,6 +1450,7 @@ function jarStall(X, o) {
     BLUE,
     { th: 0.013, sway: 0.012 }
   );
+  yield;
   J.trunk(
     b,
     [(0.5 - 0.2) * (HX * 2 + 0.34) + 0.05, -0.2, ZB - 0.14 + 0.12 * 2.62],
@@ -1418,6 +1458,7 @@ function jarStall(X, o) {
     0.045,
     { stubs: 1, bend: 0.004, thin: 0.7 }
   );
+  yield;
   for (const [u, v, r] of [
     [0.93, 0.3, 0.32],
     [0.5, 0.93, 0.26],
@@ -1429,6 +1470,7 @@ function jarStall(X, o) {
   }
   // dark canvas at the back and on the left
   b.mt = 5;
+  yield;
   cloth(
     b,
     (u, v) => [
@@ -1441,6 +1483,7 @@ function jarStall(X, o) {
     (u, v) => (v > 0.85 ? '#4a3b32' : '#5d4a3d'),
     { th: 0.013, sway: 0.01 }
   );
+  yield;
   cloth(
     b,
     (u, v) => {
@@ -1484,6 +1527,7 @@ function jarStall(X, o) {
             board(b, d, 0.145, 0.024, ['#b8935f', '#a67f4e', '#c29d69', '#9a7646'][(i * 3 + k) % 4], { split: 0.35 })
           );
     });
+  yield;
   for (let i = 0; i < 6; i++)
     pal(
       0.35 + 0.02 * Math.sin(i * 4),
@@ -1495,6 +1539,7 @@ function jarStall(X, o) {
       i
     );
   const cy = 0.86;
+  yield;
   at(b, 0.35, cy, 0.73, 0.01, () => {
     b.mt = 7;
     slabOf(
@@ -1520,6 +1565,7 @@ function jarStall(X, o) {
     [1.12, 0.86, 0.065, 0.15, '#3f79ad', 0, '#8d8f96', 0.55]
   ];
   const full = X.glass ? 0 : 0.93; // without a glass material the jars are simply full to the lid
+  yield;
   JARS.forEach(([x, z, r, h, c, k, lid, fill]) => {
     if (full) fill = full;
     if (k === 3 && full) jar(b, x, cy, z, r, h, '#d9c7a4', { fill });
@@ -1530,6 +1576,7 @@ function jarStall(X, o) {
   });
   // a shelf at the back with the jars nobody asks for
   at(b, 0.2, 1.45, ZB + 0.2, 0, () => board(b, 2.2, 0.26, 0.04, '#7d5533', { split: 0.3 }));
+  yield;
   for (const x of [-0.75, 1.15])
     at(b, x, 1.41, ZB + 0.06, -PI / 2, () =>
       panel(
@@ -1547,6 +1594,7 @@ function jarStall(X, o) {
         2
       )
     );
+  yield;
   [-0.7, -0.42, -0.1, 0.2, 0.52, 0.8, 1.1].forEach((x, i) => {
     const r = 0.07 + 0.02 * ((i * 3) % 3),
       h = 0.17 + 0.05 * ((i * 5) % 4);
@@ -1557,6 +1605,7 @@ function jarStall(X, o) {
     jarLid(b, x, 1.45, ZB + 0.2, r, h, ['#8d8f96', '#a5583a', '#d9705c'][i % 3], i % 3 === 2);
   });
   // the door of a teal car, leaning against the pallets
+  yield;
   on(b, [1.0, 0.02, 1.3], [-0.3, -0.16, 0.03], () => {
     const TEAL = '#4f9a98',
       body = [
@@ -1641,12 +1690,15 @@ function jarStall(X, o) {
     );
   });
   // charms on strings: bones, spoons, a star, a key, feathers
+  yield;
   for (let i = 0; i < 7; i++) {
+    yield;
     const x = -HX + 0.14 + i * 0.145,
       l = 0.35 + 0.22 * ((i * 5) % 4) * 0.7,
       y = 2.27;
     b.mt = 5;
     b.beam([x, y, ZF + 0.03], [x, y - l, ZF + 0.03], 0.005, CORD, { seg: 5, sway: 0.04 });
+    yield;
     at(b, x, y - l, ZF + 0.03, 0.5 * Math.sin(i * 3), () => {
       const k = i % 5;
       if (k === 0) {
@@ -1707,6 +1759,7 @@ function jarStall(X, o) {
   lamps.push([HX - 0.1, 2.08, ZF]);
   sack(b, -0.98, 0.72, 0.8, 1, '#c8a25a');
   cask(b, -1.0, -0.55, 0.26, 0.74);
+  yield;
   for (const [x, z, r] of [
     [-HX - 0.05, ZF + 0.1, 0.22],
     [HX + 0.08, ZF - 0.1, 0.2],
@@ -1716,11 +1769,12 @@ function jarStall(X, o) {
     moss(b, x, 0.03, z, r, r * 0.75, 0.12);
     tuftOf(b, x * 1.05, 0, z * 1.05, 10, 0.36);
   }
-  S.show(b);
-  const gm = new THREE.Mesh(g.finish().geo, X.glass || S.mat);
-  gm.userData.always = true;
-  gm.visible = !!X.glass;
-  S.root.add(gm);
+  yield* S.show(b);
+  S.glass = X.glass;
+  if (X.glass) {
+    const gm = yield* S.show(g);
+    if (gm) gm.material = X.glass;
+  }
   const sol = [
     S.box(0.35, 0.72, 1.02, 0.4, -1, 0.86),
     S.box(0, ZB, HX, 0.1, -1, 2.7),
