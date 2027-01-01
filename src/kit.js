@@ -337,6 +337,35 @@ export const made = (b, mt, fn) => {
   fn();
   b.mt = o;
 };
+// planks and posts are wood, also where weather has taken the brown out of them
+const greyed = new THREE.Color(),
+  HSL = {};
+export const timber = (b, col, fn) => {
+  if (b.mt !== undefined) return fn();
+  greyed.set(col).getHSL(HSL, THREE.SRGBColorSpace);
+  return HSL.s < 0.16 ? made(b, MT.WOOD, fn) : fn();
+};
+// a field stone: a lump cut by soft flat faces, no two alike
+export const stone = (b, r, col, x, y, z, s = [1, 1, 1], o = {}) =>
+  made(b, o.mt ?? MT.STONE, () => {
+    const R = dice(x * 3.1, y + 2, z * 2.3, r),
+      cut = Array.from({ length: 9 }, (_, j) => {
+        const Y = 1 - (2 * (j + 0.5)) / 9,
+          a = j * 2.4 + R() * 1.2,
+          q = Math.sqrt(1 - Y * Y);
+        return [Math.cos(a) * q, Y, Math.sin(a) * q, 0.7 + R() * 0.28];
+      }),
+      g = new THREE.IcosahedronGeometry(1, o.d ?? (b.far || b.constructor.lite ? 1 : 2)),
+      a = g.attributes.position;
+    for (let k = 0; k < a.count; k++) {
+      const p = [a.getX(k), a.getY(k), a.getZ(k)];
+      let m = 0;
+      for (const c of cut) m += Math.exp(((p[0] * c[0] + p[1] * c[1] + p[2] * c[2]) / c[3]) * 11);
+      const l = 11 / Math.log(m);
+      a.setXYZ(k, p[0] * l, p[1] * l, p[2] * l);
+    }
+    b.add(g, col, [x, y, z], [0, o.a ?? R() * 6, 0], [r * s[0], r * s[1], r * s[2]], 0, 0, o.vary ?? 0.16);
+  });
 // grass: a few crossing cards, each painted with many blades
 export const tuftOf = (b, x, y, z, n, h, cols = ['#7d9148', '#657d3d'], o = {}) => {
   const N = Math.max(2, Math.min(9, Math.ceil(n / 7))),
@@ -589,9 +618,9 @@ export const patch = (b, f, u0, u1, v0, v1, col, sgn = 1) => {
         .normalize();
     return p.addScaledVector(n, k * sgn).toArray();
   };
-  ink(b, 0.3, () => cloth(b, (u, v) => L(u0 + (u1 - u0) * u, v0 + (v1 - v0) * v, 0.055), 3, 3, col, { th: 0.012 }));
+  ink(b, 0.3, () => cloth(b, (u, v) => L(u0 + (u1 - u0) * u, v0 + (v1 - v0) * v, 0.068), 3, 3, col, { th: 0.012 }));
   ink(b, 0, () => {
-    const st = (u, v, du, dv) => b.beam(L(u - du, v - dv, 0.075), L(u + du, v + dv, 0.075), 0.014, INK, { flat: 1 });
+    const st = (u, v, du, dv) => b.beam(L(u - du, v - dv, 0.084), L(u + du, v + dv, 0.084), 0.011, INK, { flat: 1 });
     for (let i = 0; i < 4; i++) {
       const t = (i + 0.5) / 4,
         u = u0 + (u1 - u0) * t,
@@ -641,7 +670,9 @@ export const board = (b, a, c, w, t, col, o = {}) => {
     L = d.length(),
     g = own(chamfer(w, L, t));
   g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize()));
-  b.add(g, col, A.add(B).multiplyScalar(0.5).toArray(), [0, 0, 0], [1, 1, 1], o.sway, o.glow, o.vary ?? 0.05);
+  timber(b, col, () =>
+    b.add(g, col, A.add(B).multiplyScalar(0.5).toArray(), [0, 0, 0], [1, 1, 1], o.sway, o.glow, o.vary ?? 0.05)
+  );
 };
 // a run of planks laid across: span in x, repeated along z, with drawn grain
 export const planks = (b, x0, x1, z0, z1, y, cols, o = {}) => {
@@ -657,7 +688,8 @@ export const planks = (b, x0, x1, z0, z1, y, cols, o = {}) => {
       tilt = (b.R() - 0.5) * (o.tilt ?? 0.03),
       yw = (b.R() - 0.5) * (o.yaw ?? 0.035);
     on(b, [(x0 + x1) / 2 + dx, y + (b.R() - 0.5) * 0.025, z], [tilt, yw, (b.R() - 0.5) * (o.tilt ?? 0.02)], () => {
-      b.box(l, o.t || 0.13, s * 0.93, pick(b, cols), 0, 0, 0, [0, 0, 0], { vary: 0.03 });
+      const col = pick(b, cols);
+      timber(b, col, () => b.box(l, o.t || 0.13, s * 0.93, col, 0, 0, 0, [0, 0, 0], { vary: 0.03 }));
       ink(b, 0, () => {
         for (let k = 0; k < (o.grain ?? 3); k++) {
           const g = rr(b, 0.12, 0.34) * l,
@@ -675,16 +707,18 @@ export const planks = (b, x0, x1, z0, z1, y, cols, o = {}) => {
   }
 };
 export const post = (b, x, z, y0, y1, r, col, o = {}) => {
-  b.cyl(
-    r * 0.93,
-    r * 1.06,
-    y1 - y0,
-    col,
-    x + (o.dx || 0) / 2,
-    (y0 + y1) / 2,
-    z + (o.dz || 0) / 2,
-    [o.tz || 0, 0, -(o.tx || 0)],
-    { seg: o.seg || 7, vary: 0.04 }
+  timber(b, col, () =>
+    b.cyl(
+      r * 0.93,
+      r * 1.06,
+      y1 - y0,
+      col,
+      x + (o.dx || 0) / 2,
+      (y0 + y1) / 2,
+      z + (o.dz || 0) / 2,
+      [o.tz || 0, 0, -(o.tx || 0)],
+      { seg: o.seg || 7, vary: 0.04 }
+    )
   );
   if (o.top !== 0)
     ink(b, 0, () => {
