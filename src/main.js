@@ -1239,7 +1239,10 @@ const stall = makeStall({ scene, W, snd, me, kids, small: touch, G: () => G, hid
   ];
 const aimD = V(),
   wilds = makeWilds({
-    bolts: () => !!(G.rip && G.rip.junk && G.rip.junk.includes('bolts')),
+    bolts: () => junk.use('bolts'),
+    kit: id => junk.use(id),
+    hands: () => fishing.on || kart.on || !!kids.seat || !!asks.carrying,
+    lost: () => finds.marks(),
     twice: () => stall.is('crown') || fishing.has('caps') || nights.has('luck'),
     extra: () => stall.is('chain'),
     paint: () => stall.is('paint'),
@@ -1607,6 +1610,8 @@ const nightX = {
     pop: p => wilds.burst(p),
     model: id => stall.model(id),
     open: () => !!panel,
+    // what the record player makes room for: the kat's music, a game with music of its own, the hand radio
+    loud: () => Math.max(kat.song.on, play.run ? 0.8 : 0, radio.on ? 0.35 + 0.5 * radio.sig : 0),
     dress: () => {},
     shop: k => ({ bar: showBar, slings: showSlings, packs: showPacks, lights: showLights, discs: showDiscs })[k](),
     again: () => {},
@@ -2210,7 +2215,7 @@ function forSale(where, row, btn, again) {
           if (own() < cost) return;
           k ? (s.scrap -= cost) : (G.caps -= cost);
           s.junk.push(id);
-          if (id === 'bolts') wilds.parade();
+          if (where === 'slings') wilds.parade();
           if (k) kart.fresh();
           junk.sold();
           snd.chord([2, 5, 7, 9], 0.08, 0.08);
@@ -2370,7 +2375,7 @@ function showDiscs() {
       on = now && now.i === i;
     row(
       has ? d[0] : 'An empty sleeve',
-      has ? 'It crackles, and then it starts.' : d[2],
+      has ? d[3] : d[2],
       btn(
         has ? (on ? 'Stop' : 'Play') : 'Lost',
         () => {
