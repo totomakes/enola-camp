@@ -135,6 +135,7 @@ function owl(b, part) {
 const STILL = 'vec3 pose(vec3 p){return p;}';
 function leaf(b) { const sh = sheet([[[-.07, .02, .17], [.07, .02, .17]], [[-.07, 0, .05], [.07, 0, .05]], [[-.07, .0, -.07], [.07, 0, -.07]], [[-.07, .05, -.18], [.07, .05, -.18]]]); leafOn(b, sh, .5, 0, 0, 1, .5 * sh.wid / sh.len, new THREE.Color('#b8702f'), { nu: 4, nv: 7, fold: .3, wave: .05, twist: .25, sway: 0 }); b.beam([0, .02, .17], [.01, .04, .24], .006, '#6d4a28'); }
 
+export const gatorHerd = (scene, n) => herd(scene, 313, n, .045, GATOR, gator);
 export function makeLife(scene, W, lamps) {
   // ---- where animals can go: a one-unit chart of open water, split into connected pools
   const N = 110, HF = N / 2, at = (x, z) => { const i = Math.floor(x + HF), j = Math.floor(z + HF); return i < 0 || j < 0 || i >= N || j >= N ? -1 : j * N + i; }, tv = new THREE.Vector3();
@@ -189,7 +190,7 @@ export function makeLife(scene, W, lamps) {
       else if (g.mode === 'sink') { sp = 1.2; yT = -1.25; if (F && g.t > 1.5 && g.y < -1) { if (d > 14) rise(g, m); go('swim'); g.cool = rnd(.9, 2) * (1 - A * .75); g.path = null; } else if (g.t > 3.4) { go('swim'); g.cool = rnd(14, 20); g.path = null; } }
       else if (g.mode === 'flee') { sp = 3.4; turn = 1.6; yT = -1.25; if (g.t > 4.5) { go('swim'); g.cool = F ? rnd(2.5, 4) * (1 - A * .5) : rnd(12, 18); } }
       if (!X.hunt && d < 11 && m.y < 7 && X.pace < .8 && !g.cool && /swim|rest/.test(g.mode)) { aim = [m.x, m.z]; sp = d > 6.5 ? .8 : .2; turn = 1.3; yT = -.08; g.path = null; g.seen = 1; } else g.seen = 0;
-      if (gs.some((o, j) => j < i && Math.hypot(o.x - g.x, o.z - g.z) < 3.6 * (o.s + g.s)) && /swim|rest/.test(g.mode)) yT = -1.5; // one passes under the other
+      if (X.others && X.others.some(o => Math.hypot(o[0] - g.x, o[1] - g.z) < 4.6)) yT = -1.6; if (gs.some((o, j) => j < i && Math.hypot(o.x - g.x, o.z - g.z) < 3.6 * (o.s + g.s)) && /swim|rest/.test(g.mode)) yT = -1.5; // one passes under the other
       if (sp > 0) swim(g, dt, sp, turn, deep, aim); else { g.v += -g.v * damp(1.2, dt); g.w += -g.w * damp(3, dt); g.yaw += g.w * dt; const a = g.x + Math.sin(g.yaw) * g.v * dt, b = g.z + Math.cos(g.yaw) * g.v * dt; if (deep.ok(a, b)) { g.x = a; g.z = b; } g.ph += dt * .8; g.turn = (g.turn || 0) * (1 - damp(2, dt)); }
       g.y += (yT - g.y) * damp(g.mode === 'snap' ? 9 : 1.9, dt); g.lift += (lift - g.lift) * damp(kl, dt); g.jaw += (jaw - g.jaw) * damp(kj, dt); g.amp = (g.amp || 0) + (cl(.12 + g.v * .22, .12, .75) - (g.amp || 0)) * damp(2.5, dt); g.hot += ((/stalk|rear|snap/.test(g.mode) ? 1 : 0) - g.hot) * damp(3, dt);
       g.wake += g.v * dt + dt * .12; if (g.wake > 1.05 && g.y > -.6) { g.wake = 0; const f = 2.6 * g.s; ring(g.x + Math.sin(g.yaw) * f, g.z + Math.cos(g.yaw) * f, 1.25 * g.s, 2, .5 + g.v * .16); const k = -3.2 * g.s; ring(g.x + Math.sin(g.yaw) * k, g.z + Math.cos(g.yaw) * k, .95 * g.s, 1.6, .5); }
