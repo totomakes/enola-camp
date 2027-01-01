@@ -477,7 +477,7 @@ export const cloth = (b, f, nu, nv, col, o = {}) => {
     g.setAttribute('position', new THREE.Float32BufferAttribute(by[c], 3));
     b.add(g, c, [0, 0, 0], [0, 0, 0], [1, 1, 1], b.far ? 0 : o.sway, o.glow, o.vary ?? 0.035);
   }
-  if (b.far && b.p.length / 3 > from) {
+  if (b.far && b.parts && b.p.length / 3 > from) {
     // far away a cloth stays or goes as a whole, however many colours it has
     b.parts.length = cut;
     const [lo, hi] = span(b.p.slice(from * 3)),
