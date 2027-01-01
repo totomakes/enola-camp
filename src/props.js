@@ -1,9 +1,10 @@
 // Fixtures and small things around camp, each sculpted from its painting.
-import { MT, Ring, Tip, Turned, own } from './look.js';
+import { MT, Ring, Tin, Tip, Turned, own } from './look.js';
 import * as THREE from 'three';
 import {
   raw,
   made,
+  stone,
   TAU,
   V,
   WOODS,
@@ -83,19 +84,35 @@ const aTent = (c, lit, dk, pt) => b => {
   }
   // front flaps parted over the dark, back closed
   for (const e of [-1, 1]) {
-    plate(
-      b,
-      [
-        [-W * 0.93, 0.03],
-        [W * 0.93, 0.03],
-        [0, H - 0.05]
-      ],
-      e * (L - 0.22) - 0.02,
-      e * (L - 0.22) + 0.02,
-      e > 0 ? '#1f1d1a' : dk,
-      { vary: 0 }
+    made(b, e > 0 ? MT.PLAIN : MT.CLOTH, () =>
+      plate(
+        b,
+        [
+          [-W * 0.93, 0.03],
+          [W * 0.93, 0.03],
+          [0, H - 0.05]
+        ],
+        e * (L - 0.22) - 0.02,
+        e * (L - 0.22) + 0.02,
+        e > 0 ? '#1f1d1a' : dk,
+        { vary: 0 }
+      )
     );
   }
+  // the back: one sheet hanging from the ridge, sewn down the middle, a flap to let the air in
+  const back = (u, v) => {
+    const x = (u * 2 - 1) * W * (0.035 + 0.965 * v);
+    return [
+      x,
+      (H + 0.01) * (1 - v) + 0.02 - Math.abs(u - 0.5) * 0.08 * (1 - v) + Math.sin(u * 15) * 0.015 * v,
+      -L + 0.16 * (1 - v) - 0.02 - Math.sin(u * 19 + v * 2) * 0.022 * v - Math.sin(v * Math.PI) * 0.03
+    ];
+  };
+  cloth(b, back, 12, 7, (u, v) => (v > 0.84 ? dk : Math.abs(u - 0.5) < 0.05 && v > 0.3 ? lit : c), {
+    vary: 0.05,
+    as: 1
+  });
+  patch(b, back, 0.62, 0.8, 0.58, 0.78, pt, 1);
   for (const s of [-1, 1])
     cloth(
       b,
@@ -137,10 +154,10 @@ const wallTent = b => {
   for (const s of [-1, 1]) {
     cloth(b, S(s), 12, 7, (u, v) => (v < 0.16 ? K : C), { sway: 0.03, under: D, vary: 0.05 });
     cloth(b, Wl(s), 12, 4, D, { vary: 0.05 });
-    patch(b, S(s), 0.38, 0.58, 0.35, 0.68, '#7d463a', s);
+    patch(b, S(s), 0.38, 0.58, 0.35, 0.68, '#c98a4e', s);
     patch(b, S(s), 0.1, 0.2, 0.05, 0.28, '#b58c70', s);
     patch(b, Wl(s), 0.68, 0.8, 0.3, 0.7, '#b58c70', s);
-    patch(b, Wl(s), 0.2, 0.32, 0.35, 0.75, '#7d463a', s);
+    patch(b, Wl(s), 0.2, 0.32, 0.35, 0.75, '#6f8a78', s);
     for (const z of [-L, 0, L]) {
       const p = [s * W, e, z],
         q = [s * (W + 1.15), 0.05, z * 1.12];
@@ -148,20 +165,15 @@ const wallTent = b => {
       board(b, [q[0] - s * 0.05, -0.15, q[2]], [q[0] + s * 0.08, 0.25, q[2]], 0.09, 0.09, TRUNK);
     }
   }
-  plate(
-    b,
-    [
-      [-W, 0],
-      [W, 0],
-      [W, e],
-      [0, H - 0.08],
-      [-W, e]
-    ],
-    -L - 0.02,
-    -L + 0.02,
-    D,
-    { vary: 0.02 }
-  );
+  // the back wall hangs in folds from the slope, with a stitched-up window
+  const back = (u, v) => {
+    const x = (u * 2 - 1) * W,
+      top = H - 0.06 - ((H - e) * Math.abs(x)) / W;
+    return [x * (1 + 0.06 * v), top * (1 - v), -L - 0.03 - Math.sin(u * 21) * 0.03 * v - Math.sin(v * Math.PI) * 0.03];
+  };
+  cloth(b, back, 14, 7, (u, v) => (v > 0.86 ? K : Math.abs(u - 0.5) < 0.04 ? C : D), { vary: 0.05, as: 1 });
+  patch(b, back, 0.4, 0.6, 0.4, 0.62, '#b58c70', 1);
+  patch(b, back, 0.78, 0.9, 0.55, 0.8, '#6f8a78', 1);
   plate(
     b,
     [
@@ -231,8 +243,9 @@ const leanTo = (c, lit, dk, bag) => b => {
     lit,
     { sway: 0.1 }
   );
-  patch(b, S, 0.3, 0.46, 0.35, 0.55, dk, 1);
-  patch(b, S, 0.3, 0.46, 0.35, 0.55, dk, -1);
+  patch(b, S, 0.3, 0.46, 0.35, 0.55, bag, 1);
+  patch(b, S, 0.3, 0.46, 0.35, 0.55, bag, -1);
+  patch(b, S, 0.7, 0.8, 0.66, 0.8, lit, -1);
   for (const z of [-1.6, 1.6]) {
     b.beam([1.35, -0.3, z], [0.1, H + 0.4, z], 0.07, TRUNK, { seg: 6 });
     b.beam([-1.75, -0.1, z], [0.62, H + 0.38, z - 0.02], 0.065, TRUNK, { seg: 6 });
@@ -254,9 +267,11 @@ const leanTo = (c, lit, dk, bag) => b => {
   );
   cloth(b, (u, v) => [0.1 + (u - 0.5) * 1.5, 0.05 + 0.03 * Math.sin(u * 9), 1.5 - v * 3], 5, 8, dk, { vary: 0.05 });
   on(b, [0.1, 0.32, -1.1], [0, 0, R90], () => {
-    b.cyl(0.22, 0.22, 1.0, bag, 0, 0, 0, [0, 0, 0], { seg: 11 });
-    ink(b, 0.4, () => {
-      for (const y of [-0.3, 0.3]) b.cyl(0.235, 0.235, 0.06, dk, 0, y, 0, [0, 0, 0], { seg: 11 });
+    made(b, MT.CLOTH, () => {
+      b.cyl(0.22, 0.22, 1.0, bag, 0, 0, 0, [0, 0, 0], { seg: 11 });
+      ink(b, 0.4, () => {
+        for (const y of [-0.3, 0.3]) b.cyl(0.235, 0.235, 0.06, dk, 0, y, 0, [0, 0, 0], { seg: 11 });
+      });
     });
     ink(b, 0, () => {
       for (const r of [0.16, 0.09]) b.add(new Ring(r, 0.012, 3, 12), INK, [0, -0.505, 0], [R90, 0, 0]);
@@ -1064,11 +1079,68 @@ const cratesJar = b => {
   crateBox(b, 0.85, 0.2, 1.35, -0.3, 0.12);
   crateBox(b, 0.75, 1.05, 0, 0.55, -0.1, { noBrace: 1 });
   ink(b, 0.5, () => {
-    b.cyl(0.2, 0.2, 0.46, '#cfe0dc', -0.42, 1.6, 0.32, [0, 0, 0], { seg: 11, glow: 0.35, vary: 0.04 });
-    b.cyl(0.13, 0.2, 0.1, '#cfe0dc', -0.42, 1.88, 0.32, [0, 0, 0], { seg: 11, glow: 0.35 });
-    b.cyl(0.15, 0.15, 0.14, '#9c8468', -0.42, 1.98, 0.32, [0, 0, 0], { seg: 10 });
+    on(b, [-0.42, 1.37, 0.32], 0, () => {
+      lathe(
+        b,
+        [
+          [0.01, 0],
+          [0.17, 0.005],
+          [0.2, 0.04],
+          [0.2, 0.42],
+          [0.18, 0.48],
+          [0.135, 0.52],
+          [0.135, 0.56]
+        ],
+        b.constructor.lite ? 12 : 18,
+        '#bfe0dc',
+        undefined,
+        { glow: 0.3 }
+      );
+      made(b, MT.METAL, () =>
+        lathe(
+          b,
+          [
+            [0.15, 0.54],
+            [0.155, 0.56],
+            [0.15, 0.6],
+            [0.155, 0.64],
+            [0.14, 0.665],
+            [0.01, 0.67]
+          ],
+          b.constructor.lite ? 12 : 18,
+          '#a88a52'
+        )
+      );
+      // what is left of the sweets, seen through the glass, and a label tied on with string
+      made(b, MT.PLAIN, () => {
+        for (let i = 0; i < (b.constructor.lite ? 7 : 12); i++) {
+          const a = i * 2.4,
+            y = 0.06 + (i % 4) * 0.055 + b.R() * 0.02;
+          b.blob(
+            0.034,
+            pick(b, ['#e2559f', '#f0b73c', '#4fa7a0', '#e2583e']),
+            Math.cos(a) * 0.186,
+            y,
+            Math.sin(a) * 0.186,
+            [1, 1, 0.9],
+            { rough: 0, plain: 1, d: 0 }
+          );
+        }
+      });
+      cloth(
+        b,
+        (u, v) => {
+          const a = 0.5 + u * 1.3;
+          return [Math.cos(a) * 0.208, 0.43 - v * 0.13, Math.sin(a) * 0.208];
+        },
+        6,
+        2,
+        '#e9dcb8',
+        { th: 0.004, as: 1 }
+      );
+      b.add(new Tin(0.146, 0.146, 0.022, 12, 1, true), ROPE, [0, 0.5, 0], [0, 0, 0]);
+    });
   });
-  ink(b, 0, () => b.box(0.03, 0.25, 0.02, '#ffffff', -0.35, 1.6, 0.51, [0, 0, 0], { glow: 0.3 }));
   b.solid(1.35, 1.4, 1.35);
   b.solid(0.8, 0.8, 0.8, 1.05, -1, 0.55);
   b.solid(0.85, 2.2, 0.85, 0.2, 1.2, -0.3);
@@ -1119,6 +1191,7 @@ const cartWeeds = b => {
     W = (t, z) => z * (0.42 + t * 0.1),
     X = (t, x) => (x < 0 ? -0.75 - t * 0.22 : 0.72 + t * 0.1);
   on(b, [0, 0, 0], [0, 0, -0.04], () => {
+    b.mt = MT.METAL;
     ink(b, 0.4, () => {
       for (let i = 0; i <= 4; i++) {
         const t = i / 4,
@@ -1155,16 +1228,58 @@ const cartWeeds = b => {
       for (let i = 0; i < 6; i++)
         b.beam([-0.8 + i * 0.3, 0.28, -0.4 + i * 0.015], [-0.8 + i * 0.3, 0.28, 0.4 - i * 0.015], 0.025, C, { seg: 4 });
     });
+    b.mt = undefined;
     for (const [x, z] of [
       [-0.85, 0.42],
       [-0.85, -0.42],
       [0.82, 0.32],
       [0.82, -0.32]
     ]) {
-      b.cyl(0.15, 0.15, 0.1, '#2e2a2a', x, 0.13, z, [R90, b.R() - 0.5, 0], { seg: 10 });
-      b.box(0.12, 0.15, 0.14, C2, x, 0.26, z);
+      on(b, [x, 0.14, z], [0, b.R() - 0.5, 0], () => {
+        on(b, [0, 0, 0], [R90, 0, 0], () => {
+          made(b, MT.PLAIN, () =>
+            lathe(
+              b,
+              [
+                [0.07, -0.04],
+                [0.125, -0.045],
+                [0.15, -0.025],
+                [0.15, 0.025],
+                [0.125, 0.045],
+                [0.07, 0.04]
+              ],
+              b.constructor.lite ? 9 : 12,
+              '#2e2a2a'
+            )
+          );
+          made(b, MT.METAL, () => b.cyl(0.075, 0.075, 0.06, '#8c8778', 0, 0, 0));
+        });
+        made(b, MT.METAL, () => {
+          for (const s of [-1, 1]) b.box(0.07, 0.2, 0.018, C2, 0, 0.07, s * 0.062);
+          b.box(0.12, 0.03, 0.15, C2, 0, 0.17, 0);
+        });
+      });
     }
-    b.blob(0.62, '#5f6a38', 0, 1.2, 0, [1.25, 0.6, 0.72], { rough: 0.4 });
+    made(b, MT.BARK, () =>
+      b.blob(0.62, '#5b4329', 0, 1.2, 0, [1.12, 0.64, 0.63], { rough: 0.8, plain: 1, d: b.constructor.lite ? 1 : 2 })
+    );
+    // stems and leaves that have found their way out between the wires
+    leafCloud(
+      b,
+      b.constructor.lite ? 8 : 18,
+      0.27,
+      '#6f8f3c',
+      i => {
+        const s = i % 2 ? 1 : -1,
+          u = ((i * 0.618) % 1) * 2 - 1,
+          y = 1.02 + ((i * 0.37) % 1) * 0.5;
+        return [
+          [u * 0.68, y, s * (0.4 + (y - 0.75) * 0.1)],
+          [u * 0.5, 0.25 - ((i * 0.71) % 1) * 0.9, s]
+        ];
+      },
+      { w: 0.3 }
+    );
     moss(b, 0.15, 1.55, 0.05, 0.55, 0.35, 0.3);
     moss(b, -0.4, 1.5, -0.1, 0.35, 0.3, 0);
     tuftOf(b, -0.1, 1.5, 0, 26, 1.1, ['#8d8a48', '#6b7a3c'], { r: 0.5 });
@@ -1174,7 +1289,11 @@ const cartWeeds = b => {
           z = rr(b, -0.25, 0.25),
           e = [x + rr(b, -0.4, 0.5), rr(b, 2.2, 2.75), z + rr(b, -0.3, 0.3)];
         b.beam([x, 1.4, z], e, 0.02, '#8d8a48', { seg: 3, sway: 0.4 });
-        b.cyl(0.02, 0.05, 0.3, '#a5925a', ...e, [0, 0, 0.2], { seg: 5, sway: 0.4 });
+        made(b, MT.CLOTH, () => {
+          b.cyl(0.042, 0.046, 0.27, '#7a4a28', ...e, [0, 0, 0.12], { seg: 7, sway: 0.4 });
+          b.cyl(0.012, 0.04, 0.05, '#8f5c34', e[0] - 0.019, e[1] + 0.158, e[2], [0, 0, 0.12], { seg: 7, sway: 0.4 });
+        });
+        b.cyl(0.004, 0.011, 0.16, '#a5925a', e[0] - 0.032, e[1] + 0.26, e[2], [0, 0, 0.12], { seg: 4, sway: 0.4 });
       }
     });
     ivy(b, 0.8, 1.5, 0.1, 0.7, 0.8, 'z', { out: 1 });
@@ -1576,6 +1695,7 @@ const carSunk = b => {
     [2.05, 0.32]
   ];
   on(b, [0, 0.05, 0], [0.05, 0, 0.06], () => {
+    b.mt = MT.PAINT;
     on(b, [0, 0, 0], -R90, () => {
       plate(b, side, -X, X, TL, { bevel: 0.1, vary: 0.02 });
       // cabin with open windows, sloped screens
@@ -1615,7 +1735,7 @@ const carSunk = b => {
     slab(b, -0.8, 0.8, 1.15, 1.32, -1.1, 0.9, '#3a302c', { vary: 0.02 });
     for (const z of [0.15, -0.65])
       for (const s of [-1, 1]) {
-        b.box(0.62, 0.55, 0.2, '#6d5343', s * 0.4, 1.5, z - 0.25, [-0.2, 0, 0]);
+        made(b, MT.CLOTH, () => b.box(0.62, 0.55, 0.2, '#7a5a44', s * 0.4, 1.5, z - 0.25, [-0.2, 0, 0]));
       }
     b.add(new Ring(0.2, 0.03, 5, 14), INK, [0.42, 1.5, 0.62], [-0.6, 0, 0]);
     cloth(
@@ -1677,7 +1797,8 @@ const carSunk = b => {
       );
     });
     // grille, round lamps, chrome bumpers
-    slab(b, -0.5, 0.5, 0.62, 0.98, 2.52, 2.62, INK);
+    b.mt = MT.METAL;
+    made(b, MT.PLAIN, () => slab(b, -0.5, 0.5, 0.62, 0.98, 2.52, 2.62, INK));
     ink(b, 0.4, () => {
       for (let i = 0; i < 9; i++) slab(b, -0.46 + i * 0.11, -0.41 + i * 0.11, 0.64, 0.96, 2.6, 2.67, '#9a9488');
       slab(b, -0.54, 0.54, 0.96, 1.02, 2.56, 2.68, CH);
@@ -1687,7 +1808,9 @@ const carSunk = b => {
       b.cyl(0.24, 0.26, 0.2, TD, s * 0.76, 0.9, 2.52, [R90, 0, 0], { seg: 14 });
       ink(b, 0.6, () => {
         b.cyl(0.21, 0.21, 0.12, CH, s * 0.76, 0.9, 2.6, [R90, 0, 0], { seg: 14 });
-        b.cyl(0.165, 0.165, 0.14, '#e6e0c4', s * 0.76, 0.9, 2.62, [R90, 0, 0], { seg: 12, glow: 2.2 });
+        made(b, MT.PLAIN, () =>
+          b.cyl(0.165, 0.165, 0.14, '#e6e0c4', s * 0.76, 0.9, 2.62, [R90, 0, 0], { seg: 12, glow: 2.2 })
+        );
       });
       b.box(0.1, 0.3, 0.14, CH, s * 0.5, 0.4, 2.74);
       b.blob(0.09, '#a84438', s * 0.78, 0.8, -2.52, [1, 1.3, 0.5], { d: 1, rough: 0 });
@@ -1695,6 +1818,7 @@ const carSunk = b => {
     b.box(1.9, 0.17, 0.12, CH, 0, 0.4, 2.68);
     for (const s of [-1, 1]) b.box(0.12, 0.17, 0.5, CH, s * 0.98, 0.4, 2.48, [0, s * -0.2, 0]);
     b.box(1.9, 0.17, 0.12, CH, 0, 0.45, -2.6);
+    b.mt = MT.PAINT;
     // doors, handles, mirror, rust eating upward
     for (const s of [-1, 1])
       on(b, [0, 0, 0], s * R90, () =>
@@ -1742,9 +1866,11 @@ const carSunk = b => {
             [-1.4, 1.05, 0.25, 0.1],
             [1.55, 1.0, 0.25, 0.1]
           ])
-            blot(b, -s * z, y, r, h, pick(b, [RU, '#8d5a48']), 0.012);
+            made(b, MT.METAL, () => blot(b, -s * z, y, r, h, pick(b, [RU, '#8d5a48']), 0.012));
           ink(b, 0.4, () => {
-            for (const z of [0.0, -0.95]) b.box(0.2, 0.05, 0.06, CH, -s * z, 1.05, 0.04);
+            made(b, MT.METAL, () => {
+              for (const z of [0.0, -0.95]) b.box(0.2, 0.05, 0.06, CH, -s * z, 1.05, 0.04);
+            });
           });
         })
       );
@@ -1756,6 +1882,7 @@ const carSunk = b => {
       blot(b, -0.3, -0.1, 0.3, 0.2, '#83b3a8', -0.015);
       crack(b, 0.2, 0.9, 0.6, -0.6, 0);
     });
+    b.mt = undefined;
     // moss and ferns
     for (const [x, y, z, rx, rz, l] of [
       [0.35, 2.12, 0.05, 0.42, 0.3, 0.4],
@@ -1783,14 +1910,14 @@ export const campfire = b => {
     for (let i = 0; i < 13; i++) {
       const a = (i / 13) * TAU + b.R() * 0.12,
         r = 0.86 + b.R() * 0.08;
-      b.blob(
-        0.19 + b.R() * 0.07,
+      stone(
+        b,
+        0.2 + b.R() * 0.08,
         pick(b, ['#8d8591', '#7c7683', '#9b939c', '#857f80']),
         Math.cos(a) * r,
-        0.09,
+        0.08 + b.R() * 0.04,
         Math.sin(a) * r,
-        [1.15, 0.8, 1],
-        { d: 2, rough: 0.22 }
+        [1.1, 0.7 + b.R() * 0.35, 1]
       );
     }
     b.cyl(0.82, 0.95, 0.05, '#2b2523', 0, 0.02, 0, [0, 0, 0], { seg: 24 });
@@ -1829,8 +1956,8 @@ export const campfire = b => {
 };
 export const PROPS = {
   campfire,
-  'tent-a': aTent('#a3925c', '#b8a86e', '#7d7046', '#8a7a58'),
-  'tent-teal': aTent('#5b8a7a', '#74a593', '#446b60', '#52695f'),
+  'tent-a': aTent('#a3925c', '#b8a86e', '#7d7046', '#c98a4e'),
+  'tent-teal': aTent('#5b8a7a', '#74a593', '#446b60', '#c9a66a'),
   'tarp-rust': wallTent,
   'lean-to': leanTo('#c4a87d', '#dcc49a', '#8f7a59', '#7d6a48'),
   'lean-to-teal': leanTo('#5f9484', '#86b8a4', '#446e64', '#4b7a6c'),

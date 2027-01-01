@@ -1,7 +1,7 @@
 // The ways through Enola. Worn, pale earth from where you wake to the van, the tents, the fire, the tower, and out of every side of the camp: if it is pale, you can walk on it. Where the swamp comes up, the way is banked so your feet stay dry.
 import { WAYJ } from './jestmap.js';
 import * as THREE from 'three';
-import { on, board, rope, stormLamp, plate, brush, tuftOf, WOODS } from './kit.js';
+import { stone, on, board, rope, stormLamp, plate, brush, tuftOf, WOODS } from './kit.js';
 import { write } from './letters.js';
 const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
   sm = (a, b, v) => {
@@ -335,7 +335,15 @@ export const WAYKIND = {
     b.post(0.09, 2, 0, 0);
     b.mt = 3;
     for (let i = 0; i < 4; i++)
-      b.blob(0.1, STONE[i], Math.cos(i * 1.6) * 0.14, 0.03, Math.sin(i * 1.6) * 0.14, [1.2, 0.8, 1], { vary: 0.14 });
+      stone(
+        b,
+        0.105 + 0.02 * (i % 2),
+        STONE[i],
+        Math.cos(i * 1.6) * 0.14,
+        0.035,
+        Math.sin(i * 1.6) * 0.14,
+        [1.15, 0.85, 1]
+      );
   }
 };
 const to = (x, z) => Math.atan2(-z, x);
