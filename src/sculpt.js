@@ -92,8 +92,93 @@ export const both = L => L.flat().flatMap(s => [s, flip(s)]);
 
 // melt the shapes together and draw one smooth skin over them (surface nets)
 export const COST = { ms: 0 };
+// A big shape takes a while. To spread it over many pictures the maker runs twice: 'list' only notes what has to be worked out,
+// 'play' takes the finished skins in the same order. See calmly() below
+const LATER = { mode: '', jobs: [], done: [], asks: [], told: [], at: 0 };
+// the same for a small question that is asked thousands of times, such as where a stroke of paint lands on a rock:
+// key are the numbers it is asked with, rough stands in for the answer on the first run
+export const later = (key, rough, fn) => {
+  if (LATER.mode === 'list') {
+    LATER.asks.push([key, fn]);
+    return rough;
+  }
+  if (LATER.mode === 'play') {
+    const q = LATER.told[LATER.at];
+    if (q && q[0].every((v, i) => v === key[i])) {
+      LATER.at++;
+      return q[1].slice();
+    }
+  }
+  return fn();
+};
+const clear = () => {
+  LATER.mode = '';
+  LATER.done = [];
+  LATER.told = [];
+  LATER.asks = [];
+  LATER.at = 0;
+};
 export function sculpt(b, S, h, o = {}) {
+  if (LATER.mode === 'list') {
+    LATER.jobs.push(skin({ m: b.m ? b.m.clone() : null }, S, h, o));
+    return b;
+  }
   const t0 = performance.now();
+  let r = LATER.mode === 'play' && LATER.done.shift();
+  if (!r) {
+    const job = skin(b, S, h, o);
+    do r = job.next();
+    while (!r.done);
+    r = r.value;
+  }
+  lay(b, r, o);
+  COST.ms += performance.now() - t0;
+  return b;
+}
+// make(dry) builds a thing; dry means nobody will see it. rest() lets the game draw a picture
+export async function calmly(make, rest, budget = 6) {
+  let jobs = [];
+  clear();
+  LATER.jobs = jobs;
+  LATER.mode = 'list';
+  try {
+    make(true);
+  } catch {
+    jobs = [];
+  }
+  const asks = LATER.asks;
+  clear();
+  await rest();
+  const done = [];
+  let t = performance.now();
+  for (const j of jobs) {
+    let r;
+    while (!(r = j.next()).done)
+      if (performance.now() - t > budget) {
+        await rest();
+        t = performance.now();
+      }
+    done.push(r.value);
+  }
+  const told = [];
+  for (const [key, fn] of asks) {
+    told.push([key, fn()]);
+    if (told.length % 32 === 0 && performance.now() - t > budget) {
+      await rest();
+      t = performance.now();
+    }
+  }
+  await rest();
+  LATER.done = done;
+  LATER.told = told;
+  LATER.mode = 'play';
+  try {
+    return make(false);
+  } finally {
+    clear();
+  }
+}
+function* skin(b, S, h, o) {
   if (small) h *= 1.3;
   S = S.flat(9);
   const cols = S.map(s => new THREE.Color(s.col || '#888')),
@@ -126,7 +211,8 @@ export function sculpt(b, S, h, o = {}) {
   // coarse steps first: whole blocks far from the skin are skipped
   const B = 4;
   for (let k = 0; k < nz; k += B)
-    for (let j = 0; j < ny; j += B)
+    for (let j = 0; j < ny; j += B) {
+      yield;
       for (let i = 0; i < nx; i += B) {
         const c = F(x0 + (i + 1.5) * h, y0 + (j + 1.5) * h, z0 + (k + 1.5) * h),
           far = Math.abs(c) > h * (o.safe ?? 5.5);
@@ -135,6 +221,7 @@ export function sculpt(b, S, h, o = {}) {
             for (let p = i; p < Math.min(nx, i + B); p++)
               G[id(p, q, r)] = far ? c : F(x0 + p * h, y0 + q * h, z0 + r * h);
       }
+    }
   const vid = new Int32Array(nx * ny * nz).fill(-1),
     P = [],
     E = [
@@ -151,7 +238,8 @@ export function sculpt(b, S, h, o = {}) {
       [2, 6],
       [3, 7]
     ];
-  for (let k = 0; k < nz - 1; k++)
+  for (let k = 0; k < nz - 1; k++) {
+    yield;
     for (let j = 0; j < ny - 1; j++)
       for (let i = 0; i < nx - 1; i++) {
         let m = 0;
@@ -177,13 +265,13 @@ export function sculpt(b, S, h, o = {}) {
         vid[id(i, j, k)] = P.length;
         P.push([x0 + (i + X / n) * h, y0 + (j + Y / n) * h, z0 + (k + Z / n) * h]);
       }
+  }
   // colour, and the exact slope of the skin at every point
   const e = h * 0.5,
     tmp = new V3(),
     M = b.m,
     nm = M ? new THREE.Matrix3().getNormalMatrix(M) : null,
-    gr = o.grain ?? 1,
-    out = P.map(p => {
+    point = p => {
       {
         const d = F(...p),
           g = [
@@ -221,21 +309,19 @@ export function sculpt(b, S, h, o = {}) {
         N0.applyMatrix3(nm).normalize();
       }
       return { p: v, n: N0, c, l: p };
-    });
-  const put = i => {
-    const q = out[i];
-    b.p.push(q.p.x, q.p.y, q.p.z);
-    b.c.push(...q.c);
-    b.f.push(o.sway || 0, o.glow || 0);
-    b.iw.push(b.w);
-    b.n.push(q.n.x, q.n.y, q.n.z);
-    b.l.push(q.l[0] * gr, q.l[1] * gr, q.l[2] * gr, o.mt ?? 1.15);
-  };
+    },
+    out = [],
+    Q = [];
+  for (let i = 0; i < P.length; i++) {
+    if (i % 64 === 0) yield;
+    out.push(point(P[i]));
+  }
   const quad = (a, c, d, f, s) => {
     if (a < 0 || c < 0 || d < 0 || f < 0) return;
-    for (const i of s ? [a, c, d, a, d, f] : [a, d, c, a, f, d]) put(i);
+    s ? Q.push(a, c, d, a, d, f) : Q.push(a, d, c, a, f, d);
   };
-  for (let k = 1; k < nz - 1; k++)
+  for (let k = 1; k < nz - 1; k++) {
+    yield;
     for (let j = 1; j < ny - 1; j++)
       for (let i = 1; i < nx - 1; i++) {
         const s = G[id(i, j, k)] < 0;
@@ -246,8 +332,20 @@ export function sculpt(b, S, h, o = {}) {
         if (s !== G[id(i, j, k + 1)] < 0)
           quad(vid[id(i - 1, j - 1, k)], vid[id(i, j - 1, k)], vid[id(i, j, k)], vid[id(i - 1, j, k)], s);
       }
-  COST.ms += performance.now() - t0;
-  return b;
+  }
+  return { out, Q };
+}
+function lay(b, { out, Q }, o) {
+  const gr = o.grain ?? 1;
+  for (const i of Q) {
+    const q = out[i];
+    b.p.push(q.p.x, q.p.y, q.p.z);
+    b.c.push(...q.c);
+    b.f.push(o.sway || 0, o.glow || 0);
+    b.iw.push(b.w);
+    b.n.push(q.n.x, q.n.y, q.n.z);
+    b.l.push(q.l[0] * gr, q.l[1] * gr, q.l[2] * gr, o.mt ?? 1.15);
+  }
 }
 export const hue = h => {
     const c = new THREE.Color(h);

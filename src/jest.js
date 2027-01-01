@@ -455,7 +455,7 @@ export function makeJest(X) {
     }
     W.addCol(cols);
     info.trees = cols.length;
-    await X.rides?.(api, rest);
+    await X.rides?.(api, rest, () => !kit.pace);
     // ---- shadows of its own, and a second, smaller set for the crew fort behind it
     S = shadowSet(96, V(206, 0, 98), small ? 1408 : 2560, small ? 640 : 1024);
     S2 = shadowSet(46, V(346, 0, 119), small ? 896 : 1536, small ? 384 : 672);

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Build } from './models.js';
 import { cloth } from './kit.js';
+import { later } from './sculpt.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z),
   TAU = Math.PI * 2,
   UP = V(0, 1, 0);
@@ -93,6 +94,9 @@ export const onto = (F, c, d, o = {}) => {
   const C = V(...c);
   return (x, y, lift = 0) => {
     const p = C.clone().addScaledVector(X, x).addScaledVector(Y, y);
+    return later([x, y, lift, C.x, C.y, C.z], [p.x, p.y, p.z], () => land(p, lift));
+  };
+  function land(p, lift) {
     let near = 1e9;
     const best = p.clone();
     for (let i = 0; i < 40; i++) {
@@ -107,7 +111,7 @@ export const onto = (F, c, d, o = {}) => {
     // past the edge of it there is nothing to land on: stay where it came closest
     if (near > 2e-4) p.copy(best);
     return [p.x, p.y, p.z];
-  };
+  }
 };
 // a patch of any round-ish outline R(angle) on that surface
 export const stick = (b, on, R, col, o = {}) => {

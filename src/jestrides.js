@@ -1,4 +1,6 @@
 // Puts the rides, booths and tents of Jesterday in their places, one after the other so that the game keeps running
+import { Group } from 'three';
+import { calmly } from './sculpt.js';
 import { KEY } from './jestmap.js';
 import { makeCarousel } from './carousel.js';
 import { makeWheel } from './bigwheel.js';
@@ -52,6 +54,9 @@ const ALL = [
   ['nan', makeNaN, { x: 143.6, z: 35.4, a: 0.5 }]
 ];
 
+// what takes long enough to be felt, and is therefore worked out a little at a time
+const SLOW = ['seer', 'tea', 'tinker', 'cavern', 'listen', 'stove', 'hooded', 'cleric1', 'cleric2', 'jada', 'nan'];
+
 // a flat deck you can stand on: { x, y, z, hx, hz, a }
 const deckFloor = d => {
   const c = Math.cos(d.a || 0),
@@ -64,19 +69,38 @@ const deckFloor = d => {
 };
 
 // X: { W, mat, glass, small }. jest: what makeJest gives back. rest: lets the game draw a picture in between
-export async function placeRides(X, jest, rest) {
+export async function placeRides(X, jest, rest, fast) {
   const { W } = X,
     things = {},
     ms = {};
+  // a maker that stops for breath by itself: make.steps is the same maker as a generator
+  const walk = async g => {
+    let r;
+    while (!(r = g.next()).done) if (!fast()) await rest();
+    return r.value;
+  };
   for (const [id, make, at] of ALL) {
+    let hold = 0;
     const p = (typeof at === 'function' ? at(things) : at) || KEY[id],
       t0 = performance.now(),
-      r = make({ ...X, scene: jest.group }, { x: p.x, z: p.z, a: p.a || 0, y: W.heightAt(p.x, p.z) });
+      build = dry => {
+        const q = performance.now();
+        const g = dry ? new Group() : jest.group,
+          t = make({ ...X, scene: g }, { x: p.x, z: p.z, a: p.a || 0, y: W.heightAt(p.x, p.z) });
+        if (dry) t.root.traverse(m => m.geometry?.dispose());
+        hold = Math.max(hold, performance.now() - q);
+        return t;
+      },
+      r = make.steps
+        ? await walk(make.steps({ ...X, scene: jest.group }, { x: p.x, z: p.z, a: p.a || 0, y: W.heightAt(p.x, p.z) }))
+        : SLOW.includes(id) && !fast()
+          ? await calmly(build, rest)
+          : build(false);
     jest.add(id, r, [r.solids || r.solid].flat().filter(Boolean));
     if (r.floor) W.extra.push(r.floor);
     if (r.deck) W.extra.push(deckFloor(r.deck));
     things[id] = r;
-    ms[id] = Math.round(performance.now() - t0);
+    ms[id] = Math.round(performance.now() - t0) + ':' + Math.round(hold);
     await rest();
   }
   things.antenna = things['big-top'].antenna;
