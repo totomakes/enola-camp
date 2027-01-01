@@ -4,6 +4,8 @@ import { Ring, Tin, Tip } from './look.js';
 import * as THREE from 'three';
 import { TILE, MT } from './look.js';
 import {
+  onto,
+  lie,
   TAU,
   V,
   MOSS,
@@ -387,10 +389,53 @@ const deadCurl = b => {
       [-0.25, 2.3, 0.1],
       [-0.2, 3.1, 0]
     ];
-  limb(b, P, 0.5, 0.27, T, 8);
+  const off = onto(b, () => limb(b, P, 0.5, 0.27, T, 8));
+  // a branch is wound the other way round than a wall
+  b.skin = b.skin.map((_, i, a) => a[i - (i % 9) + [0, 1, 2, 6, 7, 8, 3, 4, 5][i % 9]]);
+  // an owl's hole, with a lip of bark round it
+  on(b, [0.27, 1.62, 0], [0, 0.5, 0], () =>
+    on(b, [0, 0, 0.3], 0, () => {
+      const h = lie(b, 0, 0);
+      made(b, MT.PLAIN, () => blot(b, 0, 0, 0.13, 0.25, '#1b1412', 0.012, { neat: 1 }));
+      made(b, MT.BARK, () =>
+        b.tube(
+          Array.from({ length: 9 }, (_, i) => {
+            const t = (i / 8) * TAU;
+            const k = 1 + 0.15 * Math.sin(t * 2 + 0.8) + 0.1 * Math.sin(t * 3),
+              x = Math.sin(t) * 0.115 * k,
+              y = Math.cos(t) * 0.235 * k;
+            return [x, y, (h(x, y) ?? 0.05) + 0.005];
+          }),
+          0.05,
+          0.026,
+          '#84736a',
+          { per: b.far || b.constructor.lite ? 1 : 2 }
+        )
+      );
+    })
+  );
+  off();
   b.post(0.5, 3);
-  flare(b, 0.48, 0.7, 6, T, 2.4);
-  bark(b, 0.42, 2, 6);
+  // roots that grip the ground, growing out of the trunk where it leans
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * TAU + 0.2,
+      c = Math.cos(a),
+      s = Math.sin(a),
+      l = rr(b, 0.95, 1.35);
+    limb(
+      b,
+      [
+        [0.24 + c * 0.24, 0.72, 0.04 + s * 0.24],
+        [0.08 + c * 0.46, 0.3, s * 0.46],
+        [0.02 + c * 0.75 - s * 0.1, 0.07, s * 0.75 + c * 0.1],
+        [c * l + s * 0.12, -0.12, s * l - c * 0.12]
+      ],
+      0.16,
+      0.05,
+      T,
+      6
+    );
+  }
   const B = (a, l, up, y0, r = 0.2) => {
     const c = Math.cos(a),
       s = Math.sin(a),
@@ -399,12 +444,27 @@ const deadCurl = b => {
         [c * l * 0.4 - 0.2, y0 + up * 0.2, s * l * 0.4],
         [c * l * 0.65 - 0.2, y0 + up * 0.65, s * l * 0.65],
         [c * l * 0.95 - 0.2, y0 + up * 0.75, s * l * 0.95],
-        [c * l * 1.1 - 0.2, y0 + up, s * l * 1.1]
+        [c * l * 1.1 - 0.2, y0 + up, s * l * 1.1],
+        [c * l * 0.98 - 0.2 - s * 0.12, y0 + up + 0.24, s * l * 0.98 + c * 0.12]
       ];
     ink(b, 0.8, () => {
       limb(b, p, r, 0.035, T, 6);
-      b.beam(p[2], [p[2][0] - s * 0.55 + c * 0.1, p[2][1] + 0.6, p[2][2] + c * 0.55], 0.07, T, { r2: 0.015 });
-      b.beam(p[3], [p[3][0] + s * 0.5 + c * 0.3, p[3][1] - 0.1, p[3][2] - c * 0.5 + s * 0.3], 0.05, T, { r2: 0.012 });
+      // every twig bends round on itself, like the trunk
+      const twig = (q, d, r, per) =>
+        b.tube(
+          [
+            [0, 0, 0],
+            [0.3, 0.16, 0.5],
+            [0.42, 0.55, 0.85],
+            [0.16, 0.86, 0.95]
+          ].map(([o, y, t]) => [q[0] + (c * o - s * t) * d, q[1] + y * Math.abs(d), q[2] + (s * o + c * t) * d]),
+          r,
+          0.012,
+          T,
+          { per }
+        );
+      twig(p[2], 0.75, 0.068, 2);
+      twig(p[3], -0.5, 0.05, 1);
     });
   };
   B(0.1, 1.9, 1.5, 3);
