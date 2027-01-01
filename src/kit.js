@@ -111,7 +111,7 @@ const A3 = new THREE.Vector3(),
   HIT = new THREE.Vector3(),
   RAY = new THREE.Ray();
 // how high the surface lies over the local z=0 face at x, y; null past its edge. Without a surface: z itself
-const lie = (b, z, lift, reach = 0.35) => {
+export const lie = (b, z, lift, reach = 0.35) => {
   const T = b.skin;
   if (!T) return () => z + lift;
   const m = b.m || new THREE.Matrix4(),
@@ -221,11 +221,15 @@ export const crack = (b, x, y, len, a = -1.5, z = 0.012, o = {}) =>
 // a soft-edged blotch on the local z=0 face. bend: the radius of a round thing that it lies on
 export const blot = (b, x, y, rx, ry, col, z = 0.015, o = {}) =>
   aside(b, (b.far ? 12 : 30) + 6, dice(x, y, rx, ry), () => {
-    const { bend, sides: N, ...o2 } = o,
+    const { bend, sides: N, neat, ...o2 } = o,
       round = bend || b.skin,
       n = N || (b.far ? 12 : round ? (b.constructor.lite ? 9 : 16) : 30),
       a = [],
-      f = Array.from({ length: 5 }, (_, i) => [n < 20 ? (i % 3) + 2 : i + 2, b.R() * TAU, 0.17 / (1 + i * 0.45)]),
+      f = Array.from({ length: 5 }, (_, i) => [
+        n < 20 ? (i % 3) + 2 : i + 2,
+        b.R() * TAU,
+        (neat ? 0.02 : 0.17) / (1 + i * 0.45)
+      ]),
       h = bend ? q => z + Math.sqrt(Math.max(0, bend * bend - q * q)) - bend : lie(b, z, 0),
       Q = (t, e) => {
         let r = 0.88;
@@ -513,10 +517,10 @@ export const vineOn = (b, pts, r = 0.035, col = '#6f7a3c', leaf = MOSS2) =>
       { sway: 0.1, w: 0.42 }
     );
   });
-// a sheet with thickness; f(u,v) -> [x,y,z]; colour may be a function of the cell
+// a sheet with thickness; f(u,v) -> [x,y,z]; colour may be a function of the cell; as: no finer than asked for
 export const cloth = (b, f, nu, nv, col, o = {}) => {
   if (b.mt === undefined) return made(b, MT.CLOTH, () => cloth(b, f, nu, nv, col, o));
-  if (!b.far) {
+  if (!b.far && !o.as) {
     const p = f(0.37, 0.43),
       q = f(0.37, 0.43);
     if (p.every((v, i) => v === q[i])) {

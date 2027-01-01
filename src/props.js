@@ -1,7 +1,8 @@
 // Fixtures and small things around camp, each sculpted from its painting.
-import { MT, Ring, Tip, Turned } from './look.js';
+import { MT, Ring, Tip, Turned, own } from './look.js';
 import * as THREE from 'three';
 import {
+  raw,
   made,
   TAU,
   V,
@@ -46,7 +47,8 @@ import {
   bottle,
   frondFern,
   flower5,
-  crack
+  crack,
+  skin
 } from './kit.js';
 import { write } from './letters.js';
 const R90 = Math.PI / 2,
@@ -278,60 +280,205 @@ const pegLine = (b, a, c, sag, things) => {
   rope(b, a, c, sag, 0.022, '#4a4038', 10);
   things.forEach(f => f(at));
 };
-const laundry = b => {
-  const A = [0, 2.45, 2.1],
-    C = [0, 2.65, -2.1];
-  const hang = (t0, t1, h, col, dk, shape) => at => {
-    const f = (u, v) => {
-      const p = at(t0 + (t1 - t0) * u),
-        k = shape ? shape(u, v) : 1;
-      return [
-        p[0] + Math.sin(u * 8 + v * 2) * 0.07 * (0.3 + v),
-        p[1] - 0.02 - v * h * k - Math.sin(u * Math.PI) * 0.06,
-        p[2]
-      ];
-    };
-    cloth(b, f, 10, 7, (u, v) => (Math.sin(u * 8 + v * 2) > 0.5 ? dk : col), { sway: 0.4, th: 0.018, vary: 0.05 });
-    ink(b, 0.4, () => {
-      for (const t of [t0 + 0.015, t1 - 0.015]) {
-        const p = at(t);
-        b.box(0.04, 0.17, 0.05, '#b89c80', p[0], p[1] + 0.02, p[2], [0, 0, 0], { sway: 0.2 });
-      }
-    });
+// clothes are hollow: a tube of cloth along a line on the washing line's own plane. path(v) -> [along, down, half width, half depth]
+const LINE = 4.2,
+  sack = (b, at, path, nu, nv, col, o = {}) => {
+    const few = b.far ? 0.42 : b.constructor.lite ? 0.85 : 1,
+      f = (u, v) => {
+        const [s, y, r, e] = path(v, u),
+          p = path(Math.max(0, v - 0.02), u),
+          q = path(Math.min(1, v + 0.02), u),
+          l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1,
+          a = u * TAU,
+          c = Math.cos(a) * r,
+          m = at((s + ((q[1] - p[1]) / l) * c) / LINE),
+          d = y - ((q[0] - p[0]) / l) * c,
+          crease = Math.sin(s * 9 + d * 7 + u * 13) * 0.016 * Math.min(1, v * 3);
+        return [m[0] + Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** 0.7 * e + crease, m[1] - d, m[2]];
+      };
+    cloth(b, f, Math.round(nu * few), Math.round(nv * few), col, { sway: 0.4, th: 0.009, vary: 0.05, as: 1, ...o });
     return f;
-  };
-  pegLine(b, A, C, 0.16, [
-    hang(0.13, 0.33, 0.95, '#d9943f', '#bd7a30', u => 0.88 + 0.12 * Math.cos(u * 6.3)),
-    at => {
-      const f = hang(0.4, 0.72, 1.45, '#a98a45', '#8f7336')(at);
-      patch(b, f, 0.12, 0.4, 0.55, 0.75, '#b9a06a', 1);
-      patch(b, f, 0.12, 0.4, 0.55, 0.75, '#b9a06a', -1);
+  },
+  // a split wooden peg that holds on to the line
+  pin = (b, at, s) =>
+    ink(b, 0.4, () => {
+      const p = at(s / LINE);
+      for (const k of [-1, 1])
+        b.box(0.022, 0.16, 0.034, '#d9b184', p[0] + k * 0.021, p[1] + 0.022, p[2], [0, 0, k * -0.1], { sway: 0.2 });
+    });
+const laundry = b => {
+  const soft = (a, c, v) => {
+      v = Math.max(0, Math.min(1, (v - a) / (c - a)));
+      return v * v * (3 - 2 * v);
     },
-    hang(0.78, 0.93, 0.75, '#5f8f8d', '#4b7876')
+    RED = '#e0652c',
+    PALE = '#f0dfba',
+    TROUSER = '#b08a35';
+  pegLine(b, [0, 2.45, 2.1], [0, 2.65, -2.1], 0.16, [
+    // a striped shirt, its collar sagging between two pegs
+    at => {
+      const C = 0.98;
+      sack(
+        b,
+        at,
+        (v, u) => {
+          const c = Math.cos(u * TAU),
+            neck = 1 - soft(0.15, 0.48, Math.abs(c)),
+            top = 0.03 + neck * (Math.sin(u * TAU) > 0 ? 0.13 : 0.05) + 0.07 * soft(0.7, 1, Math.abs(c));
+          return [
+            C,
+            top + (0.95 - top) * v,
+            0.38 - 0.05 * Math.sin(v * 3.1),
+            0.02 + 0.1 * soft(0, 0.5, v) + neck * 0.05 * (1 - v)
+          ];
+        },
+        18,
+        12,
+        (u, v) => (v < 0.09 && Math.abs(Math.cos(u * TAU)) < 0.5 ? RED : Math.floor(v * 12) % 2 ? PALE : RED)
+      );
+      for (const k of [-1, 1]) {
+        sack(
+          b,
+          at,
+          v => [
+            C + k * (0.29 + 0.3 * Math.sin(Math.min(1, v * 1.6) * 1.57)),
+            0.14 + 0.62 * v * v + 0.1 * v,
+            0.125 - 0.045 * v,
+            0.055 + 0.02 * Math.sin(v * 3)
+          ],
+          10,
+          9,
+          (u, v) => (v > 0.88 ? RED : Math.floor(v * 9) % 2 ? PALE : RED)
+        );
+        pin(b, at, C + k * 0.27);
+      }
+    },
+    // trousers, mended at the knee
+    at => {
+      const C = 2.28;
+      sack(
+        b,
+        at,
+        v => [C, 0.02 + 0.4 * v, 0.27 + 0.05 * v, 0.025 + 0.1 * v],
+        16,
+        5,
+        (u, v) => (v < 0.2 ? '#7c6128' : TROUSER)
+      );
+      for (const k of [-1, 1]) {
+        const f = sack(
+          b,
+          at,
+          v => [C + k * (0.16 + 0.05 * v), 0.3 + 1.0 * v, 0.165 - 0.035 * v, 0.1 - 0.02 * v],
+          12,
+          10,
+          (u, v) => (v > 0.9 ? '#dcc48a' : TROUSER)
+        );
+        if (k > 0) for (const q of [0.17, 0.67]) patch(b, f, q, q + 0.16, 0.4, 0.6, '#4f9a94', 1);
+        pin(b, at, C + k * 0.2);
+      }
+    },
+    // a pair of socks, and one that has lost its other half
+    at => {
+      for (const [C, h, c] of [
+        [2.96, 0.36, '#3f9a94'],
+        [3.27, 0.4, '#3f9a94'],
+        [3.6, 0.3, '#d9579f']
+      ]) {
+        sack(
+          b,
+          at,
+          v => {
+            const t = soft(0.42, 0.7, v),
+              l = Math.max(0, v - 0.55) / 0.45,
+              r = 0.078 * (v > 0.8 ? Math.sqrt(Math.max(0, 1 - ((v - 0.8) / 0.2) ** 2)) : 1);
+            return [
+              C - 0.03 + 0.2 * l,
+              0.015 + h * Math.min(1, v / 0.55) + 0.04 * t,
+              r + 0.014 * (t - t * t) * 4,
+              r * 0.6
+            ];
+          },
+          8,
+          13,
+          (u, v) => (v < 0.15 || v > 0.84 || (v > 0.46 && v < 0.62) || (h < 0.35 && Math.floor(v * 13) % 2) ? PALE : c)
+        );
+        pin(b, at, C - 0.02);
+      }
+    }
   ]);
 };
 const bunting = b =>
   pegLine(b, [-2.1, 2.7, 0], [2.1, 2.5, 0], 0.3, [
-    at =>
-      ['#e2559f', '#4f9a94', '#d9579f', '#4f9a94', '#dda23f'].forEach((c, i) => {
+    at => {
+      // the ends of the line, knotted round the posts
+      ink(b, 0.4, () => {
+        for (const [x, y, k] of [
+          [-2.1, 2.7, 1],
+          [2.1, 2.5, -1]
+        ])
+          b.tube(
+            [
+              [x + k * 0.11, y, 0.08],
+              [x + k * 0.17, y - 0.12, 0.12],
+              [x + k * 0.13, y - 0.3, 0.1]
+            ],
+            0.02,
+            0.014,
+            '#4a4038',
+            { per: 1, sway: 0.2 }
+          );
+      });
+      ['#e2559f', '#3f9a94', '#d9579f', '#3f9a94', '#e0a52f'].forEach((c, i) => {
         const t = 0.1 + i * 0.19,
-          w = 0.62;
-        cloth(
-          b,
-          (u, v) => {
-            const p = at(t + (((u - 0.5) * w) / 4.2) * (1 - v * 0.85));
+          w = [0.6, 0.66, 0.58, 0.64, 0.6][i],
+          h = [0.8, 0.74, 0.82, 0.72, 0.78][i],
+          // folded over the line at the top, blown to one side, its point worn
+          f = (u, v) => {
+            const k = Math.max(0, (v - 0.07) / 0.93),
+              p = at(t + (((u - 0.5) * w) / 4.2) * (1 - k * 0.9)),
+              worn = v > 0.85 ? Math.sin(u * 15 + i * 2) * 0.03 : 0;
             return [
-              p[0],
-              p[1] - v * 0.78 - (v > 0.7 ? Math.sin(u * 14 + i) * 0.07 : 0),
-              Math.sin(v * 3 + u * 3) * 0.06
+              p[0] + k * k * 0.06 * Math.sin(i * 2.3),
+              p[1] + 0.024 - k * h - worn,
+              Math.sin(k * 3.4 + u * 4 + i) * 0.055 * Math.min(1, k * 3) + (v < 0.07 ? 0.012 : 0)
             ];
           },
-          4,
-          5,
-          (u, v) => (u > 0.6 && v < 0.5 ? '#' + new THREE.Color(c).multiplyScalar(0.8).getHexString() : c),
-          { sway: 0.4, th: 0.012 }
+          rows = 13,
+          dark = '#' + new THREE.Color(c).multiplyScalar(0.72).getHexString();
+        skin(
+          b,
+          () =>
+            cloth(
+              b,
+              f,
+              b.far ? 4 : 7,
+              b.far ? 6 : rows,
+              (u, v) => (v < 0.09 ? dark : i % 2 && Math.floor(v * rows) % 4 > 1 ? '#f3e6c8' : c),
+              {
+                sway: 0.4,
+                th: 0.008,
+                as: 1,
+                vary: 0.05
+              }
+            ),
+          () => {
+            if (i % 2 || b.far) return;
+            const q = at(t);
+            for (const s of [0, 1])
+              on(b, [q[0], q[1], 0], [0, s * Math.PI, 0], () => {
+                for (const [x, y, r] of i === 2
+                  ? [[0, -0.25, 0.1]]
+                  : [
+                      [-0.13, -0.17, 0.05],
+                      [0.09, -0.21, 0.05],
+                      [-0.02, -0.38, 0.05]
+                    ])
+                  blot(b, x, y, r, r, '#f3e6c8', 0.012, { sides: r > 0.06 ? 10 : 7, neat: 1, sway: 0.4 });
+              });
+          }
         );
-      })
+      });
+    }
   ]);
 const paperLanterns = b =>
   pegLine(b, [-2.25, 2.85, 0], [2.25, 2.7, 0], 0.3, [
@@ -751,47 +898,78 @@ const fenceIron = b => {
   b.solid(3.1, 2.1, 0.3);
 };
 const scrapPile = b => {
-  const S = ['#a4553f', '#8f4a3a', '#7d7672', '#96635a', '#6d6864'],
-    sheet = (x, y, z, w, h, r, c) =>
-      on(b, [x, y, z], r, () => {
-        b.box(w, h, 0.05, c, 0, 0, 0, [0, 0, 0], { vary: 0.05 });
-        for (const f of [-1, 1])
-          on(b, [0, 0, 0], f > 0 ? 0 : Math.PI, () => {
-            for (let i = 0; i < 3; i++)
-              blot(
+  const S = ['#a8502f', '#8a4127', '#8d9490', '#4d8f92', '#c3bba8'],
+    RUST = ['#9c4a26', '#7a3517', '#b9652f'],
+    // wavy roofing iron, or a flat panel with a turned edge; both bent and eaten by rust
+    sheet = (x, y, z, w, h, r, c, wavy) =>
+      on(b, [x, y, z], r, () =>
+        made(b, MT.PAINT, () => {
+          const bend = rr(b, -0.12, 0.12),
+            k = rr(b, 0, 6),
+            bite = Math.floor(rr(b, 0, 4)),
+            waves = Math.round(w * 9);
+          skin(
+            b,
+            () =>
+              cloth(
                 b,
-                rr(b, -0.3, 0.3) * w,
-                rr(b, -0.3, 0.3) * h,
-                rr(b, 0.1, 0.25) * w,
-                rr(b, 0.1, 0.25) * h,
-                pick(b, S),
-                0.03
-              );
-            ink(b, 0, () => {
-              for (const q of [-1, 1])
-                for (const k of [-1, 1])
-                  b.cyl(0.025, 0.025, 0.015, INK, q * w * 0.42, k * h * 0.42, 0.03, [R90, 0, 0], { seg: 5 });
-            });
-          });
-      });
-  for (const [x, y, z, w, h, r, c] of [
-    [-0.35, 0.95, -0.25, 0.85, 1.0, [-0.4, 0.3, 0.25], 2],
-    [0.35, 0.85, -0.05, 0.95, 1.0, [-0.5, 0.2, -0.2], 0],
-    [0.7, 0.9, -0.3, 0.8, 0.7, [-0.3, -0.2, -0.15], 2],
-    [-0.5, 0.5, 0.4, 0.85, 0.85, [-0.7, 0.3, 0.2], 0],
-    [-1.0, 0.5, -0.1, 0.7, 0.8, [-0.6, 0.9, 0.4], 1],
-    [0.15, 0.35, 0.55, 0.8, 0.55, [-1.1, 0.2, 0.3], 3],
-    [1.05, 0.45, -0.3, 1.0, 0.7, [-1.2, 0.2, -0.2], 4],
-    [-0.9, 0.3, 0.5, 0.7, 0.6, [-1.2, 0.6, 0], 4],
-    [0.1, 0.2, 0.8, 0.9, 0.6, [-1.4, 0.1, 0.2], 4],
-    [0.1, 1.2, -0.45, 0.6, 0.5, [-0.2, 0.5, 0.4], 1]
+                (u, v) => [
+                  (u - 0.5) * w,
+                  (v - 0.5) * h + (v > 0.9 ? Math.sin(u * 19 + k) * 0.03 : 0),
+                  (wavy ? Math.sin(u * waves * TAU) * 0.026 : u < 0.06 || u > 0.94 ? -0.05 : 0) +
+                    bend * (4 * (v - 0.5) ** 2 - 0.4 * Math.sin(u * 5 + k)) +
+                    (u > 0.7 && v > 0.6 ? (u - 0.7) * (v - 0.6) * 1.6 * (bite - 1.5) : 0)
+                ],
+                wavy ? (b.far ? waves * 2 : (waves * 3.5) | 0) : b.far ? 4 : 16,
+                b.far ? 2 : wavy ? 3 : 5,
+                S[c],
+                { th: 0.008, vary: 0.1, as: 1 }
+              ),
+            () => {
+              if (b.far) return;
+              for (const f of [0, 1])
+                on(b, [0, 0, 0], [0, f * Math.PI, 0], () => {
+                  blot(b, rr(b, -0.3, 0.3) * w, h * 0.38, rr(b, 0.18, 0.3) * w, 0.16 * h, pick(b, RUST), 0.004);
+                  blot(b, rr(b, -0.3, 0.3) * w, rr(b, -0.3, 0.1) * h, 0.14 * w, 0.14 * h, pick(b, RUST), 0.005);
+                  drips(b, -0.36 * w, 0.36 * w, 0.34 * h, 0.35 * h, 3, pick(b, RUST), 0.006);
+                });
+            }
+          );
+        })
+      );
+  for (const q of [
+    [-0.35, 0.95, -0.25, 0.85, 1.0, [-0.4, 0.3, 0.25], 2, 1],
+    [0.35, 0.85, -0.05, 0.95, 1.0, [-0.5, 0.2, -0.2], 0, 1],
+    [0.7, 0.9, -0.3, 0.8, 0.7, [-0.3, -0.2, -0.15], 3, 0],
+    [-0.5, 0.5, 0.4, 0.85, 0.85, [-0.7, 0.3, 0.2], 4, 0],
+    [-1.0, 0.5, -0.1, 0.7, 0.8, [-0.6, 0.9, 0.4], 1, 1],
+    [1.05, 0.45, -0.3, 1.0, 0.7, [-1.2, 0.2, -0.2], 2, 1],
+    [-0.9, 0.3, 0.5, 0.7, 0.6, [-1.2, 0.6, 0], 3, 0],
+    [0.1, 0.2, 0.8, 0.9, 0.6, [-1.4, 0.1, 0.2], 0, 1]
   ])
-    sheet(x, y, z, w, h, r, S[c]);
-  b.blob(0.7, '#4d4744', 0, 0.2, 0, [1.3, 0.6, 0.8]);
+    sheet(...q);
+  // what the sheets lean on: an oil drum on its side, and a pipe
+  drum(b, 0.34, 0.95, -0.62, 0.34, -0.12, '#3f7f86', [0.1, 0.2, -R90 + 0.12]);
+  made(b, MT.PAINT, () => {
+    b.tube(
+      [
+        [-1.25, 0.1, -0.62],
+        [-0.3, 0.75, -0.62],
+        [0.5, 1.3, -0.5],
+        [0.72, 1.62, -0.42]
+      ],
+      0.05,
+      0.05,
+      '#8f5a3a',
+      { per: 2, vary: 0.2 }
+    );
+  });
   on(b, [0.85, 0.55, 0.75], [-0.35, 0.35, 0], () => tire(b, 0, 0, 0, [0, 0, 0], 0.45));
   board(b, [-1.45, 0.1, 0.75], [-0.35, 0.08, 1.25], 0.2, 0.1, '#a5866b');
   board(b, [0.05, 0.08, 1.45], [1.6, 0.1, 0.95], 0.24, 0.1, '#a5866b');
   board(b, [1.1, 0.3, -0.6], [1.35, 1.45, -0.7], 0.16, 0.08, '#a5866b');
+  tuftOf(b, -1.1, 0, 0.85, 12, 0.5);
+  tuftOf(b, 1.25, 0, 0.35, 10, 0.45);
   b.solid(2.2, 1.1, 1.5);
 };
 const plankBench = b => {
@@ -1003,48 +1181,251 @@ const cartWeeds = b => {
   });
   b.solid(1.8, 1.6, 1.1);
 };
-const can = b => {
-  ink(b, 0.45, () => {
-    b.cyl(0.15, 0.15, 0.4, '#dd6a22', 0, 0.22, 0, [0, 0, 0], { seg: 14, vary: 0.05 });
-    for (const [y, r] of [
-      [0.03, 0.135],
-      [0.43, 0.135]
-    ])
-      b.cyl(r, r, 0.05, '#a9a49c', 0, y, 0, [0, 0, 0], { seg: 14 });
-  });
-  ink(b, 0, () => {
-    b.cyl(0.11, 0.11, 0.02, '#7d7872', 0, 0.452, 0, [0, 0, 0], { seg: 12 });
-    b.box(0.09, 0.015, 0.05, '#cfcac2', 0.02, 0.47, 0, [0, 0.4, 0.1]);
-    for (let i = 0; i < 7; i++) {
-      const a = i * 0.9;
-      on(b, [0, 0, 0], a, () =>
-        on(b, [0, 0, 0.152], 0, () => {
-          ink(b, 0, () => b.box(0.035, 0.13, 0.006, '#96441f', 0, 0.36, 0));
-          blot(b, 0, 0.05, 0.035, 0.04, '#96441f', 0.003);
-        })
-      );
-    }
-    for (const y of [0.19, 0.22, 0.25]) b.add(new Ring(0.151, 0.005, 3, 14, 1.2), '#8a3d1a', [0, y, 0], [R90, 0, 0]);
-  });
+// turned from a profile of [radius, height]; push(angle, height) says how far it is knocked in there
+const lathe = (b, pts, n, col, push, o = {}) => {
+  const g = new THREE.LatheGeometry(
+      pts.map(p => new THREE.Vector2(...p)),
+      b.far ? 8 : b.constructor.lite ? Math.round(n * 0.7) : n
+    ),
+    a = g.attributes.position;
+  for (let i = 0; push && i < a.count; i++) {
+    const X = a.getX(i),
+      Z = a.getZ(i),
+      r = Math.hypot(X, Z);
+    if (r < 0.01) continue;
+    const k = 1 - push(Math.atan2(X, Z), a.getY(i)) / r;
+    a.setXYZ(i, X * k, a.getY(i), Z * k);
+  }
+  b.add(own(g), col, [0, 0, 0], [0, 0, 0], [1, 1, 1], 0, 0, o.vary ?? 0.05);
 };
-const bucket = b => {
-  pail(b, 0, 0, 0, 1.25, { col: '#d9d5cb', fill: '#8fae3a', down: 1 });
-  ink(b, 0, () => {
-    for (let i = 0; i < 4; i++)
-      on(b, [0, 0, 0], i * 1.2 + 0.3, () =>
-        on(b, [0, 0, 0.27], [-0.14, 0, 0], () => {
-          drips(b, -0.08, 0.08, 0.5, 0.3, 3, '#8fae3a', 0.02);
-        })
+// a drinks can that somebody squeezed: the waist is pressed in and creased, the paint is flaking off the tin
+const can = b => {
+  const near = (a, c) => Math.atan2(Math.sin(a - c), Math.cos(a - c)),
+    push = (a, y) =>
+      0.045 * Math.exp(-(near(a, 0.9) ** 2) * 2.2 - ((y - 0.25) / 0.07) ** 2) +
+      0.03 * Math.exp(-(near(a, -2.1) ** 2) * 2.6 - ((y - 0.2) / 0.06) ** 2) -
+      0.008 * Math.sin(a * 5) * Math.exp(-(((y - 0.24) / 0.07) ** 2));
+  ink(b, 0.45, () => {
+    made(b, MT.METAL, () => {
+      lathe(
+        b,
+        [
+          [0, 0.03],
+          [0.1, 0.03],
+          [0.118, 0.008],
+          [0.149, 0.045]
+        ],
+        18,
+        '#b9b5ad'
       );
-    on(b, [0.38, 0.02, 0.22], [-R90, 0, 0], () => {
-      blot(b, 0, 0, 0.3, 0.16, '#8fae3a', 0);
-      blot(b, -0.35, -0.2, 0.09, 0.06, '#8fae3a', 0);
+      lathe(
+        b,
+        [
+          [0.15, 0.385],
+          [0.128, 0.432],
+          [0.136, 0.446],
+          [0.126, 0.452],
+          [0.116, 0.43],
+          [0, 0.428]
+        ],
+        18,
+        '#c9c5bd'
+      );
+      b.box(0.05, 0.008, 0.09, '#dedad2', 0.0, 0.442, 0.02, [-0.12, 0.4, 0]);
     });
-    for (let i = 0; i < 5; i++)
-      on(b, [0, 0, 0], b.R() * TAU, () =>
-        on(b, [0, 0.15, 0.245], [-0.14, 0, 0], () => blot(b, 0, 0, 0.05, 0.07, '#9a958a', 0.01))
-      );
+    made(b, MT.PAINT, () =>
+      skin(
+        b,
+        () =>
+          lathe(
+            b,
+            [
+              [0.149, 0.045],
+              [0.151, 0.12],
+              [0.15, 0.17],
+              [0.15, 0.21],
+              [0.15, 0.25],
+              [0.15, 0.29],
+              [0.151, 0.34],
+              [0.15, 0.385]
+            ],
+            18,
+            '#e8691c',
+            push
+          ),
+        () => {
+          made(b, MT.PLAIN, () => {
+            // a dark zigzag round the shoulder and two lines round the foot
+            const T = [],
+              N = b.far ? 7 : 11,
+              q = (i, y) => {
+                const a = (i / N) * TAU,
+                  r = 0.157 - push(a, y);
+                return [Math.sin(a) * r, y, Math.cos(a) * r];
+              };
+            for (let i = 0; i < N; i++) {
+              T.push(
+                ...q(i, 0.387),
+                ...q(i, 0.345),
+                ...q(i + 0.5, 0.387),
+                ...q(i + 0.5, 0.387),
+                ...q(i, 0.345),
+                ...q(i + 0.5, 0.275)
+              );
+              T.push(
+                ...q(i + 0.5, 0.387),
+                ...q(i + 0.5, 0.275),
+                ...q(i + 1, 0.345),
+                ...q(i + 0.5, 0.387),
+                ...q(i + 1, 0.345),
+                ...q(i + 1, 0.387)
+              );
+              if (!b.far)
+                for (const y of [0.07, 0.095])
+                  T.push(
+                    ...q(i, y),
+                    ...q(i + 1, y - 0.012),
+                    ...q(i + 1, y),
+                    ...q(i, y),
+                    ...q(i, y - 0.012),
+                    ...q(i + 1, y - 0.012)
+                  );
+            }
+            raw(b, T, '#8a3a1c', { vary: 0.04 });
+            for (const a of [0, Math.PI])
+              on(b, [0, 0, 0], a, () =>
+                on(b, [0, 0, 0.15], 0, () => {
+                  blot(b, 0, 0.19, 0.072, 0.072, '#fff0c9', 0.007, { neat: 1, sides: b.far ? 8 : 14 });
+                  if (!b.far)
+                    brush(
+                      b,
+                      [
+                        [0.03, 0.245],
+                        [-0.022, 0.185],
+                        [0.022, 0.19],
+                        [-0.028, 0.13]
+                      ],
+                      0.011,
+                      '#d23f2a',
+                      0.021
+                    );
+                })
+              );
+          });
+          on(b, [0, 0, 0], 1.7, () => on(b, [0, 0, 0.15], 0, () => blot(b, 0, 0.14, 0.045, 0.03, '#b9b5ad', 0.006)));
+        }
+      )
+    );
   });
+  ink(b, 0, () => on(b, [0, 0.431, 0.07], [-R90, 0, 0], () => blot(b, 0, 0, 0.034, 0.024, '#2b2522', 0, { sides: 9 })));
+};
+// an enamel pail with the last of the green paint: it ran over the rim, and the brush still lies across
+const bucket = b => {
+  const G = '#86b51f';
+  made(b, MT.PAINT, () =>
+    ink(b, 0.5, () =>
+      skin(
+        b,
+        () =>
+          lathe(
+            b,
+            [
+              [0, 0.02],
+              [0.222, 0.02],
+              [0.226, 0],
+              [0.262, 0.25],
+              [0.274, 0.268],
+              [0.266, 0.288],
+              [0.298, 0.5],
+              [0.322, 0.518],
+              [0.316, 0.542],
+              [0.292, 0.532],
+              [0.262, 0.38]
+            ],
+            18,
+            '#e6e0d2',
+            (a, y) => 0.022 * Math.exp(-((a - 1.9) ** 2) * 4 - ((y - 0.13) / 0.08) ** 2),
+            { vary: 0.03 }
+          ),
+        () => {
+          const face = (a, fn) =>
+            on(b, [0, 0, 0], a, () => on(b, [0, 0.27, 0.262], [-0.14, 0, 0], () => ink(b, 0, fn)));
+          // where it was poured: over the rim, and down in runs
+          made(b, MT.PLAIN, () => {
+            for (const [a, w, l] of [
+              [0.55, 0.9, 0.4],
+              [3.6, 0.55, 0.28]
+            ]) {
+              const P = [
+                [0.262, 0.385],
+                [0.288, 0.534],
+                [0.317, 0.55],
+                [0.33, 0.519],
+                [0.303, 0.495],
+                [0.292, 0.43]
+              ].map(q => new THREE.Vector2(...q));
+              b.add(
+                new THREE.LatheGeometry(P, b.far ? 2 : 5, a - w / 2, w),
+                G,
+                [0, 0, 0],
+                [0, 0, 0],
+                [1, 1, 1],
+                0,
+                0,
+                0.04
+              );
+              for (const d of [-0.36, -0.02, 0.3])
+                face(a + d * w, () => drips(b, -0.012, 0.012, 0.19, l * (1 - d * d * 4), 1, G, 0.01));
+            }
+          });
+          for (const [a, x, y, r] of [
+            [1.95, 0, -0.14, 0.06],
+            [-0.5, 0.02, 0.17, 0.045],
+            [4.3, 0, -0.2, 0.05]
+          ])
+            face(a, () => {
+              blot(b, x, y, r, r * 0.8, '#8f4a24', 0.003, { sides: 9 });
+              if (!b.far) blot(b, x, y, r * 0.55, r * 0.42, '#3f2c25', 0.006, { sides: 7 });
+            });
+        }
+      )
+    )
+  );
+  // the paint inside, still wet
+  made(b, 1.1, () => b.cyl(0.268, 0.262, 0.02, G, 0, 0.385, 0, [0, 0, 0], { seg: 18 }));
+  made(b, MT.METAL, () =>
+    ink(b, 0.4, () => {
+      // the handle hangs down on one side, with a wooden grip
+      b.tube(
+        [
+          [0.315, 0.49, 0],
+          [0.29, 0.34, -0.2],
+          [0.06, 0.22, -0.325],
+          [-0.06, 0.22, -0.325],
+          [-0.29, 0.34, -0.2],
+          [-0.315, 0.49, 0]
+        ],
+        0.011,
+        0.011,
+        '#5b5753',
+        { per: 1 }
+      );
+      b.beam([0.07, 0.222, -0.326], [-0.07, 0.222, -0.326], 0.024, '#b07f4d');
+    })
+  );
+  on(b, [0.02, 0.56, 0.1], [0, 0.5, 0.06], () => {
+    b.box(0.36, 0.022, 0.045, '#c98f4e', -0.13, 0, 0, [0, 0, 0]);
+    b.box(0.07, 0.03, 0.085, '#a9a49c', 0.085, 0, 0, [0, 0, 0]);
+    made(b, MT.CLOTH, () => b.box(0.13, 0.034, 0.088, G, 0.18, -0.004, 0, [0, 0, -0.06]));
+  });
+  ink(b, 0, () =>
+    on(b, [0.38, 0.012, 0.22], [-R90, 0, 0], () =>
+      made(b, 1.1, () => {
+        blot(b, -0.06, 0, 0.24, 0.17, G, 0, { sides: 18 });
+        blot(b, 0.24, 0.13, 0.06, 0.045, G, 0, { sides: 9 });
+      })
+    )
+  );
 };
 const herbPlanter = b => {
   const W = 1.05,
@@ -1496,29 +1877,81 @@ export const PROPS = {
   'caps-bowl': capsBowl,
   'car-sunk': carSunk,
   'tele-pole': b => {
+    const down = b.constructor.lite || b.far;
     b.beam([-0.1, -0.5, 0.1], [1.3, 7.9, -1.3], 0.2, '#7d5f4c', { r2: 0.15, seg: 8 });
+    // along the pole itself: a tin cap, iron bands, a number plate and the irons that linesmen climbed on
+    on(b, [-0.1, -0.5, 0.1], [0, R90 / 2, 0], () =>
+      on(b, [0, 0, 0], [0, 0, -Math.atan2(1.98, 8.4)], () => {
+        made(b, MT.METAL, () => {
+          b.cyl(0.05, 0.172, 0.08, '#8b8f8c', 0, 8.65, 0, [0.05, 0, 0.06], { seg: 11, vary: 0.2 });
+          for (const y of [1.9, 6.95])
+            b.cyl(0.183 - (y - 1.9) * 0.004, 0.187 - (y - 1.9) * 0.004, 0.07, '#6b4b39', 0, y, 0);
+          for (let i = 0; i < 6; i++) {
+            const k = i % 2 ? 1 : -1,
+              y = 3.5 + i * 0.56;
+            b.beam([0, y, k * 0.12], [0, y + 0.03, k * 0.38], 0.022, '#7b4a32');
+          }
+        });
+        on(b, [0, 2.95, 0], [0, 0.5, 0], () => {
+          made(b, MT.PAINT, () => b.box(0.24, 0.3, 0.02, '#e0b53a', 0, 0, 0.19, [0, 0, 0.05]));
+          ink(b, 0, () =>
+            on(b, [0, 0, 0.205], [0, 0, 0.05], () =>
+              write(b, '27', 0, -0.06, 0.13, 0.014, '#2c2420', 0.004, { mid: 1 })
+            )
+          );
+        });
+      })
+    );
     on(b, [1.14, 7.0, -1.14], 0.1, () => {
       board(b, [-1.35, 0, 0], [1.35, 0, 0], 0.2, 0.16, '#7a5c4a');
       for (const s of [-1, 1]) board(b, [0, -0.7, 0.05], [s * 0.75, -0.05, 0.05], 0.09, 0.07, '#6d5243');
       for (const x of [-1.2, -0.6, 0.6, 1.2]) {
         b.cyl(0.03, 0.03, 0.16, INK, x, 0.16, 0, [0, 0, 0], { seg: 5 });
-        ink(b, 0.5, () => {
-          b.cyl(0.1, 0.12, 0.14, '#9ab5b0', x, 0.28, 0, [0, 0, 0], { seg: 9 });
-          b.cyl(0.06, 0.1, 0.12, '#b5ccc6', x, 0.4, 0, [0, 0, 0], { seg: 9 });
-        });
+        // glass bells, one of them shot to pieces
+        made(b, 1.1, () =>
+          ink(b, 0.5, () => {
+            b.cyl(0.085, 0.118, 0.11, '#57b3a3', x, 0.25, 0);
+            if (x !== -0.6) {
+              b.cyl(0.045, 0.1, 0.17, '#7fd0c0', x, 0.37, 0);
+            } else b.add(new Tip(0.05, 0.1, 4), '#7fd0c0', [x + 0.02, 0.34, 0], [0, 0, 0.3]);
+          })
+        );
       }
+      // the wires snapped long ago: they hang down, curl up at the end, and show their copper
       ink(b, 0.35, () => {
-        for (const [x, l] of [
-          [-1.2, 2.2],
-          [0.6, 3.1],
-          [1.2, 1.4]
+        for (const [x, l, k] of [
+          [-1.2, 2.2, 1],
+          [0.6, 3.1, -1],
+          [1.2, 1.4, 1]
         ]) {
-          let p = [x, 0.25, 0.1];
-          for (let i = 1; i < 6; i++) {
-            const q = [x + Math.sin(i * 1.3) * 0.14 + 0.1, 0.25 - (l * i) / 5, 0.1 + Math.cos(i) * 0.06];
-            b.beam(p, q, 0.02, INK, { seg: 3, sway: 0.1 * i });
-            p = q;
-          }
+          const e = [x + k * 0.34, 0.3 - l, 0.14];
+          made(b, 1, () =>
+            b.tube(
+              [
+                [x - 0.09, 0.26, 0.08],
+                [x + k * 0.1, 0.24, 0.12],
+                [x + k * 0.13, 0.25 - l * 0.4, 0.14],
+                [x - k * 0.02, 0.22 - l * 0.85, 0.08],
+                [x + k * 0.16, 0.14 - l, 0.1],
+                e
+              ],
+              0.02,
+              0.018,
+              '#2c2724',
+              { per: down ? 1 : 2, sway: 0.15 }
+            )
+          );
+          for (const q of [-1, 1])
+            b.beam(
+              e,
+              [e[0] + k * 0.07 + q * 0.03, e[1] + 0.1 - Math.abs(q) * 0.03, e[2] + q * 0.04],
+              0.008,
+              '#d9793a',
+              {
+                r2: 0.004,
+                sway: 0.15
+              }
+            );
         }
       });
     });
