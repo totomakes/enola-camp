@@ -338,7 +338,7 @@ export function makeJest(X) {
       const grid = new Map(),
         kerb = {};
       for (const [n, [p, q]] of rim.entries()) {
-        if (n % 900 === 899) await rest();
+        if (n % 250 === 249) await rest();
         const x = (p[0] + q[0]) / 2,
           z = (p[1] + q[1]) / 2,
           i = Math.round(x / 1.2),

@@ -56,9 +56,6 @@ const ALL = [
   ['nan', makeNaN, { x: 143.6, z: 35.4, a: 0.5 }]
 ];
 
-// what takes long enough to be felt, and is therefore worked out a little at a time
-const SLOW = ['seer', 'tea', 'tinker', 'cavern', 'listen', 'stove', 'hooded', 'cleric1', 'cleric2', 'jada', 'nan'];
-
 // a flat deck you can stand on: { x, y, z, hx, hz, a }
 const deckFloor = d => {
   const c = Math.cos(d.a || 0),
@@ -88,26 +85,30 @@ export async function placeRides(X, jest, rest, fast) {
     let hold = 0;
     const p = (typeof at === 'function' ? at(things) : at) || KEY[id],
       t0 = performance.now(),
-      build = dry => {
-        const q = performance.now();
-        const g = dry ? new Group() : jest.group,
+      build = () => {
+        const q = performance.now(),
           was = Build.lite;
         Build.lite = !!X.small; // phones get the lean version
-        let t;
         try {
-          t = make({ ...X, scene: g }, { x: p.x, z: p.z, a: p.a || 0, y: W.heightAt(p.x, p.z) });
+          return make({ ...X, scene: jest.group }, where);
         } finally {
           Build.lite = was;
+          hold = Math.max(hold, performance.now() - q);
         }
-        if (dry) t.root.traverse(m => m.geometry?.dispose());
-        hold = Math.max(hold, performance.now() - q);
+      },
+      where = { x: p.x, z: p.z, a: p.a || 0, y: W.heightAt(p.x, p.z) },
+      twice = async () => {
+        let g;
+        const t = await calmly(dry => make.steps({ ...X, scene: dry ? (g = new Group()) : jest.group }, where), rest);
+        g?.traverse(m => m.geometry?.dispose());
         return t;
       },
-      r = make.steps
-        ? await walk(make.steps({ ...X, scene: jest.group }, { x: p.x, z: p.z, a: p.a || 0, y: W.heightAt(p.x, p.z) }))
-        : SLOW.includes(id) && !fast()
-          ? await calmly(build, rest)
-          : build(false);
+      r =
+        make.twice && !fast()
+          ? await twice()
+          : make.steps
+            ? await walk(make.steps({ ...X, scene: jest.group }, where))
+            : build();
     saved += await weldAll(r.root, rest);
     jest.add(id, r, [r.solids || r.solid].flat().filter(Boolean));
     if (r.floor) W.extra.push(r.floor);

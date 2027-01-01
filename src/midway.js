@@ -1,10 +1,11 @@
 // Jesterday's two games of skill. The high striker: swing the mallet when the needle is high and ring the bell.
 // The duck stall: tin ducks ride a chain behind a plank counter; knock them over with the slingshot before the music stops.
+import { paced } from './jestkit.js';
 import * as THREE from 'three';
 import { Build } from './models.js';
 import { Ring, Turned } from './look.js';
-import { cloth, ivy, moss, patch, plate } from './kit.js';
-import { ell, cap, chain as limb, sculpt, hue, blend, sm, fleck } from './sculpt.js';
+import { clothing, ivy, moss, patch, plate } from './kit.js';
+import { ell, cap, chain as limb, sculpted, inside, hue, blend, sm, fleck } from './sculpt.js';
 import { at, board } from './trim.js';
 const TAU = Math.PI * 2,
   CREAM = '#efe0bd',
@@ -12,8 +13,9 @@ const TAU = Math.PI * 2,
   GOLD = '#c9962c',
   IRON = '#5d5a55',
   WOOD = ['#8a5f38', '#a87849', '#96683e', '#7d5533'];
-const show = (b, p, mat) => {
-  const m = new THREE.Mesh(b.finish().geo, mat);
+const show = (b, p, mat) => put(b.finish().geo, p, mat);
+const put = (geo, p, mat) => {
+  const m = new THREE.Mesh(geo, mat);
   m.castShadow = true;
   m.userData.always = true;
   p.add(m);
@@ -198,8 +200,8 @@ export function makeStriker(X, { x, z, y, a = 0 }) {
   return api;
 }
 // a pressed tin duck, flat-bottomed, on its peg; looks along +x
-export function duck(b, c, k = 0) {
-  sculpt(
+export function* duck(b, c, k = 0) {
+  yield* sculpted(
     b,
     [
       ell([0, 0.16, 0], [0.24, 0.15, 0.1], c, 0.06),
@@ -239,7 +241,7 @@ export function duck(b, c, k = 0) {
   b.cyl(0.018, 0.018, 0.16, IRON, 0, -0.04, 0, [0, 0, 0], { seg: 8 });
 }
 export const STALL = { hx: 2.1, hz: 1.35, n: 5 };
-export function makeDucks(X, { x, z, y, a = 0 }) {
+function* ducksSteps(X, { x, z, y, a = 0 }) {
   const mat = X.mat || X.W.lit,
     root = new THREE.Group(),
     { hx, hz, n } = STALL;
@@ -272,9 +274,13 @@ export function makeDucks(X, { x, z, y, a = 0 }) {
       }
     });
   wall(hx * 2, 0, hz, 0, 1.0, 1);
+  yield;
   wall(hz * 2, -hx, 0, -Math.PI / 2, 1.0, 2);
+  yield;
   wall(hz * 2, hx, 0, Math.PI / 2, 1.0, 3);
+  yield;
   wall(hx * 2, 0, -hz, Math.PI, 2.5, 4);
+  yield;
   at(b, 0, 1.04, hz - 0.05, 0, () => board(b, hx * 2 + 0.3, 0.42, 0.07, '#b98a55', { split: 1, nails: 1 }));
   b.mt = 2;
   for (const s of [-1, 1]) {
@@ -284,11 +290,13 @@ export function makeDucks(X, { x, z, y, a = 0 }) {
     wound(b, [s * hx, 2.68, hz], [s * hx, 2.86, hz], 0.078);
     wound(b, [s * hx, 3.26, -hz], [s * hx, 3.44, -hz], 0.078);
   }
+  yield;
   for (const [Y, Z] of [
     [2.86, hz],
     [3.46, -hz]
   ])
     b.beam([-hx - 0.1, Y, Z], [hx + 0.1, Y, Z], 0.05, '#6b4a2e', { seg: 9 });
+  yield;
   // torn striped awning, front edge in tongues
   const aw = (u, v) => {
     const X0 = (0.5 - u) * (hx * 2 + 0.5),
@@ -304,7 +312,7 @@ export function makeDucks(X, { x, z, y, a = 0 }) {
     ];
   };
   b.mt = 5;
-  cloth(
+  yield* clothing(
     b,
     aw,
     Build.lite ? 72 : 180,
@@ -317,6 +325,7 @@ export function makeDucks(X, { x, z, y, a = 0 }) {
     },
     { th: 0.016, under: '#a98878' }
   );
+  yield;
   patch(b, aw, 0.2, 0.28, 0.3, 0.5, '#2f7f88', 1);
   // two rails on brackets, a wheel at each end, and a painted pond behind
   b.mt = 7;
@@ -336,9 +345,14 @@ export function makeDucks(X, { x, z, y, a = 0 }) {
     }
     b.beam([-hx + 0.2, Y - 0.02, Z], [hx - 0.2, Y - 0.02, Z], 0.016, '#77736a', { seg: 6 });
   }
+  yield;
   // prizes on the counter, and the car door that became the gate
   for (let i = 0; i < 3; i++)
-    at(b, 1.15 + i * 0.3, 1.05, hz - 0.04 + (i % 2) * 0.08, i, () => duck(b, [CREAM, '#c9703a', '#8fa9a8'][i], i));
+    yield* inside(
+      b,
+      f => at(b, 1.15 + i * 0.3, 1.05, hz - 0.04 + (i % 2) * 0.08, i, f),
+      () => duck(b, [CREAM, '#c9703a', '#8fa9a8'][i], i)
+    );
   at(
     b,
     hx + 0.1,
@@ -381,24 +395,27 @@ export function makeDucks(X, { x, z, y, a = 0 }) {
     },
     -0.16
   );
+  yield;
   moss(b, -hx, 0.1, hz, 0.4, 0.3, 0.3);
-  show(b, root, mat);
-  const looks = ['#c9703a', CREAM].map((c, i) => {
-      const q = new Build(9820 + i);
-      duck(q, c, i * 3);
-      return q.finish().geo;
-    }),
-    ducks = [0, 1].flatMap(r =>
-      Array.from({ length: n }, (_, i) => {
-        const g = new THREE.Group(),
-          m = new THREE.Mesh(looks[(i + r) % 2], mat);
-        m.castShadow = true;
-        m.userData.always = true;
-        g.add(m);
-        root.add(g);
-        return { r, i, g, m, s: (i + r * 0.5) / n, down: 0, f: 0 };
-      })
-    );
+  put((yield* b.finishing()).geo, root, mat);
+  const looks = [];
+  for (const c of ['#c9703a', CREAM]) {
+    const i = looks.length,
+      q = new Build(9820 + i);
+    yield* duck(q, c, i * 3);
+    looks.push((yield* q.finishing()).geo);
+  }
+  const ducks = [0, 1].flatMap(r =>
+    Array.from({ length: n }, (_, i) => {
+      const g = new THREE.Group(),
+        m = new THREE.Mesh(looks[(i + r) % 2], mat);
+      m.castShadow = true;
+      m.userData.always = true;
+      g.add(m);
+      root.add(g);
+      return { r, i, g, m, s: (i + r * 0.5) / n, down: 0, f: 0 };
+    })
+  );
   X.scene.add(root);
   const v = new THREE.Vector3(),
     W2 = hx - 0.45;
@@ -457,3 +474,4 @@ export function makeDucks(X, { x, z, y, a = 0 }) {
   api.step(0, 0);
   return api;
 }
+export const makeDucks = paced(ducksSteps);

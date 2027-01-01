@@ -45,7 +45,14 @@ const MOVE = {
   'dock-rope': [126.6, -108.4, Math.PI / 2],
   'rowboat-a': [131.4, -104.6, 0.5],
   // room to swing between the trail and the treehouse
-  'tire-swing': [86.6, -119.2, 0]
+  'tire-swing': [86.6, -119.2, 0],
+  // clear of the roof of the petrol station
+  'pickup-red': [76.9, -140, -Math.PI / 2],
+  // beside the view of the tallest cube, and lighting the jetty instead
+  'street-lamp~122': [124.6, -120.3, -Math.PI / 2],
+  // off the trail of pictures, and away from the green house
+  'stump-broken': [71.2, -99, 0],
+  'car-overgrown': [127.7, -126.6, -Math.PI / 2]
 };
 // what a memory brings, in the order the old map had it
 export const LATE = ['rowboat-a', 'a-frame', 'tarp-tent', 'radio-hut', 'watch-tower', 'shack'];
@@ -340,22 +347,25 @@ export function makeFirst(X) {
         0.7 + R() * 0.7
       );
     }
-    // no tree stands in front of a name: [kind, metres in front of it, half as far to the sides]
+    // no tree and no tall flower stands in front of a name: [kind, metres in front of it, half as far to the sides]
     const clear = [];
     for (const [k, d, w, q = 1] of [
       ['junk-store', 9, 4.5],
       ['trailer-truck', 9, 6.5],
       ['trailer-truck', 9, 6.5, -1],
-      ['goodneeds', 12, 6]
+      ['goodneeds', 12, 6],
+      ['market-stalls', 7.5, 5]
     ]) {
       const o = stand.find(o => o.k === k);
       if (o) clear.push([o.x, o.z, Math.sin(o.a) * q, Math.cos(o.a) * q, d, w]);
     }
     for (const k in pl)
-      if (BIG.test(k) || k === 'sapling')
+      if (!/flora-(grass|clover|moss)/.test(k))
         pl[k] = pl[k].filter(o =>
-          clear.every(([x, z, s, c, d, w]) => {
-            const f = (o.x - x) * s + (o.z - z) * c;
+          clear.every(([x, z, s, c, far, w]) => {
+            // ferns only in the first few steps
+            const d = BIG.test(k) || /sapling|bloom/.test(k) ? far : 4,
+              f = (o.x - x) * s + (o.z - z) * c;
             return f < 0 || f > d || Math.abs((o.x - x) * c - (o.z - z) * s) > w;
           })
         );
@@ -408,15 +418,12 @@ export function makeFirst(X) {
         L = FIRST.strings.map(q => [...own(F1.x + q[0], F1.z + q[1]), ...own(F1.x + q[2], F1.z + q[3])]);
       for (let i = 0; i < 6; i++) {
         // a ring of them round the big fire
-        const a = (i * TAU) / 6 + 0.3,
-          c = a + TAU / 6,
-          r = 6.6;
-        L.push([
-          FIRE1.x + Math.cos(a) * r,
-          FIRE1.z + Math.sin(a) * r,
-          FIRE1.x + Math.cos(c) * r,
-          FIRE1.z + Math.sin(c) * r
-        ]);
+        const at = k => {
+          // the third stands beside the tent, not in it
+          const [a, r] = k % 6 === 2 ? [2, 6] : [((k % 6) * TAU) / 6 + 0.3, 6.6];
+          return [FIRE1.x + Math.cos(a) * r, FIRE1.z + Math.sin(a) * r];
+        };
+        L.push([...at(i), ...at(i + 1)]);
       }
       const poles = new Map();
       for (const [x0, z0, x1, z1] of L) {

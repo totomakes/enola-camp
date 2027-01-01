@@ -1,4 +1,5 @@
 // The fires of Jesterday: the pit in the plaza, and the burn barrels. Cold iron and charred wood until somebody lights them.
+import { paced } from './jestkit.js';
 import * as THREE from 'three';
 import { Turned, Ring, small } from './look.js';
 import { flame, flameMat } from './fire.js';
@@ -107,7 +108,7 @@ export const firelog = (b, p, q, r, burnt = 0.6, col = '#7a5238') => {
   );
 };
 // ------------------------------------------------------------------ the plaza fire pit: fits a circle of 2.4
-export function makePlazaFire(X, pos) {
+function* plazaFire(X, pos) {
   const S = stand(X, pos),
     b = new Fine(9500);
   // ash and black earth, hollow in the middle
@@ -159,6 +160,7 @@ export function makePlazaFire(X, pos) {
       )
     );
   }
+  yield;
   // the last fire, leaning together
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * TAU + 0.3,
@@ -172,6 +174,7 @@ export function makePlazaFire(X, pos) {
     );
   }
   firelog(b, [-0.34, 0.1, 0.16], [0.3, 0.13, -0.05], 0.066, 0.95);
+  yield;
   // four logs to sit on, flat where everybody sat
   const seats = [0.62, 2.19, 3.76, 5.33];
   seats.forEach((a, i) => {
@@ -226,7 +229,8 @@ export function makePlazaFire(X, pos) {
   b.mt = 1;
   b.blob(0.05, '#e8d8be', 0.57, 0.297, 0.465, [1.15, 0.9, 0.9], { rough: 0, vary: 0 });
   b.blob(0.036, '#8a4f2a', 0.545, 0.312, 0.455, [1, 0.8, 1], { rough: 0, vary: 0 });
-  S.show(b);
+  yield;
+  yield* S.showing(b);
   // the coals under it, when it burns
   const g = new Fine(9505);
   g.mt = 1;
@@ -275,6 +279,8 @@ export function makePlazaFire(X, pos) {
     }
   };
 }
+export const makePlazaFire = paced(plazaFire);
+makePlazaFire.twice = true; // see calmly() in sculpt.js
 // ------------------------------------------------------------------ a burn barrel. o.kind: 0 by the ticket booth, 1 the tinkerer's, with his things warming on it
 export function makeBarrel(X, pos) {
   const S = stand(X, pos),
