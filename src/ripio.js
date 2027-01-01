@@ -758,12 +758,12 @@ export function makeRipio(X) {
     hurry() {
       pace = 0;
     },
-    inside: p => p.x > 176,
-    // other: the First Camp is wearing its own shadows
+    inside: p => p.x > 176 && p.z < 6,
+    // other: the First Camp or Jesterday is wearing its own shadows
     show(eye, other) {
-      group.visible = eye.x > 60 && state === 2 && !(other && eye.z < -96 && eye.x < 150);
-      if (!other) wearShadows(state === 2 && eye.x > 117 ? S : null);
-      const h = state === 2 && eye.x > 215;
+      group.visible = eye.x > 60 && state === 2 && !(other && (eye.z > 50 || (eye.z < -96 && eye.x < 150)));
+      if (!other) wearShadows(state === 2 && eye.x > 117 && eye.z < 30 ? S : null);
+      const h = state === 2 && eye.x > 215 && eye.z < 6;
       if (h !== hushed) hide(h);
     }
   };

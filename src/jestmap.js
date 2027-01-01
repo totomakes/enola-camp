@@ -228,3 +228,5 @@ export function jestGround(x, z, ns) {
   const q = ns(x * 0.17 + 5, z * 0.17);
   return q > 0.6 ? 'm' : q > 0.38 ? 'n' : 'l';
 }
+// where the floors of this place are the ones to stand on
+export const jestBox = (x, z) => x > 118 && x < 306 && z > 6 && z < 194;

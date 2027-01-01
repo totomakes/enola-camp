@@ -46,7 +46,7 @@ export const STOPS = [
   ['The path to Ripio', [w[0] + Math.cos(w[2]) * 2.5, w[1] - Math.sin(w[2]) * 2.5], w[2]],
   ['Camp, by the ice cream van', [BAY[0], BAY[1]], -1.57],
   ['The relic field', [12.9, 76.7], Math.PI],
-  ['The giant helmet', [89.2, 39.8], 2.75],
+  ['The giant helmet', [347.2, 121.8], 2.75],
   ['The middle of Ripio', [255.9, -73.4], 1.57],
   ['The junk pit', [321.6, -108.3], 0.39]
 ];
@@ -72,7 +72,7 @@ export function makeTinker(X, rip, junk, finds) {
     },
     has = id => !!G().rip?.made?.includes(id),
     use = id => has(id) && !(G().off || []).includes(id),
-    home = p => p.x > 180, // the dog never leaves the yard
+    home = p => p.x > 180 && p.z < 6, // the dog never leaves the yard
     fitted = id => !!G().rip?.fit?.includes(id),
     runs = () => (G().rip?.fit || []).length >= PARTS.length;
   const mesh = (fn, seed) => {
