@@ -35,6 +35,7 @@ import { makeCrossing, makeScales, RIVER, SCALES } from './courses.js';
 import { makeTreehouse } from './treehouse.js';
 import { makeRipio } from './ripio.js';
 import { makeFirst } from './first.js';
+import { makeFirstQuest } from './firstquest.js';
 import { firstOut } from './firstmap.js';
 import { makeRipQuest, LORE as RIPLORE } from './ripquest.js';
 import { along, ripioBounds, wayOut, RIP } from './ripiomap.js';
@@ -1218,7 +1219,10 @@ const first = makeFirst({
   compile,
   moonD: U.moonD.value,
   keep: /[?&]keep/.test(location.search),
-  keeps: () => []
+  // what there is to do in it is made further down, long before anybody walks there
+  keeps: () => camp1.keeps(),
+  furnish: o => camp1.furnish(o),
+  grown: () => camp1.grown()
 });
 const fortX = {
   me,
@@ -1644,6 +1648,34 @@ const extras = makeExtras({
   saved: id => ((G.extra ||= {})[id] ||= {}),
   go: (x, z) => mods0.go(V(x, W.heightAt(x, z) + 2.4, z), V(x, W.heightAt(x, z) + 1.5, z - 4), 0)
 });
+const camp1 = makeFirstQuest(
+  {
+    ...climbX,
+    climbs,
+    small: touch,
+    touch,
+    hud: () => hud(),
+    jump: () => keys.has('Space') || up > 0,
+    bent: () => mods.bent(),
+    pop: p => wilds.burst(p),
+    model: id => stall.model(id),
+    open: () => !!panel,
+    dress: () => dress(),
+    give: id => give(id),
+    is: id => stall.is(id),
+    more: n => mods0.more(n),
+    cook: () => showCook(),
+    wardrobe: () => showWear(),
+    card: (L, n, m, t) => showLore(L, n, m, t),
+    panel: redo => panelKit(redo),
+    openPanel: title => {
+      $('#plt').textContent = title;
+      if (panel !== 'play') open('play');
+    },
+    closePanel: () => closePanel()
+  },
+  first
+);
 const ripSign = makeRipSign({ scene, W, small: touch }, rip),
   chat = makeHeap({
     ...climbX,
@@ -1844,8 +1876,14 @@ function showBook() {
             'There is a workbench across from Ginger\u2019s garage.'
           ]
     ),
+    sec('The First Camp', camp1.book()),
     sec('Who sells what', [
       'Sprite\u2019s stall in the relic field: masks and hats. The Burukatz machine: tricks for the slingshot and for your feet.',
+      ...(G.first?.far
+        ? [
+            'In the First Camp: Pocket at GOODNEEDS has marshmallows, glow powder and news of lost cubes, Relish puts one topping on a hot dog, and the market buys fish and swaps scrap.'
+          ]
+        : []),
       ...(G.told?.ripio || G.rip?.junk || rip.ready
         ? [
             'In Ripio: the junk store buys scrap and sells tape, Packs sews things to carry, Slings has bolts and the tin game, the mango stand pours drinks, the cat\u2019s counter changes the bulbs, and Ginger builds karts.'
@@ -1986,7 +2024,8 @@ const t3 = V(),
     kids.gear.spring =
       (stall.is('feather') ? 1.3 : 1) *
       (wilds.own('spring') && !isOff('spring') ? 2 : 1) *
-      (fishing.has('jump') || nights.has('jump') ? 1.5 : 1);
+      (fishing.has('jump') || nights.has('jump') ? 1.5 : 1) *
+      (camp1.has('relish') ? 1.35 : 1);
     kids.gear.cloak = stall.is('moth') ? 1 : 0;
     kids.gear.twice = stall.is('rocket') ? 1 : 0;
     kids.gear.hover = stall.is('propeller') ? 1 : 0;
@@ -2624,6 +2663,7 @@ const OWN = 'enola3d-own',
     G.told.caught = G.told.call = 1;
   },
   QUESTS = [
+    ['Everything in the First Camp', () => camp1.all()],
     ['Light every lantern', lampsOn],
     [
       'Wake the antenna',
@@ -2776,6 +2816,9 @@ const mods0 = {
         ['The scales', V(84, 3, 62), V(92, 8, 67.5)],
         ['The path to Ripio', V(44, 2.6, -29.8), V(68, 2, -34)],
         ['The Ripio sign', V(168, 2.6, -47), V(186.5, 5, -46.4)],
+        ['The First Camp', V(62, 3, -86), V(66, 2, -104)],
+        ['The First Camp\u2019s big fire', V(105, 3, -117), V(105, 1, -124)],
+        ['The lamp line', V(104, 3, -141), V(98, 7, -148)],
         ['Ripio', V(199, 3, -46.4), V(240, 3, -46)],
         ['The junk store', V(0, 0, 0), V(1, 0, 0), 'junk'],
         ['The kart race', V(0, 0, 0), V(1, 0, 0), 'kart'],
@@ -2876,7 +2919,7 @@ const mods0 = {
           ? mods0.go(V(251, 2.4, -109.5), V(250.6, 2.5, -118), 0)
           : mods0.go(V(242, 2.4, -46.8), V(242, 2, -52.2), 0)
     },
-    extras: () => extras.menu,
+    extras: () => [...extras.menu, ...camp1.menu()],
     tinker: {
       shop: () => showBench(),
       all: () => {
@@ -3350,17 +3393,20 @@ function hud() {
     `<b class="${G.done ? 'on' : ''}" style="--f:${G.ant / ANT}"></b>`;
   $('#dots').setAttribute('aria-label', `${litN()} of 8 lanterns lit. Antenna ${G.done ? 'lit' : 'dark'}.`);
   const coldF = fires.out();
-  $('#goal').textContent = relics.inside(me.p)
-    ? `Relics: ${G.seen.length} of ${relics.list.length}`
-    : coldF.length && !fort.inside(me.p)
-      ? `Relight the fire at ${coldF[0].n}`
-      : fort.inside(me.p) && !G.fortOn
-        ? `Crew fort: ${fort.count()} of 5 lights`
-        : G.done
-          ? `Memories ${G.read.length} of ${mems.length}, keepsakes ${G.kept.length} of ${keeps.length}, stars ${play.stars()}`
-          : G.wake
-            ? `Antenna: ${G.ant} of ${ANT}`
-            : `Lanterns lit: ${litN()} of 8`;
+  $('#goal').textContent =
+    first.ready && first.inside(me.p)
+      ? camp1.goal()
+      : relics.inside(me.p)
+        ? `Relics: ${G.seen.length} of ${relics.list.length}`
+        : coldF.length && !fort.inside(me.p)
+          ? `Relight the fire at ${coldF[0].n}`
+          : fort.inside(me.p) && !G.fortOn
+            ? `Crew fort: ${fort.count()} of 5 lights`
+            : G.done
+              ? `Memories ${G.read.length} of ${mems.length}, keepsakes ${G.kept.length} of ${keeps.length}, stars ${play.stars()}`
+              : G.wake
+                ? `Antenna: ${G.ant} of ${ANT}`
+                : `Lanterns lit: ${litN()} of 8`;
   $('#plb2').hidden = !G.done;
   $('#blink').textContent = G.wake && !(play.run && /dare|forty/.test(play.run.kind)) ? 'Call' : 'Blink';
 }
@@ -3457,7 +3503,7 @@ function showRelic(o) {
   if (fresh && G.seen.length === relics.list.length)
     later = { t: 0.1, f: () => say('You have stood under every relic.', 7) };
 }
-function showLore(L, n, m) {
+function showLore(L, n, m, place = 'Ripio') {
   $('#mt').textContent = L[1];
   $('#ml').replaceChildren(
     ...[...L[2], L[3]].map((t, i, a) => {
@@ -3467,7 +3513,7 @@ function showLore(L, n, m) {
       return p;
     })
   );
-  $('#mc').textContent = `Ripio ${n} of ${m}`;
+  $('#mc').textContent = `${place} ${n} of ${m}`;
   open('mem');
   $('#mem').classList.add('low');
   hud();
@@ -3525,6 +3571,24 @@ $('#yes').onclick = () => {
   closePanel();
   intro();
 };
+// where you are and which way you look
+function mapMe(x, P, s = 1) {
+  const [a, b] = P(me.p);
+  x.translate(a, b);
+  x.rotate(-me.yaw);
+  x.scale(s, s);
+  x.beginPath();
+  x.moveTo(0, -17);
+  x.lineTo(11, 12);
+  x.lineTo(0, 6);
+  x.lineTo(-11, 12);
+  x.closePath();
+  x.fillStyle = '#fff';
+  x.strokeStyle = '#10181c';
+  x.lineWidth = 4;
+  x.stroke();
+  x.fill();
+}
 function ripMap() {
   const c = $('#mapc'),
     x = c.getContext('2d');
@@ -3573,27 +3637,13 @@ function ripMap() {
     );
   if (kart.at.x > 180) disc(kart.at, 11, '#3f9a94', '#efe4cd');
   disc(rq.climb, 12, rq.climb.done ? '#ffcf7a' : '#8a6a3a', '#efe4cd');
-  {
-    const [a, b] = P(me.p);
-    x.translate(a, b);
-    x.rotate(-me.yaw);
-    x.beginPath();
-    x.moveTo(0, -17);
-    x.lineTo(11, 12);
-    x.lineTo(0, 6);
-    x.lineTo(-11, 12);
-    x.closePath();
-    x.fillStyle = '#fff';
-    x.strokeStyle = '#10181c';
-    x.lineWidth = 4;
-    x.stroke();
-    x.fill();
-  }
+  mapMe(x, P);
   x.restore();
 }
 function toggleMap() {
   if (panel === 'map') return closePanel();
   open('map');
+  if (camp1.map($('#mapc'), $('#mapc').getContext('2d'), P => mapMe($('#mapc').getContext('2d'), P, 0.8))) return;
   if (rip.ready && me.p.x > 120) return ripMap();
   const c = $('#mapc'),
     x = c.getContext('2d'),
@@ -3739,6 +3789,32 @@ function toggleMap() {
     x.fillRect(a - 7, b, 14, 9);
   }
   {
+    const e = { x: 56, z: -44 },
+      [a, b] = P(e);
+    x.save();
+    x.font = '800 30px system-ui,sans-serif';
+    const w = x.measureText('First Camp').width;
+    x.shadowColor = 'rgba(0,0,0,.5)';
+    x.shadowBlur = 14;
+    x.fillStyle = '#3f8f88';
+    x.beginPath();
+    x.roundRect(a - 8, b - 26, w + 74, 52, 26);
+    x.fill();
+    x.shadowBlur = 0;
+    x.fillStyle = x.strokeStyle = '#fff6e6';
+    x.fillText('First Camp', a + 14, b + 11);
+    x.lineWidth = 5;
+    x.lineCap = x.lineJoin = 'round';
+    x.beginPath();
+    x.moveTo(a + w + 40, b + 12);
+    x.lineTo(a + w + 40, b - 12);
+    x.moveTo(a + w + 30, b - 2);
+    x.lineTo(a + w + 40, b - 12);
+    x.lineTo(a + w + 50, b - 2);
+    x.stroke();
+    x.restore();
+  }
+  {
     const e = { x: 47, z: -29.8 },
       [a, b] = P(e);
     x.save();
@@ -3769,7 +3845,7 @@ function toggleMap() {
     for (const q of kart.spots) if (q.x < 150 && !q.out) disc(q, 6, '#3f9a94', '#efe4cd');
     if (K.x < 130) disc(K, 10, '#3f9a94', '#efe4cd');
   }
-  for (const c of climbs) if (c.x < 150) disc(c, 11, c.done ? '#ffcf7a' : '#8a6a3a', '#efe4cd');
+  for (const c of climbs) if (c.x < 150 && c.z > -75) disc(c, 11, c.done ? '#ffcf7a' : '#8a6a3a', '#efe4cd');
   if (vanish.here) disc(TOWER, 11, '#c9a4ff', '#ff7cc4');
   disc(stall.spot, 9, '#ff8fb8', '#fff0d8');
   for (const s of radio.spots) if (G.tins?.includes(s.i)) disc(s.p, 5, '#8f74c9', '#efe4cd');
@@ -4023,7 +4099,8 @@ const light = (i, p, r, c, k) => {
   U.C.value[i].copy(c).multiplyScalar(k);
 };
 
-const TEAL = ['#0d2b31', '#2c5660', '#5d757c']
+const SNOW = ['#8fa9b8', '#a9bfca', '#dbe9f2'].map(c => new THREE.Color(c)),
+  TEAL = ['#0d2b31', '#2c5660', '#5d757c']
     .map(c => new THREE.Color(c))
     .concat(new THREE.Color().setRGB(0.03, 0.12, 0.125), new THREE.Color().setRGB(0.008, 0.04, 0.05)),
   BL = {
@@ -4119,15 +4196,19 @@ function step(dt) {
       (stall.is('tube') && W.heightAt(me.p.x, me.p.z) < -0.35 && me.p.y < 2.2 ? 1.6 : 1) *
       (!onFoot && stall.is('propeller') ? 1.25 : 1) *
       (nights.has('run') ? 1.45 : 1) *
+      (onFoot && camp1.has('mustard') ? 1.25 : 1) *
+      (!onFoot && camp1.has('chili') ? 1.33 : 1) *
       (me.rush > 0 ? 1 + 0.45 * Math.min(1, (me.rush = Math.max(0, me.rush - dt))) : 1) *
       (onFoot
-        ? ((me.jog = push > 0.1 ? Math.min(1, (me.jog || 0) + dt / 1.4) : 0),
+        ? ((me.jog = push > 0.1 ? Math.min(1, (me.jog || 0) + dt / (stall.is('scarf') ? 0.2 : 1.4)) : 0),
           play.run
             ? 8.6
             : (3.4 + 3.4 * me.jog * me.jog * (3 - 2 * me.jog)) *
               (1 - kids.st.wade * (stall.is('snout') || stall.is('welly') ? 0 : 0.8))) /
-          (1 + kids.hop.slope * 0.75)
+          (1 + (stall.is('foxy') ? 0 : kids.hop.slope * 0.75))
         : 1);
+  me.ix = ix;
+  me.iz = iz;
   tmp.set((ix * cy + iz * sy) * SP, iy * SP * 0.68, (-ix * sy + iz * cy) * SP);
   // a course seen from the side is played flat: left, right and up. Nobody can wander off into the depth of it
   const lane = climbs.find(c => c.lane !== undefined && c.lane !== null)?.lane;
@@ -4385,6 +4466,7 @@ function step(dt) {
   tinker.tick(dt, T, go);
   nights.tick(dt, T, go);
   extras.tick(dt, T, go);
+  camp1.tick(dt, T, go);
   chat.tick(dt, T, go);
   ripSign.tick(dt, T, cam.position);
   radio.tick(dt, T, go);
@@ -4410,7 +4492,7 @@ function step(dt) {
               ? `Climb: ${house.clock.toFixed(1)} s`
               : climbs.some(c => c.clock !== null)
                 ? `Climb: ${climbs.find(c => c.clock !== null).clock.toFixed(1)} s`
-                : '';
+                : camp1.clock;
     if (s !== berryT) $('#berry').textContent = berryT = s;
   }
   {
@@ -4716,6 +4798,7 @@ function step(dt) {
       tinker.see(see);
       nights.see(see);
       extras.see(see);
+      camp1.see(see);
     }
     if (!play.run) chat.see(see);
     see(stall.spot, 3, 0, { x: showWear, say: 'Look at the masks', p: stall.spot });
@@ -4735,9 +4818,11 @@ function step(dt) {
       };
   }
   if (radio.digging) focus = null;
+  if (camp1.on) focus = go ? camp1.action() : null;
   if (kart.on) focus = go ? kart.action() : null;
   else if (fishing.on) focus = { x: () => {}, say: fishing.label, p: me.p };
-  else if (!focus && fishing.water && go && !play.run) focus = { x: () => fishing.cast(), say: 'Cast a line', p: me.p };
+  else if (!focus && !camp1.on && fishing.water && go && !play.run)
+    focus = { x: () => fishing.cast(), say: 'Cast a line', p: me.p };
   if (giving) {
     giveT -= dt;
     const out = fly.length,
@@ -4901,6 +4986,13 @@ function step(dt) {
       U.zen.value.lerp(TEAL[4], q * damp(2.5, dt));
     }
   }
+  if (camp1.snow > 0) {
+    // somebody shook the globe: the whole world goes white
+    const q = camp1.snow * (1 - look46) * 0.75;
+    U.fogC.value.lerp(SNOW[0], q);
+    U.sky.value.lerp(SNOW[1], q);
+    U.moonC.value.lerp(SNOW[2], q * 0.7);
+  }
   const thick = dk > 0.02 ? 1 : mods.sky(dt, renderer);
   play.glow(mine);
   const fg = playing ? 0.029 - Math.min(n, 15) * 0.0006 - wk * 0.004 + dk * 0.008 : 0.013;
@@ -4976,6 +5068,7 @@ function step(dt) {
     light(13, tmp.copy(fb.p).setY(fb.p.y + 0.5), 14, warm, glowOf(fb));
   else light(13, tmp.set(van.x, van.y + 2, van.z + 3), 11, warm, wk * 0.7);
   rq.light(light, cam.position, T);
+  camp1.light(light, cam.position, T);
   // draw the small lights
   pn = 0;
   dotK = 1 - 0.88 * dk;
@@ -5095,6 +5188,7 @@ function step(dt) {
   tinker.draw(dot, T, cam.position);
   nights.draw(dot, T, cam.position);
   extras.draw(dot, T, cam.position);
+  camp1.draw(dot, T, cam.position);
   if (stall.is('goggles'))
     for (const b of junk.bits)
       if (b.t <= 0) {
@@ -5137,7 +5231,8 @@ function step(dt) {
   tinker.show(dt, T, cam.position);
   nights.show(dt, T, cam.position);
   extras.show(dt, T, cam.position);
-  kids.seat = kart.on ? kart.seat(seatO) : null;
+  camp1.show(dt, T, cam.position);
+  kids.seat = kart.on ? kart.seat(seatO) : camp1.seat;
   {
     const w = kart.on && !calmMotion ? kart.rush : 0,
       was = wideK;
@@ -5616,6 +5711,7 @@ if (/[?&]debug/.test(location.search) && /[?&]ripio/.test(location.search))
 if (new URLSearchParams(location.search).has('debug'))
   window.ENOLA = {
     first,
+    camp1,
     extras,
     tinker,
     nights,

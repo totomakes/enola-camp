@@ -484,7 +484,22 @@ export function makeFirst(X) {
       made(k, k, { x: C.x + x * c + z * s, y: C.y + y, z: C.z + z * c - x * s, a: C.a + a, s: 1 });
       await step(0.8);
     }
-    await X.furnish?.({ group, stand, step, shape, walls, cast, things, heights, at, late, spare });
+    await X.furnish?.({
+      group,
+      stand,
+      step,
+      shape,
+      walls,
+      cast,
+      things,
+      heights,
+      at,
+      late,
+      spare,
+      rest,
+      fade,
+      soft: plain({ value: V(58, 76, 1) })
+    });
     for (const id of X.grown?.() || []) grown(id, 1);
     // ---- its own shadows
     S = shadowSet(74, V(104, 0, -124), small ? 1280 : 2304, small ? 640 : 1024);
