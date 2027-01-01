@@ -6,7 +6,8 @@ import { makeClimb } from './climb.js';
 import { flame, flameMat } from './fire.js';
 import { Ring, Turned, small as weak } from './look.js';
 import { on, made, rope } from './kit.js';
-import { word, tower4, deckOf, legs } from './yard.js';
+import { word, tower4, legs } from './yard.js';
+import { at as place, floor as boards, lash } from './trim.js';
 import { scrap } from './letters.js';
 import { car, tyre } from './cars.js';
 import { BELT, makeJunkLift } from './junklift.js';
@@ -24,7 +25,7 @@ export const BARRELS = [
     [25, 14],
     [15.81, 22.46],
     [32, 8],
-    [13.84, 5.92],
+    [14.55, 6.1],
     [24, 25]
   ],
   COST = [8, 8, 9, 9, 10, 10, 25],
@@ -867,6 +868,7 @@ export function makeRipQuest(X, rip) {
       gy = W.heightAt(cx, cz),
       g = (x, z) => W.heightAt(cx + x, cz + z) - gy - 0.15;
     // what the yard kids mended each floor with: a sign, a number plate, a door, a strip of carpet, tyres along the edge
+    const WOOD = ['#a88a68', '#94785a', '#b39775', '#85694f'];
     const SCRAP = ['#d8a62e', '#3f8f9a', '#c4553f', '#d9cdb4', '#7d9a5a', '#c77f92'];
     const patch = (b, s) => {
       const c = SCRAP[s.i % 6],
@@ -889,25 +891,13 @@ export function makeRipQuest(X, rip) {
       // along the side nobody jumps from
       const o = Math.sign(s.z) || 1;
       for (let i = 0; i < 2; i++) tyre(b, (i - 0.5) * s.hx * 0.95, y - 0.2, o * (s.hz + 0.13), [0, 0, i * 2], 0.34);
-      b.mt = 5;
-      for (const e of [-1, 1])
-        for (let k = 0; k < 3; k++)
-          b.box(
-            0.15,
-            0.05,
-            0.1,
-            ['#d6c7a5', '#c9b48a', '#b8a27a'][k],
-            e * s.hx * 0.82,
-            y - 0.2 + k * 0.055,
-            -o * (s.hz - 0.05),
-            [0, 0, e * 0.06]
-          );
+      for (const e of [-1, 1]) lash(b, e * s.hx * 0.82, y, -o * s.hz * 0.68, 0.16, 0.25, 3);
     };
     const look = b => {
       for (const s of COURSE)
         if (s.k === 'deck') {
           on(b, [s.x, 0, s.z], 0, () => {
-            deckOf(b, s.hx, s.hz, s.y);
+            place(b, 0, s.y, 0, 0, () => boards(b, s.hx, s.hz, WOOD, { i: s.i, loose: 0.03 }));
             patch(b, s);
             b.mt = 4;
             const gr = g(s.x, s.z);
@@ -962,7 +952,7 @@ export function makeRipQuest(X, rip) {
         b.mt = 3;
       }
       on(b, [TOP[0], 0, TOP[1]], 0, () => {
-        deckOf(b, TOP[2] * 0.95, TOP[2] * 0.95, H);
+        place(b, 0, H, 0, 0, () => boards(b, TOP[2] * 0.95, TOP[2] * 0.95, WOOD, { loose: 0.03 }));
         b.mt = 4;
         for (const e of [-1, 1]) {
           b.beam([e * 1.1, H - 0.25, 1], [e * 0.7 - TOP[0], H - 3.6, -TOP[1] + 0.8], 0.09, YEL, { seg: 9 });
