@@ -216,7 +216,7 @@ export function areaKit({ scene, W, small, pre, shelves, shapes = {}, on }) {
   function things(k, list, o = {}) {
     let A = shape(k, 4000 + info.kinds * 31),
       F = A.n > 2200 ? shape(k, 4000 + info.kinds * 31, 1) : null;
-    if (small && F && F.n < A.n * 0.72 && A.n > 9000) {
+    if (small && F && F.n < A.n * 0.72 && A.n > (o.most ?? 9000)) {
       F.col = A.col;
       F.rl = A.rl;
       A = F;

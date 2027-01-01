@@ -18,7 +18,8 @@ const C = CAROUSEL,
 export function horse(b, o) {
   const [coat, mane, cloth1, trim] = o.c,
     L = (pts, r) => chain(pts, r, coat, 0.05),
-    k = o.k || 0;
+    k = o.k || 0,
+    g = o.cell || 1; // how coarse: the ones that stand about on their own are carved with a wider knife
   sculpt(
     b,
     [
@@ -100,7 +101,7 @@ export function horse(b, o) {
         [0.17, 0.09, 0.055, 0.055]
       )
     ],
-    0.045,
+    0.045 * g,
     {
       box: [-0.4, -1.28, -1.34, 0.4, 1.04, 1.56],
       mt: 7,
@@ -114,7 +115,7 @@ export function horse(b, o) {
     }
   );
   // hooves, mane, tail: carved locks, each one curling its own way
-  const lock = (pts, r, c = mane) => b.tube(pts, r, 0.012, c, { per: 3, vary: 0.12 });
+  const lock = (pts, r, c = mane) => b.tube(pts, r, 0.012, c, { per: g > 1 ? 1 : 3, vary: 0.12 });
   b.mt = 7;
   for (let i = 0; i < 11; i++) {
     const t = i / 10,
@@ -190,10 +191,18 @@ export function horse(b, o) {
       z
     ];
   };
-  cloth(b, over, 8, 14, (u, v) => (v < 0.1 || v > 0.9 || u < 0.13 || u > 0.87 ? trim : cloth1), { th: 0.012 });
-  for (let i = 0; i < 14; i++)
+  cloth(
+    b,
+    over,
+    g > 1 ? 5 : 8,
+    g > 1 ? 9 : 14,
+    (u, v) => (v < 0.1 || v > 0.9 || u < 0.13 || u > 0.87 ? trim : cloth1),
+    { th: 0.012 }
+  );
+  const fr = g > 2 ? 0 : g > 1 ? 9 : 14;
+  for (let i = 0; i < fr; i++)
     for (const v of [0, 1]) {
-      const q = over(i / 13, v);
+      const q = over(i / (fr - 1), v);
       b.beam(q, [q[0] * 1.02, q[1] - 0.07, q[2]], 0.009, GOLD, { r2: 0.014, seg: 5 });
     }
   b.mt = 7;
@@ -204,7 +213,7 @@ export function horse(b, o) {
       ell([0, 0.09, -0.29], [0.16, 0.08, 0.06], '#7a3f26', 0.06),
       ell([0, 0.06, 0.2], [0.07, 0.09, 0.05], '#7a3f26', 0.05)
     ],
-    0.034,
+    0.034 * g,
     { box: [-0.26, -0.14, -0.42, 0.26, 0.24, 0.32], mt: 5 }
   );
   for (const s of [-1, 1]) {

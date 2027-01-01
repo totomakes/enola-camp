@@ -14,14 +14,14 @@ import {
   planks,
   crateBox as crate,
   bottle,
-  stormLamp as lampOf,
+  stormLamp as storm,
   wrap
 } from './kit.js';
 import { planksWall, pitch, pallet } from './yard.js';
 import { bed } from './bunks.js';
 import { pillow } from './trim.js';
 import * as J from './jestkit.js';
-const { TAU, PI, CORD, POLE, drape, trunk, fray } = J;
+const { TAU, PI, CORD, POLE, drape, fray } = J;
 const { sin, cos, abs, max, min, floor, hypot } = Math,
   W = (b, f) => made(b, MT.WOOD, f),
   M = (b, f) => made(b, MT.METAL, f),
@@ -34,8 +34,24 @@ const { sin, cos, abs, max, min, floor, hypot } = Math,
   PATCH = ['#5d8a86', '#c98a3a', '#8a5a78', '#b5563f', '#7f8a52', '#d8c08a'];
 // the kit thins cloth out for phones, but the far shapes here have one cell to a stripe already: those keep every cell
 const whole = (b, nu, nv, o) => (b.far ? { ...o, cells: [nu, nv] } : o);
-export const cloth = (b, f, nu, nv, col, o) => J.cloth(b, f, nu, nv, col, whole(b, nu, nv, o)),
-  piece = (b, f, lo, hi, nu, nv, col, o) => J.piece(b, f, lo, hi, nu, nv, col, whole(b, nu, nv, o));
+// and a long way down a cloth needs fewer cells than across it, where the stripes are
+const down = (b, n) => (b.far || n < 9 ? n : Math.round(n * 0.68));
+export const cloth = (b, f, nu, nv, col, o) => J.cloth(b, f, nu, down(b, nv), col, whole(b, nu, nv, o)),
+  piece = (b, f, lo, hi, nu, nv, col, o) => J.piece(b, f, lo, hi, nu, down(b, nv), col, whole(b, nu, nv, o));
+// small cloths (a flag, a patch, a sleeve) with exactly the cells that were asked for: the kit doubles them for a cloth whose
+// shape is the same every time it is asked, so this one gives a hair's breadth of difference at the spot where the kit looks
+const once = f => {
+  let n = 0;
+  return (u, v) => {
+    const p = f(u, v);
+    return u === 0.37 && v === 0.43 ? [p[0] + 1e-7 * n++, p[1], p[2]] : p;
+  };
+};
+export const sheet = (b, f, nu, nv, col, o) => J.cloth(b, once(f), nu, nv, col, whole(b, nu, nv, o)),
+  cut = (b, f, lo, hi, nu, nv, col, o) => {
+    const at = (u, v) => lo(u) + (max(lo(u) + 0.0005, hi(u)) - lo(u)) * v;
+    sheet(b, (u, v) => f(u, at(u, v)), nu, nv, typeof col === 'function' ? (u, v) => col(u, at(u, v)) : col, o);
+  };
 // small things are built with few corners: nobody counts the sides of a peg, and a phone has to carry it all
 export const thrift = f => {
   const was = Build.lite;
@@ -72,10 +88,10 @@ export const guy = (b, p, g, o = {}) =>
           b.cyl(0.085, 0.085, 0.04, CORD, h[0], h[1] - 0.03 + d, h[2], [v * 0.3, 0, -u * 0.3], { seg: 9 });
       });
     }),
-  mend = (...a) => thrift(() => J.mend(...a)),
   overgrown = (...a) => thrift(() => J.overgrown(...a)),
+  trunk = (...a) => thrift(() => J.trunk(...a)),
   crateBox = (...a) => thrift(() => crate(...a)),
-  stormLamp = (...a) => thrift(() => lampOf(...a)),
+  stormLamp = (...a) => lampOf(...a),
   // canvas whose u runs the way a clock does, seen from above: turned round, so that its right side is outside
   flip = g => (typeof g === 'function' ? (u, v) => g(1 - u, v) : g),
   skin = (b, f, nu, nv, col, o) => cloth(b, flip(f), nu, nv, flip(col), o),
@@ -90,10 +106,63 @@ export const guy = (b, p, g, o = {}) =>
       flip(col),
       o
     );
+// a patch sewn on a cloth f: at u0,v0, du by dv big, s which side is out, k how it came out of the scissors
+export const mend = (b, f, u0, v0, du, dv, col, s = 1, k = 0) => {
+  const v3 = q => new THREE.Vector3(...q),
+    L = (u, v, h) => {
+      const a = u0 + du * ((u - 0.5) * (1 + 0.1 * sin(v * 5 + k)) + 0.05 * sin(v * 3 + k * 2)),
+        c = v0 + dv * ((v - 0.5) * (1 + 0.12 * sin(u * 4 + k * 3)) + 0.06 * cos(u * 3 + k)),
+        p = v3(f(a, c)),
+        n = v3(f(a + 0.004, c))
+          .sub(p)
+          .cross(v3(f(a, c + 0.004)).sub(p));
+      return p.addScaledVector(n.normalize(), h * s).toArray();
+    };
+  C(b, () => {
+    sheet(b, (u, v) => L(u, v, 0.042 + 0.008 * sin(u * 9 + v * 7)), 6, 6, col, { th: 0.009 });
+    for (const g of [(t, d) => [t, d], (t, d) => [1 - d, t], (t, d) => [t, 1 - d], (t, d) => [d, t]])
+      for (let i = 0; i < 5; i++) {
+        const t = (i + 0.5) / 5;
+        b.beam(L(...g(t, -0.07), 0.036), L(...g(t + 0.02, 0.1), 0.06), 0.011, '#65504a', { flat: 1 });
+      }
+  });
+};
+// rope wound round a post, and a storm lamp: the full ones are made of rings upon rings, and nobody counts them from the path
+export const wound = (b, x, y, z, r, n = 3) =>
+  made(b, MT.CLOTH, () => {
+    for (let i = 0; i < (b.far ? 1 : n); i++)
+      b.cyl(
+        r + 0.032,
+        r + 0.032,
+        b.far ? n * 0.08 : 0.072,
+        i % 2 ? '#9a7f58' : '#b3966a',
+        x,
+        y + (b.far ? 0 : (i - (n - 1) / 2) * 0.08),
+        z,
+        [(b.R() - 0.5) * 0.1, 0, (b.R() - 0.5) * 0.1],
+        { seg: 10 }
+      );
+  });
+export const lampOf = (b, x, y, z, s = 1, lit = 1.4) => {
+  if (!b.far) return thrift(() => storm(b, x, y, z, s, lit));
+  const c = '#4c4744',
+    up = (r0, r1, h, col, v, o) => b.cyl(r0 * s, r1 * s, h * s, col, x, y + v * s, z, [0, 0, 0], { sway: 0.1, ...o });
+  M(b, () => {
+    up(0.18, 0.2, 0.15, c, -0.745);
+    up(0.05, 0.14, 0.12, c, -0.26);
+    for (const k of [-1, 1])
+      b.beam([x + k * 0.185 * s, y - 0.72 * s, z], [x + k * 0.1 * s, y - 0.12 * s, z], 0.016 * s, c, {
+        seg: 4,
+        sway: 0.1
+      });
+    b.box(0.22 * s, 0.03 * s, 0.03 * s, c, x, y - 0.11 * s, z, [0, 0, 0], { sway: 0.1 });
+  });
+  made(b, MT.PLAIN, () => up(0.11, 0.15, 0.35, '#e2b970', -0.49, { glow: lit * 0.62 }));
+};
 // a lump that keeps the way it was turned (the builder's own are turned at random)
 export const lump = (b, r, col, x, y, z, s = [1, 1, 1], o = {}) =>
   b.add(
-    new THREE.IcosahedronGeometry(r, b.far ? 1 : r * max(...s) > 0.3 ? 4 : 3),
+    new THREE.IcosahedronGeometry(r, b.far ? 1 : r * max(...s) > 0.3 ? 4 : r * max(...s) > 0.12 ? 3 : 2),
     col,
     [x, y, z],
     o.rot || [0, 0, 0],
@@ -812,7 +881,7 @@ const skullTent = b => {
         col: pick(b, ['#6f4d31', '#5f4129', '#7d5a3a'])
       });
     }
-  for (const z of [L + 0.05, -L - 0.05]) wrap(b, 0, H - 0.02, z, 0.1, 3);
+  for (const z of [L + 0.05, -L - 0.05]) wound(b, 0, H - 0.02, z, 0.1, 3);
   on(b, [0, 1.52, L + 0.22], 0, () => {
     b.m.multiply(new THREE.Matrix4().makeRotationX(-0.08));
     skull(b, 0.43);
@@ -823,20 +892,22 @@ const skullTent = b => {
   for (let i = 0; i < 12; i++) {
     const s = i % 2 ? 1 : -1,
       z = -L + (i / 11) * 2 * L;
-    made(b, MT.STONE, () =>
-      b.blob(
-        rr(b, 0.1, 0.19),
-        pick(b, ['#8b8578', '#9a9384', '#77736a']),
-        s * (WD + 0.12 + rr(b, 0, 0.1)),
-        0.06,
-        z,
-        [1.2, 0.75, 1],
-        { rough: 0.12 }
+    thrift(() =>
+      made(b, MT.STONE, () =>
+        b.blob(
+          rr(b, 0.1, 0.19),
+          pick(b, ['#8b8578', '#9a9384', '#77736a']),
+          s * (WD + 0.12 + rr(b, 0, 0.1)),
+          0.06,
+          z,
+          [1.2, 0.75, 1],
+          { rough: 0.12 }
+        )
       )
     );
     if (i % 3 === 0) tuftOf(b, s * (WD + 0.25), 0, z, 14, 0.34);
   }
-  moss(b, 0.55, H * 0.72, -L * 0.7, 0.24, 0.2, 0.12);
+  thrift(() => moss(b, 0.55, H * 0.72, -L * 0.7, 0.24, 0.2, 0.12));
   bed(b, 0.38, 0.02, -0.25, PI, '#c98a3a', ['#8f3a3a', '#efe0b8']);
   rug(b, -0.5, 0.35, 0.62, 1.1, 0.1, ['#8f3a3a', '#d9b46a', '#3f6a6a', '#d9b46a']);
   crateBox(b, 0.34, -0.62, 0, -0.85, 0.2);
@@ -889,7 +960,7 @@ const stumpDeck = b => {
           0.035,
           0.05,
           i % 2 ? '#614630' : '#7c5c40',
-          { per: 3 }
+          { per: 1 }
         );
       }
     b.tube(
@@ -908,7 +979,7 @@ const stumpDeck = b => {
     b.cyl(0.62, 0.62, 0.04, '#c9a06a', 0, 3.42, 0, [0, 0, 0], { seg: 26 });
     if (!b.far)
       for (const r of [0.14, 0.27, 0.4, 0.52])
-        b.add(new Ring(r, 0.009, 4, 24), '#9a7145', [0.02, 3.44, 0.01], [PI / 2, 0, 0]);
+        b.add(new Ring(r, 0.009, 3, 18), '#9a7145', [0.02, 3.44, 0.01], [PI / 2, 0, 0]);
     b.cyl(0.1, 0.1, 0.03, '#c9a06a', 1.13, 3.63, -0.425, [-0.1, 0, -0.45], { seg: 12 });
     const e = S - 0.1;
     for (const x of [-e, e])
@@ -993,8 +1064,8 @@ const stumpDeck = b => {
     b.post(0.13, Y, x, z);
     tuftOf(b, x, 0, z + 0.1, 14, 0.4);
   }
-  moss(b, 0.9, 0.3, 0.5, 0.4, 0.3, 0.16);
-  moss(b, -0.5, 3.46, -0.2, 0.28, 0.22, 0.1);
+  thrift(() => moss(b, 0.9, 0.3, 0.5, 0.4, 0.3, 0.16));
+  thrift(() => moss(b, -0.5, 3.46, -0.2, 0.28, 0.22, 0.1));
   ivy(b, 0.1, Y - 0.2, 0.66, 0.8, 1.5, 'x', { out: 1 });
 };
 // a cat in two colours, its eyes going round and round: r is half its width
@@ -1143,7 +1214,7 @@ const catShack = b => {
   ])
     tuftOf(b, x, 0, z, 18, 0.45);
   ivy(b, X + 0.03, 2.2, 1.1, 0.8, 1.9, 'z', { out: 1 });
-  moss(b, -1.1, H0 + 0.28, -0.9, 0.5, 0.35, 0.16);
+  thrift(() => moss(b, -1.1, H0 + 0.28, -0.9, 0.5, 0.35, 0.16));
 };
 // a hut of scraps: tin, doors, crates, a road sign. Nobody cut anything to size
 const patchHut = b => {
@@ -1200,7 +1271,16 @@ const patchHut = b => {
               [1, 1],
               [-1, 1]
             ])
-              b.blob(0.02, '#5a524c', px + u * w * 0.44, py + v * hh * 0.42, 0.07 + k * 0.006);
+              b.box(
+                0.035,
+                0.035,
+                0.02,
+                '#5a524c',
+                px + u * w * 0.44,
+                py + v * hh * 0.42,
+                0.07 + k * 0.006,
+                [0, 0, 0.785]
+              );
         }
       });
     });
