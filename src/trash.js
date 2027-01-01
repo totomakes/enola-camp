@@ -13,7 +13,23 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z),
   IRON = '#57524c',
   RUST = '#8a5238',
   RUB = '#3a373c';
-export function trashTrack({ scene, W, small, make, onLap, TR, START, HW, PLATES, RAMPS, BENDS, skip, clear, chunks }) {
+// the track is laid a stretch at a time: each `yield` lets a picture through
+export function* trashTrack({
+  scene,
+  W,
+  small,
+  make,
+  onLap,
+  TR,
+  START,
+  HW,
+  PLATES,
+  RAMPS,
+  BENDS,
+  skip,
+  clear,
+  chunks
+}) {
   const o1 = {},
     tmp = V(),
     P = (s, d, o) => {
@@ -417,9 +433,10 @@ export function trashTrack({ scene, W, small, make, onLap, TR, START, HW, PLATES
     const mid = onLap((a + e) / 2, {});
     m.cx = mid.x;
     m.cz = mid.z;
-    m.far = small ? 78 : 125;
+    m.far = small ? 78 : 150;
     chunks.push(m);
     scene.add(m);
+    yield;
   }
   // the line: rubber mats and white lids, laid out as a chess board until they ran out
   scene.add(
@@ -528,6 +545,7 @@ export function trashTrack({ scene, W, small, make, onLap, TR, START, HW, PLATES
       } // a tyre with a dustbin lid in it
     ],
     DARK = ['#fff0d2', '#c8332a', '#c8332a', '#2b2018', '#c8332a'];
+  yield;
   const cols = [],
     m = make(b => {
       let k = 0;
@@ -848,7 +866,7 @@ export const bankAt = (B, s, o) => {
   };
   return 1.75 * ((o - 0.5) / 4.3) ** 1.7 * f((s - B.a) / 5) * f((B.b - s) / 5) + 0.05;
 };
-export function trashStunts({ scene, W, small, make, onLap, LOOP, WAVES, TUBE, BANKS, chunks }) {
+export function* trashStunts({ scene, W, small, make, onLap, LOOP, WAVES, TUBE, BANKS, chunks }) {
   const put = (m, s, far = 130) => {
       const p = onLap(s, {});
       m.cx = p.x;
@@ -1046,6 +1064,32 @@ export function trashStunts({ scene, W, small, make, onLap, LOOP, WAVES, TUBE, B
     m.position.set(p.x, gy, p.z);
     m.rotation.y = p.a;
     put(m, LOOP.s, 170);
+    yield;
+    // the way in, from either side: old tyres sunk in the ground lead you over to the ring's mouth, and painted boards point at it
+    for (const f of [0, Math.PI]) {
+      const g = make(b => {
+        const n = small ? 9 : 12;
+        for (let i = 0; i < n; i++) {
+          const u = i / (n - 1),
+            z = -14.5 + u * 9.6,
+            x = 3.5 - 3.35 * sm(u);
+          b.mt = 8;
+          b.add(new Ring(0.34, 0.13, 8, 24), i % 2 ? RED : CREAM, [x, 0.06, z], [0, 0.5 - 0.25 * u, 0]);
+        }
+        b.mt = 7;
+        for (let i = 0; i < 4; i++) {
+          const u = i / 3,
+            z = -15.5 + u * 9.8,
+            x = -0.5 - 1.4 * sm(u + 0.15);
+          for (const e of [-1, 1])
+            b.box(0.95, 0.03, 0.2, '#f6c33c', x + e * 0.33, 0.035, z, [0, e * 0.72, 0], { glow: 0.45, vary: 0.05 });
+        }
+      }, 7141);
+      g.position.set(p.x, gy, p.z);
+      g.rotation.y = p.a + f;
+      put(g, LOOP.s, 120);
+      yield;
+    }
     const co = Math.cos(p.a),
       si = Math.sin(p.a);
     W.addCol(
@@ -1097,8 +1141,10 @@ export function trashStunts({ scene, W, small, make, onLap, LOOP, WAVES, TUBE, B
     }, 7141),
     WAVES.a + 5
   );
+  yield;
   // ---- banked bends: a wall of boards, and old tyres along the top so nobody goes over
-  for (const [k, B] of BANKS.entries())
+  for (const [k, B] of BANKS.entries()) {
+    yield;
     put(
       make(b => {
         const q = b.R,
@@ -1164,66 +1210,73 @@ export function trashStunts({ scene, W, small, make, onLap, LOOP, WAVES, TUBE, B
       }, 7142 + k),
       (B.a + B.b) / 2
     );
+  }
+  yield;
   // ---- the tunnel: hoops of water pipe, and every blanket in camp
-  put(
-    make(b => {
-      const q = b.R,
-        L = TUBE.b - TUBE.a,
-        n = Math.round(L / 2.1),
-        hoop = (s, u, r = 1) => {
-          const a = u * Math.PI,
-            c = Math.cos(a),
-            n = Math.sin(a);
-          return P(s, -c * 4.25 * r, n ** 0.75 * 4.5 * r);
-        };
-      for (let i = 0; i <= n; i++) {
-        const s = TUBE.a + (i * L) / n,
-          T = [];
-        for (let j = 0; j <= 14; j++) T.push(hoop(s, j / 14));
-        b.mt = i % 2 ? 2 : 4;
-        b.tube(T, 0.06, 0.055, i % 2 ? TRUNK : ['#8f887d', RUST][(i % 4) >> 1], { seg: 8, per: 1 });
-        if (i === n) break;
-        const s1 = TUBE.a + ((i + 1) * L) / n,
-          m = 6;
-        for (let j = 0; j < m; j++) {
-          if (q() < 0.13) continue;
-          const u0 = 0.04 + (j * 0.92) / m,
-            u1 = u0 + 0.92 / m,
-            sag = 0.1 + q() * 0.2,
-            c = ['#8a4038', '#c9b48c', '#3f7f8a', '#6d7a4a', '#8f74c9', '#d0752c', '#b98aa0', '#d9cdb4'][
-              Math.floor(q() * 8)
-            ],
-            c2 = ['#e9dfc8', '#2f4a52', '#f0b83a'][Math.floor(q() * 3)],
-            k = Math.floor(q() * 3);
-          cloth(
-            b,
-            (u, v) => {
-              const g = hoop(s + (s1 - s) * u, u0 + (u1 - u0) * v, 1.015);
-              g[1] -= sag * Math.sin(u * Math.PI) * Math.sin(v * Math.PI);
-              return g;
-            },
-            small ? 5 : 8,
-            small ? 4 : 7,
-            (u, v) =>
-              k === 0 && Math.floor(v * 7) % 3 === 1
-                ? c2
-                : k === 1 && (Math.floor(u * 4) + Math.floor(v * 4)) % 2
+  const TN = Math.round((TUBE.b - TUBE.a) / 2.1);
+  for (let from = 0; from < TN; from += 2) {
+    const till = Math.min(TN, from + 2);
+    put(
+      make(b => {
+        const q = b.R,
+          L = TUBE.b - TUBE.a,
+          n = TN,
+          hoop = (s, u, r = 1) => {
+            const a = u * Math.PI,
+              c = Math.cos(a),
+              n = Math.sin(a);
+            return P(s, -c * 4.25 * r, n ** 0.75 * 4.5 * r);
+          };
+        for (let i = from; i < till + (till === n ? 1 : 0); i++) {
+          const s = TUBE.a + (i * L) / n,
+            T = [];
+          for (let j = 0; j <= 14; j++) T.push(hoop(s, j / 14));
+          b.mt = i % 2 ? 2 : 4;
+          b.tube(T, 0.06, 0.055, i % 2 ? TRUNK : ['#8f887d', RUST][(i % 4) >> 1], { seg: 8, per: 1 });
+          if (i === n) break;
+          const s1 = TUBE.a + ((i + 1) * L) / n,
+            m = 6;
+          for (let j = 0; j < m; j++) {
+            if (q() < 0.13) continue;
+            const u0 = 0.04 + (j * 0.92) / m,
+              u1 = u0 + 0.92 / m,
+              sag = 0.1 + q() * 0.2,
+              c = ['#8a4038', '#c9b48c', '#3f7f8a', '#6d7a4a', '#8f74c9', '#d0752c', '#b98aa0', '#d9cdb4'][
+                Math.floor(q() * 8)
+              ],
+              c2 = ['#e9dfc8', '#2f4a52', '#f0b83a'][Math.floor(q() * 3)],
+              k = Math.floor(q() * 3);
+            cloth(
+              b,
+              (u, v) => {
+                const g = hoop(s + (s1 - s) * u, u0 + (u1 - u0) * v, 1.015);
+                g[1] -= sag * Math.sin(u * Math.PI) * Math.sin(v * Math.PI);
+                return g;
+              },
+              small ? 5 : 8,
+              small ? 4 : 7,
+              (u, v) =>
+                k === 0 && Math.floor(v * 7) % 3 === 1
                   ? c2
-                  : c,
-            { th: 0.012, sway: 0.008 }
-          );
+                  : k === 1 && (Math.floor(u * 4) + Math.floor(v * 4)) % 2
+                    ? c2
+                    : c,
+              { th: 0.012, sway: 0.008 }
+            );
+          }
         }
-      }
-      for (let i = 0; i < n * 3; i++) {
-        const s = TUBE.a + ((i + 0.5) * L) / n / 3;
-        for (const u of [0.34, 0.66]) {
-          const g = hoop(s, u + Math.sin(i * 1.3) * 0.02, 0.95);
-          b.mt = 1;
-          b.blob(0.065, ['#ffd27a', '#ff9a5a', '#9fe0d2'][i % 3], ...g, [1, 1.25, 1], { glow: 1.2, vary: 0 });
+        for (let i = from * 3; i < till * 3; i++) {
+          const s = TUBE.a + ((i + 0.5) * L) / n / 3;
+          for (const u of [0.34, 0.66]) {
+            const g = hoop(s, u + Math.sin(i * 1.3) * 0.02, 0.95);
+            b.mt = 1;
+            b.blob(0.065, ['#ffd27a', '#ff9a5a', '#9fe0d2'][i % 3], ...g, [1, 1.25, 1], { glow: 1.2, vary: 0 });
+          }
         }
-      }
-    }, 7146),
-    (TUBE.a + TUBE.b) / 2,
-    150
-  );
+      }, 7146 + from),
+      (TUBE.a + TUBE.b) / 2,
+      150
+    );
+    yield;
+  }
 }

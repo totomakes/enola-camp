@@ -315,6 +315,8 @@ try {
 const store = () => {
   try {
     G.pos = me.p.toArray();
+    G.look = [me.yaw, me.pitch];
+    G.ride = kart.on && !kart.race ? [kart.A.x, kart.A.y, kart.A.z, kart.A.h] : null;
     localStorage.setItem(KEY, JSON.stringify(G));
   } catch {}
 };
@@ -712,6 +714,8 @@ const me = {
 };
 const gaze = makeGaze(cam, me);
 if (G.pos) me.p.fromArray(G.pos);
+if (G.look) [me.yaw, me.pitch] = G.look;
+const left = { p: G.pos ? me.p.clone() : null, ride: G.ride };
 // you: a will-o'-the-wisp. One flame drawn around a bending spine: round and bright below, a wavering tail above that leans away from where you fly
 const body = new THREE.Group(),
   BONES = 8,
@@ -1522,8 +1526,9 @@ const rq = makeRipQuest(
 const junk = makeJunk(
   {
     ...climbX,
-    glove: () => !!(G.rip && G.rip.glove),
+    glove: () => !!(G.rip && G.rip.glove) && !(G.off || []).includes('glove'),
     sack: () => stall.is('satchel'),
+    hud: () => hud(),
     small: touch,
     riding: () => kart.on,
     shop: () => showJunk(),
@@ -1534,7 +1539,7 @@ const junk = makeJunk(
 const kart = makeKart(
     {
       ...climbX,
-      part: id => junk.has(id),
+      part: id => junk.use(id),
       shy: () => junk.shy > 5,
       help: () => mods.M.assist,
       small: touch,
@@ -1554,7 +1559,10 @@ const kart = makeKart(
     rip
   ),
   seatO = { p: V(), q: new THREE.Quaternion(), st: 0 };
-let wideK = 0;
+let wideK = 0,
+  padK = 0,
+  juiceK = -1;
+const clamp01 = v => Math.max(0, Math.min(1, v));
 const ginger = makeGinger(
   {
     ...climbX,
@@ -1576,6 +1584,7 @@ const tinker = makeTinker(
     ...climbX,
     small: touch,
     shop: () => showBench(),
+    once: (...a) => once(...a),
     stops: () => showStops(),
     busy: () =>
       kart.on ||
@@ -1889,11 +1898,81 @@ function showCook() {
   $('#plr').replaceChildren(b);
   open('play');
 }
+// what you own can be put away and taken out again, whenever you like
+const isOff = id => (G.off || []).includes(id),
+  flipOff = id => {
+    G.off = isOff(id) ? G.off.filter(k => k !== id) : [...(G.off || []), id];
+    snd.clunk(0.5);
+    kart.fresh();
+    dress();
+  };
+function myThings() {
+  const r = G.rip || {},
+    list = [],
+    add = (title, id, n, how, on, f) => list.push({ title, id, n, how, on, f });
+  for (const [id, slot, n, how] of WEAR)
+    if (stall.has(id))
+      add('Clothes', id, n, how, (G.wear || {})[slot] === id, () => {
+        stall.toggle(id);
+        dress();
+      });
+  const gear = (title, id, n, how) => add(title, id, n, how, !isOff(id), () => flipOff(id));
+  for (const [id, n, how] of GEAR) if (wilds.own(id)) gear(id === 'spring' ? 'Clothes' : 'Slingshot', id, n, how);
+  for (const [id, n, how, , where] of JUNK)
+    if (junk.has(id)) gear(where === 'kart' ? 'Kart' : where === 'slings' ? 'Slingshot' : 'Pockets', id, n, how);
+  if (r.glove) gear('Pockets', 'glove', 'Magnet glove', 'Scrap comes to you from further away.');
+  const who = kids.on ? kids.id : 'wisp';
+  if (ginger.has(who))
+    add('Kart', 'look', LOOKS[who].n, LOOKS[who].p, !ginger.st().plain, () => {
+      ginger.st().plain = ginger.st().plain ? 0 : 1;
+      snd.clunk(0.7);
+      kart.fresh();
+    });
+  for (const [id, n, how] of RIGS) if (ginger.rig(id)) gear('Kart', id, n, how);
+  for (const [id, n, how] of DOG) if (tinker.has(id)) gear('The dog', id, n, how);
+  return list;
+}
+function showMine() {
+  const { el, btn, box, row, again } = panelKit(showMine),
+    L = myThings();
+  $('#plt').textContent = 'My things';
+  box.replaceChildren(
+    el(
+      'p',
+      '',
+      L.length
+        ? 'Everything you own. Put on what you want, and take off what you do not.'
+        : 'Nothing yet. Look for lost suitcases, or buy something from the kids who sell things.'
+    )
+  );
+  for (const title of ['Clothes', 'Pockets', 'Slingshot', 'Kart', 'The dog']) {
+    const S = L.filter(o => o.title === title);
+    if (!S.length) continue;
+    box.append(el('h3', 'wg', title));
+    for (const o of S)
+      row(
+        o.n,
+        o.how,
+        btn(
+          o.id === 'dog' ? (o.on ? 'Send it home' : 'Call it') : o.on ? 'Take it off' : 'Put it on',
+          () => {
+            o.f();
+            again();
+          },
+          true,
+          !o.on
+        )
+      );
+  }
+  $('#plr').replaceChildren(btn('Done', closePanel, true));
+  if (panel !== 'play') open('play');
+  $('#play').classList.add('side');
+}
 const t3 = V(),
   dress = () => {
     kids.gear.spring =
       (stall.is('feather') ? 1.3 : 1) *
-      (wilds.own('spring') ? 2 : 1) *
+      (wilds.own('spring') && !isOff('spring') ? 2 : 1) *
       (fishing.has('jump') || nights.has('jump') ? 1.5 : 1);
     kids.gear.cloak = stall.is('moth') ? 1 : 0;
     kids.gear.twice = stall.is('rocket') ? 1 : 0;
@@ -2011,9 +2090,14 @@ function showShop() {
       r = el('div', 'gb'),
       has = wilds.own(id),
       b = btn(
-        has ? 'Yours' : `${cost} caps`,
+        has ? (isOff(id) ? 'Put it on' : 'Take it off') : `${cost} caps`,
         () => {
-          if (wilds.own(id) || (G.caps || 0) < cost) return;
+          if (wilds.own(id)) {
+            flipOff(id);
+            store();
+            return showShop();
+          }
+          if ((G.caps || 0) < cost) return;
           G.caps -= cost;
           (G.gear ||= []).push(id);
           dress();
@@ -2024,9 +2108,9 @@ function showShop() {
           hud();
           showShop();
         },
-        !has && (G.caps || 0) >= cost
+        has ? isOff(id) : (G.caps || 0) >= cost
       );
-    b.disabled = has || (G.caps || 0) < cost;
+    b.disabled = !has && (G.caps || 0) < cost;
     t.append(el('h3', '', n), el('p', '', how));
     r.append(b);
     d.append(t, r);
@@ -2070,7 +2154,7 @@ function showJunk() {
   );
   row(
     'Sell your scrap',
-    `It glints all over the yard. ${KILO} caps a piece.`,
+    `Gears, springs and bolts with a gold star over them, all over the yard and on the map. ${KILO} caps a piece.`,
     btn(
       s.scrap ? `Sell ${s.scrap} for ${s.scrap * KILO} caps` : 'Nothing to weigh',
       () => {
@@ -2116,9 +2200,13 @@ function forSale(where, row, btn, again) {
       n,
       how,
       btn(
-        has ? 'Yours' : `${cost} ${k ? 'scrap' : 'caps'}`,
+        has ? (isOff(id) ? 'Put it on' : 'Take it off') : `${cost} ${k ? 'scrap' : 'caps'}`,
         () => {
-          if (junk.has(id) || own() < cost) return;
+          if (junk.has(id)) {
+            flipOff(id);
+            return again();
+          }
+          if (own() < cost) return;
           k ? (s.scrap -= cost) : (G.caps -= cost);
           s.junk.push(id);
           if (id === 'bolts') wilds.parade();
@@ -2127,7 +2215,8 @@ function forSale(where, row, btn, again) {
           snd.chord([2, 5, 7, 9], 0.08, 0.08);
           again();
         },
-        !has && own() >= cost
+        has || own() >= cost,
+        has ? isOff(id) : own() >= cost
       )
     );
   }
@@ -2200,7 +2289,7 @@ function showPacks() {
       '',
       bits
         ? `Everything is sewn from scrap, and paid in it. You have ${bits} ${bits === 1 ? 'piece' : 'pieces'}.`
-        : 'Everything is sewn from scrap, and paid in it. It glints all over the yard.'
+        : 'Everything is sewn from scrap, and paid in it. Look for the gold stars all over the yard, or open the map.'
     )
   );
   for (const [id, cost] of MADE) {
@@ -2338,7 +2427,7 @@ function showGinger(line) {
       '',
       bits
         ? `You have ${bits} ${bits === 1 ? 'piece' : 'pieces'} of scrap. She builds karts, she takes scrap, and that is all.`
-        : 'She only takes scrap. It glints all over the yard, and there is more along the way here.'
+        : 'She only takes scrap. Look for the gold stars all over the yard, or open the map.'
     )
   );
   const pay = n => {
@@ -2387,15 +2476,20 @@ function showGinger(line) {
       n,
       how,
       btn(
-        has ? 'Bolted on' : `${cost} scrap`,
+        has ? (isOff(id) ? 'Put it on' : 'Take it off') : `${cost} scrap`,
         () => {
-          if (junk.state().scrap < cost || ginger.rig(id)) return;
+          if (ginger.rig(id)) {
+            flipOff(id);
+            return redo();
+          }
+          if (junk.state().scrap < cost) return;
           pay(cost);
           ginger.bolt(id);
           kart.fresh();
           redo();
         },
-        !has && bits >= cost
+        has || bits >= cost,
+        has ? isOff(id) : bits >= cost
       )
     );
   }
@@ -2452,7 +2546,7 @@ function showBench() {
       '',
       bits
         ? `You have ${bits} ${bits === 1 ? 'piece' : 'pieces'} of scrap.`
-        : 'You need scrap. It glints all over the yard.'
+        : 'You need scrap. Look for the gold stars all over the yard, or open the map.'
     )
   );
   const list = (title, L, done) => {
@@ -2721,6 +2815,7 @@ const mods0 = {
       closePanel();
     },
     wear: {
+      mine: () => showMine(),
       open: () => showWear(),
       all: () => {
         for (const w of WEAR) if (!stall.has(w[0])) (G.own ||= []).push(w[0]);
@@ -2983,6 +3078,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyT') radio.toggle();
   if (e.code === 'KeyN') panel ? closePanel() : showBook();
   if (e.code === 'KeyY') toggleMods();
+  if (e.code === 'KeyG') panel ? closePanel() : showMine();
   if (e.code === 'KeyX') play.stop();
   if (e.code === 'Escape') closePanel();
 });
@@ -3217,7 +3313,10 @@ function gain(n) {
 }
 function hud() {
   $('#n').textContent = swarm.length;
-  $('#caps').innerHTML = G.caps ? `<i class="cap"></i><b>${G.caps}</b> bottle ${G.caps === 1 ? 'cap' : 'caps'}` : '';
+  const bits = G.rip?.scrap || 0;
+  $('#caps').innerHTML =
+    (G.caps ? `<i class="cap"></i><b>${G.caps}</b> bottle ${G.caps === 1 ? 'cap' : 'caps'}` : '') +
+    (bits || (rip.ready && me.p.x > 176) ? `<i class="bit"></i><b>${bits}</b> scrap` : '');
   $('#use').classList.toggle('on', swarm.length > 0);
   $('#find').disabled = swarm.length < COST;
   $('#lim').textContent = limit();
@@ -3642,6 +3741,7 @@ function toggleMap() {
     x.stroke();
     x.restore();
     const K = kart.at;
+    for (const q of kart.spots) if (q.x < 150 && !q.out) disc(q, 6, '#3f9a94', '#efe4cd');
     if (K.x < 130) disc(K, 10, '#3f9a94', '#efe4cd');
   }
   for (const c of climbs) if (c.x < 150) disc(c, 11, c.done ? '#ffcf7a' : '#8a6a3a', '#efe4cd');
@@ -3741,6 +3841,9 @@ function find() {
   }
   const near = a => a.reduce((b, q) => (!b || q.p.distanceTo(me.p) < b.p.distanceTo(me.p) ? q : b), null),
     k =
+      (rip.ready &&
+        me.p.x > 176 &&
+        near(junk.bits.filter(b => b.t <= 0).map(b => ({ p: b.p, h: 0.6, done: () => b.t > 0 })))) ||
       near([
         ...keeps
           .filter(k => !G.kept.includes(k.i))
@@ -3771,7 +3874,7 @@ function find() {
 }
 function blink() {
   if (!playing || cine) return;
-  if (kart.on && junk.has('horn')) {
+  if (kart.on && junk.use('horn')) {
     if (junk.honk() && kart.race) say('Honk! Nine-Bolt ducks.', 1.5);
     return;
   }
@@ -4001,6 +4104,13 @@ function step(dt) {
           (1 + kids.hop.slope * 0.75)
         : 1);
   tmp.set((ix * cy + iz * sy) * SP, iy * SP * 0.68, (-ix * sy + iz * cy) * SP);
+  // a course seen from the side is played flat: left, right and up. Nobody can wander off into the depth of it
+  const lane = climbs.find(c => c.lane !== undefined && c.lane !== null)?.lane;
+  if (lane !== undefined) {
+    tmp.x += (-ix * SP - tmp.x) * sideW;
+    tmp.z *= 1 - sideW;
+    me.v.z *= 1 - damp(12, dt) * sideW;
+  }
   if (walker) {
     const vy = me.v.y;
     me.v.lerp(
@@ -4025,7 +4135,14 @@ function step(dt) {
       damp(onFoot ? (tmp.x * tmp.x + tmp.z * tmp.z > 0.1 ? 6 : 8.5) : tmp.lengthSq() > 0.1 ? 4.2 : 3.1, dt)
     );
   if (kart.on) {
-    kart.drive(dt, ix, iz, keys.has('Space') || up > 0, go);
+    kart.drive(
+      dt,
+      ix,
+      iz,
+      keys.has('Space') || up > 0,
+      go,
+      keys.has('ShiftLeft') || keys.has('ShiftRight') || keys.has('KeyC') || up < 0
+    );
     if (go && T - lookT > 0.9) {
       const [a] = kart.view(dt);
       me.yaw = a;
@@ -4040,8 +4157,18 @@ function step(dt) {
     EDGE.pit = kind === 'heap';
     EDGE.tree = house.on;
     EDGE.rip = rip.ready;
+    if (go && rip.ready && me.p.x > 184 && !G.told.scrap2) {
+      once(
+        'scrap2',
+        `Gold stars mark scrap: gears, springs and bolts. Fly or walk over one to take it. ${touch ? 'The map shows' : 'M opens the map, which shows'} them all.`,
+        9
+      );
+      hud();
+    }
     let held = true;
-    if (go && me.p.x > 50 && me.p.z < 20 && rip.state === 0 && wayOut(me.p.x, me.p.z) < 1) rip.load();
+    // fetched early and quietly: a computer does it while you find your feet, a phone when you turn towards the path
+    if (go && rip.state === 0 && (touch || Q.slow ? (me.p.x > 20 && me.p.z < 20) || kart.on : T - beganT > 4))
+      rip.load();
     if (rip.state === 1 && me.p.x > 126) {
       rip.hurry();
       if (go && me.p.x > 134) once('ripwait', 'The mist is thick here. Something big is waking up behind it.', 5);
@@ -4205,6 +4332,7 @@ function step(dt) {
       me.pitch = clamp(me.pitch + (-0.1 - me.pitch) * damp(2.6, dt) * rest, -1.15 + 0.65 * sideW, 0.95 - 0.73 * sideW);
     }
   }
+  if (lane !== undefined && go) me.p.z += (lane - me.p.z) * damp(8, dt) * sideW;
   wilds.tick(dt, T, go);
   stall.tick(dt, T, go);
   fishing.tick(dt, T, go);
@@ -4246,6 +4374,26 @@ function step(dt) {
                 ? `Climb: ${climbs.find(c => c.clock !== null).clock.toFixed(1)} s`
                 : '';
     if (s !== berryT) $('#berry').textContent = berryT = s;
+  }
+  {
+    // in the kart the two buttons do kart things, and the jug shows what is left
+    const on = kart.on ? 1 : 0;
+    if (on !== padK) {
+      padK = on;
+      $('#up').textContent = on ? 'Jump' : 'Up';
+      $('#down').textContent = on ? 'Juice' : 'Down';
+      $('#juice').hidden = !on;
+    }
+    if (on) {
+      const q = Math.round(kart.juice * 60);
+      if (q !== juiceK) {
+        juiceK = q;
+        document
+          .querySelectorAll('#juice i')
+          .forEach((e, i) => e.style.setProperty('--f', clamp01(kart.juice * 3 - i)));
+      }
+      $('#juice').classList.toggle('dry', kart.dry > 0);
+    }
   }
   $('#tune').hidden = !(kids.on && G.kept.includes(FM));
   if (fishing.has('call') && go && (callT -= dt) <= 0) {
@@ -5271,6 +5419,11 @@ function begin() {
   $('#title').inert = true;
   hud();
   $('#begin').blur();
+  if (left.ride && rip.ready && left.ride[0] > 47) {
+    const [x, y, z, h] = left.ride;
+    Object.assign(kart.A, { x, y: y + 0.1, z, h, a: h, v: 0 });
+    kart.enter();
+  }
   if (G.done) say(playTip, 8);
   else if (G.told.caught) say('Welcome back to Enola.', 4);
   else intro();
@@ -5352,6 +5505,30 @@ $('#view').addEventListener('webglcontextrestored', () => {
   if (playing) store();
   location.reload();
 });
+// left off on the way to Ripio, or in it: all of it is built before you open your eyes, and you wake up on that very spot
+if (left.p && left.p.x > 54 && left.p.z < 20) {
+  try {
+    let done = false;
+    const job = rip.load(true).then(() => (done = true));
+    while (!done) {
+      await Promise.race([job, new Promise(r => setTimeout(r, 120))]);
+      bite = 0;
+      await tick(0.985, 'Putting the junkyard together');
+    }
+    rip.rush = true;
+    for (let i = 0; i < 40 && !(kart.built && i > 12); i++) {
+      step(0.016);
+      bite = 0;
+      await tick(0.965, 'Waking Ripio up');
+    }
+  } catch {}
+  rip.rush = false;
+  me.p.copy(left.p);
+  me.v.set(0, 0, 0);
+  if (G.look) [me.yaw, me.pitch] = G.look;
+  gaze.cut();
+  step(0.016);
+}
 richness(
   await climb(
     renderer,

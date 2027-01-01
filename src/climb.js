@@ -263,6 +263,10 @@ export function makeClimb(X, o) {
     id: o.id,
     name: o.name,
     view: o.view,
+    // seen from the side, it is walked from the side: how deep the steps lie, unless something is carrying you round
+    get lane() {
+      return o.view && run && !carry && !(stood !== null && S[stood].k === 'hand') ? o.z + (o.lane || 0) : null;
+    },
     side: o.side,
     x: o.x,
     z: o.z,

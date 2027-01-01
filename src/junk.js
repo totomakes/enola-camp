@@ -26,7 +26,7 @@ export const JUNK = [
   ],
   TIP = 10,
   KILO = 4,
-  BITS = 14;
+  BITS = 24;
 export function makeJunk(X, rip) {
   const { scene, W, snd, me, kids, say, small } = X,
     G = X.G,
@@ -37,7 +37,8 @@ export function makeJunk(X, rip) {
       r.scrap ||= 0;
       return r;
     },
-    has = id => !!(G().rip && G().rip.junk && G().rip.junk.includes(id));
+    has = id => !!(G().rip && G().rip.junk && G().rip.junk.includes(id)),
+    use = id => has(id) && !(G().off || []).includes(id);
   const mesh = (fn, seed) => {
     Build.lite = small;
     const b = new Build(seed);
@@ -296,11 +297,11 @@ export function makeJunk(X, rip) {
     ].map((f, i) => mesh(f, 7230 + i));
     let sd = 99;
     const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-    for (let n = 0; n < 900 && bits.length < BITS; n++) {
+    for (let n = 0; n < 2600 && bits.length < BITS; n++) {
       const x = RIP.x + 8 + R() * (SIDE - 16),
         z = RIP.z + 8 + R() * (SIDE - 16),
         y = W.heightAt(x, z);
-      if (bits.some(o => Math.hypot(o.p.x - x, o.p.z - z) < 20) || trail(x, z)[0] < 3) continue;
+      if (bits.some(o => Math.hypot(o.p.x - x, o.p.z - z) < 14) || trail(x, z)[0] < 3) continue;
       const top = W.below(x, y + 8, z).y;
       if (top > y + 0.08) continue;
       tmp.set(x, y + 0.8, z);
@@ -308,13 +309,53 @@ export function makeJunk(X, rip) {
       const m = SH[bits.length % 3].clone();
       m.position.set(x, y + 0.01, z);
       m.rotation.y = R() * 6;
+      m.scale.setScalar(1.55);
       scene.add(m);
       m.userData.always = true;
-      bits.push({ p: V(x, y + 0.2, z), m, t: 0 });
+      bits.push({ p: V(x, y + 0.2, z), m, t: 0, k: 0 });
     }
+    glints();
   }
+  // every piece that is there to be taken carries a small star of light, big enough to read from across the yard
+  let stars = null;
+  const glints = () => {
+    const g = new THREE.InstancedBufferGeometry(),
+      n = bits.length,
+      at = new Float32Array(n * 4);
+    bits.forEach((o, i) => at.set([o.p.x, o.p.y + 0.5, o.p.z, 0], i * 4));
+    g.setAttribute(
+      'position',
+      new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)
+    );
+    g.setIndex([0, 1, 2, 0, 2, 3]);
+    g.setAttribute('at', new THREE.InstancedBufferAttribute(at, 4).setUsage(THREE.DynamicDrawUsage));
+    g.instanceCount = n;
+    stars = new THREE.Mesh(
+      g,
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        uniforms: { time: { value: 0 } },
+        vertexShader: `attribute vec4 at;uniform float time;varying vec2 q;varying float k;void main(){
+          q=position.xy;vec4 m=viewMatrix*vec4(at.xyz,1.);float d=-m.z,o=at.x*1.7+at.z;
+          float p=.5+.5*sin(time*2.1+o);k=at.w*(.55+.45*p)*smoothstep(75.,45.,d);
+          float a=.35*sin(time*.7+o);m.xy+=mat2(cos(a),sin(a),-sin(a),cos(a))*position.xy*(.58+.2*p+d*.024);
+          m.z+=.25;gl_Position=projectionMatrix*m;}`,
+        fragmentShader: `varying vec2 q;varying float k;void main(){vec2 a=abs(q);float r=length(q);
+          float s=max(0.,1.-r)*(.012/(a.x*a.y+.012)),h=pow(max(0.,1.-r),3.);
+          gl_FragColor=vec4((vec3(1.,.72,.3)*s*1.5+vec3(1.,.5,.16)*h*.8+vec3(1.)*pow(max(0.,1.-r*3.5),2.)*1.4)*k,1.);}`
+      })
+    );
+    stars.frustumCulled = false;
+    stars.userData.always = true;
+    stars.renderOrder = 3;
+    scene.add(stars);
+  };
+  let chime = 1;
   const api = {
     has,
+    use,
     state: st,
     get spot() {
       return spot;
@@ -335,10 +376,10 @@ export function makeJunk(X, rip) {
       return keeper;
     },
     get power() {
-      return has('bolts') ? 2 : 1;
+      return use('bolts') ? 2 : 1;
     },
     get lives() {
-      return has('tape') ? 1 : 0;
+      return use('tape') ? 1 : 0;
     },
     sold(n) {
       nod = 1;
@@ -365,6 +406,7 @@ export function makeJunk(X, rip) {
       snd.tink(0.7);
       X.pop(b.p.clone());
       say(`The dog brings you scrap: ${st().scrap}`, 1.6);
+      X.hud();
       X.store();
     },
     see(see) {
@@ -376,11 +418,17 @@ export function makeJunk(X, rip) {
         see(spot, 3.3, 0.2, { x: () => X.shop(), say: 'Look at the junk', p: spot });
     },
     tick(dt, go) {
-      if (!at && rip.ready) build();
+      if (!at && rip.turn()) build();
       zip = Math.max(0, zip - dt);
       shy = Math.max(0, shy - dt);
       nod *= Math.exp(-3 * dt);
       if (!go) return;
+      // a tin chime when one is close
+      if ((chime -= dt) < 0) {
+        chime = 2.4;
+        const q = bits.find(b => b.t <= 0 && Math.hypot(b.p.x - me.p.x, b.p.z - me.p.z) < 11);
+        if (q) snd.note(9, 0.018, 0.5);
+      }
       for (const b of bits) {
         if (b.t > 0) {
           b.t -= dt;
@@ -397,8 +445,12 @@ export function makeJunk(X, rip) {
           X.pop(b.p.clone());
           if (!st().scrapTold) {
             st().scrapTold = 1;
-            say('Scrap. The till in the junk store buys it by the kilo.', 5);
+            say(
+              'Scrap! Gears, springs and bolts with a gold star over them. Spend it at Ginger\u2019s, Packs or the workbench, or sell it to the till.',
+              8
+            );
           } else say(`Scrap: ${st().scrap}`, 1.4);
+          X.hud();
           X.store();
         }
       }
@@ -407,7 +459,17 @@ export function makeJunk(X, rip) {
       if (!at) return;
       root.visible = Math.hypot(at.x - eye.x, at.z - eye.z) < 75;
       for (const w of twins) w.t.visible = Math.hypot(w.o.x - eye.x, w.o.z - eye.z) < 48;
-      for (const b of bits) b.m.visible = b.t <= 0 && b.p.distanceTo(eye) < 60;
+      for (const b of bits) b.m.visible = b.t <= 0 && b.p.distanceTo(eye) < 75;
+      if (stars) {
+        const a = stars.geometry.attributes.at;
+        bits.forEach((b, i) => {
+          b.k += ((b.t <= 0 ? 1 : 0) - b.k) * (1 - Math.exp(-5 * dt));
+          a.array[i * 4 + 3] = b.k;
+        });
+        a.needsUpdate = true;
+        stars.material.uniforms.time.value = T;
+        stars.visible = eye.x > 110;
+      }
       if (!root.visible) return;
       for (const id in goods) {
         goods[id].visible = !has(id);
@@ -463,6 +525,23 @@ export function makeJunk(X, rip) {
     },
     map(x, P) {
       if (!spot) return;
+      // a small gold star for every piece that lies there now
+      for (const o of bits) {
+        if (o.t > 0) continue;
+        const [u, v] = P(o.p);
+        x.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const r = i % 2 ? 2.6 : 8,
+            q = (i * Math.PI) / 4;
+          x.lineTo(u + Math.sin(q) * r, v - Math.cos(q) * r);
+        }
+        x.closePath();
+        x.fillStyle = '#ffc04a';
+        x.strokeStyle = '#2b1a10';
+        x.lineWidth = 2;
+        x.stroke();
+        x.fill();
+      }
       const [a, b] = P(spot);
       x.fillStyle = '#ffd98a';
       x.strokeStyle = '#2b1a10';

@@ -30,7 +30,12 @@ export const PARTS = [
   ['steer', 'A steering wheel', 'The front of a bicycle. Left is left. Right is mostly right.', 6]
 ];
 export const DOG = [
-  ['dog', 'A dog', 'A biscuit tin, a kettle and four table legs. It follows you everywhere.', 12],
+  [
+    'dog',
+    'A dog',
+    'A biscuit tin, a kettle and four table legs. It follows you all over Ripio, and waits at the gate when you leave.',
+    12
+  ],
   ['nose', 'A nose for lost things', 'The dog smells lost suitcases, and runs ahead to show you.', 8],
   ['basket', 'A basket', 'The dog fetches the scrap it sees in Ripio.', 8]
 ];
@@ -51,6 +56,7 @@ export const KEEP = [0, 4, 5].flatMap(i => {
     c = Math.cos(a);
   return [-4.5, -1.5, 1.5, 4.5].flatMap(f => [0, 2.2].map(r => [x + s * f + c * r, z + c * f - s * r]));
 });
+const GATE = { x: 184, z: -47 };
 export function makeTinker(X, rip, junk, finds) {
   const { scene, W, snd, me, kids, say, small } = X,
     G = X.G,
@@ -64,6 +70,8 @@ export function makeTinker(X, rip, junk, finds) {
       return r;
     },
     has = id => !!G().rip?.made?.includes(id),
+    use = id => has(id) && !(G().off || []).includes(id),
+    home = p => p.x > 180, // the dog never leaves the yard
     fitted = id => !!G().rip?.fit?.includes(id),
     runs = () => (G().rip?.fit || []).length >= PARTS.length;
   const mesh = (fn, seed) => {
@@ -916,7 +924,7 @@ export function makeTinker(X, rip, junk, finds) {
         );
     },
     tick(dt, T, go) {
-      if (!bench && rip.ready) {
+      if (!bench && rip.turn()) {
         const y =
           Math.max(
             W.heightAt(BENCH.x, BENCH.z),
@@ -1026,11 +1034,11 @@ export function makeTinker(X, rip, junk, finds) {
         }
       }
       // the dog keeps up, looks about, and has opinions
-      const want = has('dog');
+      const want = use('dog');
       if (want && !dog && go) makeDog();
       if (!dog) return;
       const hide = !want || X.busy();
-      if (want && api.riding) {
+      if (want && api.riding && home(C)) {
         dog.visible = true;
         const s = Math.sin(C.a),
           c = Math.cos(C.a);
@@ -1043,14 +1051,15 @@ export function makeTinker(X, rip, junk, finds) {
         S.goal = null;
         return;
       }
-      if (hide) {
+      if (hide || (api.riding && S.away)) {
         dog.visible = false;
         S.away = 1;
         return;
       }
       if (S.away) {
         S.away = 0;
-        near(1.6);
+        if (home(me.p)) near(1.6);
+        else S.p.set(GATE.x, W.heightAt(GATE.x, GATE.z), GATE.z);
       }
       dog.visible = true;
       if (!go) return;
@@ -1063,7 +1072,15 @@ export function makeTinker(X, rip, junk, finds) {
       }
       S.pet = Math.max(0, S.pet - dt);
       S.wait -= dt;
-      const d = S.p.distanceTo(me.p);
+      const out = !home(me.p);
+      if (out) {
+        if (S.p.distanceTo(me.p) > 70) S.p.set(GATE.x, W.heightAt(GATE.x, GATE.z), GATE.z);
+        if (!S.bye) {
+          S.bye = 1;
+          X.once('dogstay', 'The dog sits down at the gate. Ripio is home.', 4);
+        }
+      } else S.bye = 0;
+      const d = out ? 0 : S.p.distanceTo(me.p);
       if (d > (S.kind ? 20 : 13) || Math.abs(S.p.y - me.p.y) > 7) {
         S.far += dt;
         if (S.far > 1.2 && near(2.2)) {
@@ -1076,7 +1093,7 @@ export function makeTinker(X, rip, junk, finds) {
         S.wait = 0.5;
         S.goal = null;
         S.kind = '';
-        if (has('basket') && !S.pet) {
+        if (use('basket') && !S.pet && !out) {
           let b = null,
             q = 15;
           for (const o of junk.bits) {
@@ -1093,10 +1110,11 @@ export function makeTinker(X, rip, junk, finds) {
             S.bit = b;
           }
         }
-        if (!S.goal && has('nose') && !S.pet) {
+        if (!S.goal && use('nose') && !S.pet && !out) {
           let b = null,
             q = 48;
           for (const o of finds.marks()) {
+            if (!home(o)) continue;
             const k = o.distanceTo(me.p);
             if (k < q) {
               q = k;
@@ -1116,7 +1134,7 @@ export function makeTinker(X, rip, junk, finds) {
           }
         }
       }
-      const g = S.goal || me.p,
+      const g = S.goal || (out ? GATE : me.p),
         dx = g.x - S.p.x,
         dz = g.z - S.p.z,
         r = Math.hypot(dx, dz),
@@ -1237,8 +1255,8 @@ export function makeTinker(X, rip, junk, finds) {
       D.eL.rotation.z = e + 0.1;
       D.eR.rotation.z = -e - 0.1;
       D.tail.rotation.set(-0.5, 0, Math.sin(T * (S.pet || S.hop ? 22 : 11)) * (0.35 + (S.pet ? 0.4 : 0)));
-      D.basket.visible = has('basket');
-      D.nose.visible = has('nose');
+      D.basket.visible = use('basket');
+      D.nose.visible = use('nose');
     },
     draw(dot, T, eye) {
       if (bus?.visible && runs()) {

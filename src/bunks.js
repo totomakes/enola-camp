@@ -893,7 +893,7 @@ export const PLACES = [
   ['tent-quilt', 281, -56, -2.3],
   ['tent-chute', 299.6, -54.6, -1.9],
   ['wash-line', 262.8, -46.8, 0.5],
-  ['tent-tarp', 222.4, -31.6, -2.2]
+  ['tent-tarp', 226.5, -16.4, 2.2]
 ];
 // the beds that are waiting for somebody: in which of the places, and where in it
 const BED = {

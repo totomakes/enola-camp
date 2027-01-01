@@ -2,8 +2,9 @@
 import * as THREE from 'three';
 import { Build, KIND, rng } from './models.js';
 import { YARD } from './yard.js';
-import { litMat, letGo, pack } from './world.js';
+import { litMat, letGo, pack, U } from './world.js';
 import { shadowSet, bakeInto, wearShadows } from './look.js';
+import { drawn } from './pace.js';
 import {
   Y,
   RIP,
@@ -54,9 +55,13 @@ const UP = V(0, 1, 0);
 export function makeRipio(X) {
   const { scene, W, renderer, small } = X,
     group = new THREE.Group(),
-    lodN = litMat(false, { lod: 1, both: 1, dec: 'uniform vec3 eye;' }),
-    lodF = litMat(false, { lod: -1, both: 1, dec: 'uniform vec3 eye;' });
+    // things far off dissolve instead of being switched off; each crowd has its own distance
+    lodN = gone => litMat(false, { lod: 1, both: 1, dec: 'uniform vec3 eye;', uni: { gone } }),
+    lodF = gone => litMat(false, { lod: -1, both: 1, dec: 'uniform vec3 eye;', uni: { gone } }),
+    plain = gone => litMat(false, { out: 1, dec: 'uniform vec3 eye;', uni: { gone } }),
+    wide = small ? 1 : 1.35;
   group.name = 'ripio';
+  const big = {};
   scene.add(group);
   let state = 0,
     prog = 0,
@@ -139,6 +144,9 @@ export function makeRipio(X) {
     );
   // many copies of one shape: the real thing near you, a plainer one further off
   function crowd(near, far, mats, list, to = 100, shade = true) {
+    const gone = { value: V(1e8, 1e9, 0) };
+    mats = mats.map(f => (typeof f === 'function' ? f(gone) : f));
+    to *= wide;
     const mk = (geo, mat) => {
         const q = new THREE.InstancedMesh(geo, mat, list.length);
         q.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -160,13 +168,15 @@ export function makeRipio(X) {
       f,
       yard: 1,
       to,
+      gone,
       P: list.map((o, i) => {
         v.copy(B.center).applyMatrix4(M[i]);
         return { m: M[i], x: v.x, y: v.y, z: v.z, r: B.radius * (o.s || 1) + 0.6, ox: o.x, oz: o.z };
       })
     });
     if (shade) {
-      const s = new THREE.InstancedMesh(near, mats[0], list.length);
+      // the plainer shape throws the same shadow for a fraction of the work
+      const s = new THREE.InstancedMesh(far || near, mats[0], list.length);
       M.forEach((m, i) => s.setMatrixAt(i, m));
       cast.push(s);
     }
@@ -203,7 +213,7 @@ export function makeRipio(X) {
     info.tris += A.n * list.length;
     W.key2['rip-' + k + (o.up ? '^' : '')] = A.g;
     const key = 'rip-' + k + (o.up ? '^' : '');
-    crowd(A.g, two ? F.g : null, two ? [lodN, lodF] : [W.lit], list, o.to);
+    crowd(A.g, two ? F.g : null, two ? [lodN, lodF] : [plain], list, o.to);
     A.g.userData.top = W.tops(A.g);
     for (const q of list) {
       if (A.col.length || A.rl) q.cols = walls(A.col, A.rl, q);
@@ -229,7 +239,11 @@ export function makeRipio(X) {
         ])
           g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(3 * s), s));
         const q = new THREE.Group();
-        for (const m of [lodN, lodF]) q.add(new THREE.InstancedMesh(g, m, 1));
+        for (const m of [lodN, lodF, plain]) {
+          const k = m(U.gone);
+          q.add(new THREE.InstancedMesh(g, k, 1));
+          if (m === plain) q.add(new THREE.Mesh(g, k));
+        }
         return q;
       })()
     );
@@ -553,7 +567,7 @@ export function makeRipio(X) {
       crowd(
         m.g.geo,
         thin || null,
-        thin ? [W.nearM, W.farM] : [m.look || W.lit],
+        thin ? [u => W.leafOut(1, u), u => W.leafOut(-1, u)] : [m.look || plain],
         pl[k],
         /pine|spruce|oak|birch/.test(k) ? 125 : /flora-(grass|clover)/.test(k) ? 42 : 70,
         !/^flora/.test(k)
@@ -563,9 +577,16 @@ export function makeRipio(X) {
       await step(0.82);
     }
     W.addCol(cols);
-    api.bunks = bunks({ W, things, small });
+    {
+      const later = [];
+      api.bunks = bunks({ W, things: (...a) => later.push(a), small });
+      for (const a of later) {
+        things(...a);
+        await step(0.7);
+      }
+    }
     await step(0.705);
-    info.streets = streets({ W, group, step, things, small, cast });
+    info.streets = await streets({ W, group, step, things, small, cast });
     await step(0.71);
     await X.furnish?.({ group, stand, step, shape, walls, cast, things, heights });
     // ---- its own shadows
@@ -590,22 +611,44 @@ export function makeRipio(X) {
         s.matrixWorld.copy(m.matrixWorld);
         cast.push(s);
       }
+    // small helpings, and never the next before the last is done: otherwise the picture stands still for seconds
     let part = [],
-      n = 0;
-    const count = m =>
-      ((m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3) *
-      (m.isInstancedMesh ? m.count : 1);
-    for (const [i, m] of cast.entries()) {
-      m.frustumCulled = false;
-      part.push(m);
-      n += count(m);
-      if (n > 160000 || i === cast.length - 1) {
+      n = 0,
+      most = small ? 60000 : 120000;
+    const one = m => (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3,
+      send = async i => {
+        const c = performance.now();
         bakeInto(renderer, S, part, X.moonD);
+        for (const q of part) if (q.userData.slice) q.dispose();
         part = [];
         n = 0;
+        const ms = await drawn(renderer);
+        info.bake = Math.max(info.bake || 0, performance.now() - c);
+        most = Math.max(small ? 30000 : 70000, Math.min(400000, most * (ms > 42 ? 0.7 : ms < 24 ? 1.4 : 1)));
         await step(0.84 + (0.1 * i) / cast.length);
+      };
+    for (const [i, m] of cast.entries()) {
+      const t = one(m);
+      info.cast = (info.cast || 0) + t * (m.isInstancedMesh ? m.count : 1);
+      if (!m.isInstancedMesh) {
+        m.frustumCulled = false;
+        part.push(m);
+        if ((n += t) > most) await send(i);
+        continue;
+      }
+      for (let a = 0; a < m.count;) {
+        const k = Math.max(1, Math.min(m.count - a, Math.floor((most - n) / t))),
+          q = new THREE.InstancedMesh(m.geometry, m.material, k);
+        q.instanceMatrix.array.set(m.instanceMatrix.array.subarray(a * 16, (a + k) * 16));
+        q.frustumCulled = false;
+        q.userData.slice = 1;
+        part.push(q);
+        n += t * k;
+        a += k;
+        if (n + t > most) await send(i);
       }
     }
+    if (part.length) await send(cast.length);
     // ---- shown once to the graphics chip, so the first look round does not stutter
     const t = new THREE.WebGLRenderTarget(8, 8),
       flat = new THREE.Scene();
@@ -630,8 +673,11 @@ export function makeRipio(X) {
     info.ms = Math.round(performance.now() - t0);
     prog = 1;
     state = 2;
+    turnT = performance.now();
     X.ready?.();
   }
+  // what is put together once the yard stands takes turns, one thing every few pictures
+  let turnT = 0;
   let away = null; // what belongs to the camp, put out of sight while you are in the yard
   const hide = on => {
     if (!away) {
@@ -662,6 +708,15 @@ export function makeRipio(X) {
     get ready() {
       return state === 2;
     },
+    // for one large piece that is hidden beyond `far`: it dissolves on the way there
+    fading: far => (big[far] ||= plain({ value: V(far * 0.78, far, 1) })),
+    rush: false,
+    turn() {
+      const t = performance.now();
+      if (state !== 2 || (t < turnT && !api.rush)) return false;
+      turnT = t + 260;
+      return true;
+    },
     get prog() {
       return prog;
     },
@@ -687,9 +742,9 @@ export function makeRipio(X) {
     },
     inside: p => p.x > 176,
     show(eye) {
-      group.visible = eye.x > 84 && state === 2;
+      group.visible = eye.x > 60 && state === 2;
       if (state === 2) wearShadows(eye.x > 117 ? S : null);
-      const h = state === 2 && eye.x > 178;
+      const h = state === 2 && eye.x > 215;
       if (h !== hushed) hide(h);
     }
   };
