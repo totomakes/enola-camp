@@ -206,6 +206,7 @@ export function makeMods(X) {
         slide('Film grain', 'grain', 0, 2, 0.1),
         slide('Kid size', 'size', 0.5, 4, 0.1)
       ),
+      ...(X.extras().length ? [group('New things', ...X.extras().map(([n, f]) => btn(n, () => f())))] : []),
       group(
         'Bend the rules',
         flip('Through walls', 'ghost'),
