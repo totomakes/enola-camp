@@ -286,7 +286,7 @@ export function makeLife(scene, W, lamps) {
   return {
     owls: os, minnows: mn,
     gators: gs, herons: hs, frogs: fr, fish: fs, turtles: ts, snakes: ns, ducks: [ma, ...kids], deep, shal, blocked, spots, wade, tris: [GH, TH, NH, DH, KH, FH, PH, HH, BH, OH, MH, LH, WH, QH].reduce((a, h) => a + h.tris, 0),
-    update(dt, X) { gators(dt, X); swimmers(dt, X); frogs(dt, X); fishes(dt, X); herons(dt, X); flyers(dt, X); owls(dt, X); minnows(dt, X); for (let i = drops.length - 1; i >= 0; i--) { const d = drops[i]; d.v.y -= 9 * dt; d.p.addScaledVector(d.v, dt); if (d.p.y < 0) { if (Math.random() < .35) ring(d.p.x, d.p.z, .35, .9, .8); drops.splice(i, 1); } } },
+    ripple: ring, update(dt, X) { gators(dt, X); swimmers(dt, X); frogs(dt, X); fishes(dt, X); herons(dt, X); flyers(dt, X); owls(dt, X); minnows(dt, X); for (let i = drops.length - 1; i >= 0; i--) { const d = drops[i]; d.v.y -= 9 * dt; d.p.addScaledVector(d.v, dt); if (d.p.y < 0) { if (Math.random() < .35) ring(d.p.x, d.p.z, .35, .9, .8); drops.splice(i, 1); } } },
     // a blink of light in the eyes sends them under
     dazzle(p, r) { let n = 0; for (const g of gs) if (g.y > -.8 && Math.hypot(g.x - p.x, g.z - p.z) < r && p.y < 7) { if (/stalk|rear/.test(g.mode)) n++; g.mode = 'flee'; g.t = 0; g.path = null; splash(g.x, g.z, 1.4); } return n; },
     // the same blink, to everyone else: frogs leap, turtles shut, ducks flap, fish jump, and owls blink back
