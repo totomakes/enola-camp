@@ -12,7 +12,9 @@ export const Q = {
   base: 0,
   slow: false,
   pin: false,
-  waiting: 0
+  waiting: 0,
+  // phones: the shortest time between two pictures, in ms. A phone that draws as fast as it can never cools down. 0: as fast as the screen asks
+  gap: 0
 };
 // what each step up brings: sharpness (0 to 1 between the least and the most), smooth edges, glow, how far small plants are drawn, how near leaves are real
 const TOUCH = matchMedia('(pointer: coarse)').matches;
@@ -21,8 +23,9 @@ export const STEPS = [
   { sharp: 0, edges: TOUCH ? 0 : 2, glow: false, far: 24, fade: 0.35 },
   { sharp: 0.3, edges: TOUCH ? 0 : 2, glow: true, far: TOUCH ? 44 : 38, fade: 0.6 },
   { sharp: 0.5, edges: TOUCH ? 4 : 2, glow: true, far: TOUCH ? 90 : 62, fade: TOUCH ? 1 : 0.8 },
-  { sharp: 0.75, edges: 4, glow: true, far: TOUCH ? 999 : 110, fade: 1 },
-  { sharp: 1, edges: 4, glow: true, far: 999, fade: 1 },
+  // on phones what stands further than this is lost in the mist anyway, and costs a quarter of the work
+  { sharp: 0.75, edges: 4, glow: true, far: TOUCH ? 90 : 110, fade: 1 },
+  { sharp: 1, edges: 4, glow: true, far: TOUCH ? 90 : 999, fade: 1 },
   // computers only: real reflections, lit mist, soft shade in corners. See real.js
   { sharp: 1, edges: 4, glow: true, far: 999, fade: 1, real: true }
 ];
@@ -38,7 +41,7 @@ export function after(gl, fn) {
   const look = () => {
     if (!gl.isContextLost()) {
       if (gl.clientWaitSync(s, 0, 0) === gl.TIMEOUT_EXPIRED)
-        return void setTimeout(look, performance.now() - t > 60 ? 12 : 1);
+        return void setTimeout(look, performance.now() - t > 60 ? 12 : TOUCH ? 4 : 1);
       gl.deleteSync(s);
     }
     fn(performance.now() - t);
@@ -119,10 +122,11 @@ export function keeper(set) {
     calm = 0,
     late = 0,
     rose = -1e9,
-    shut = 0;
+    shut = 0,
+    hot = 0;
   return {
     clear() {
-      t0 = n = busy = calm = late = 0;
+      t0 = n = busy = calm = late = hot = 0;
     },
     seen(now, work) {
       work = Math.max(0, work - Q.base);
@@ -140,6 +144,25 @@ export function keeper(set) {
         w = busy / n;
       t0 = now;
       n = busy = 0;
+      // on phones the chip should rest for about half of the time. Pictures on time are not enough: one that only just keeps up runs hot and empties the battery
+      if (Q.gap && each < Q.gap * 1.45) {
+        late = 0;
+        calm = w < Q.gap * 0.27 ? calm + span : 0;
+        hot = w > Q.gap * 0.52 ? hot + span : 0;
+        if (hot > 4000 && Q.level > 2) {
+          hot = 0;
+          Q.top = Q.level - 1;
+          shut = now;
+          set(Q.level - 1);
+        } else if (calm > 6000 && Q.level < Math.min(Q.top, Q.cap, TOP)) {
+          calm = 0;
+          rose = now;
+          set(Q.level + 1);
+        }
+        if (Q.top < 9 && now - shut > 120000) Q.top = 9;
+        return;
+      }
+      hot = 0;
       // a screen or a battery saver that simply runs at a lower rate is no reason to make the game plainer
       if (each > 24 && w > each * 0.45) {
         calm = 0;

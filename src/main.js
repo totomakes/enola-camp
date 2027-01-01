@@ -3158,6 +3158,14 @@ const mods0 = {
       ['2', 'Medium'],
       [String(TOP), 'Best']
     ],
+    beats: touch && [
+      ['cool', 'Keeps the phone cool'],
+      ['fast', 'Smoothest, runs warm']
+    ],
+    beat(id) {
+      Q.gap = touch && id !== 'fast' ? 1000 / 30 : 0;
+      keep.clear();
+    },
     pin(id) {
       Q.cap = id === 'auto' ? 9 : +id;
       Q.top = 9;
@@ -5704,6 +5712,7 @@ function camAt() {
   return { p: q, l: l.addScaledVector(o, -2) };
 }
 
+if (touch) Q.gap = 1000 / 30;
 const GL = renderer.getContext(),
   keep = keeper(n => richness(n));
 let last = 0,
@@ -5717,6 +5726,8 @@ function frame(t) {
   // two pictures still being drawn, or a breather after a heavy one: let the browser do its own work first
   if (Q.waiting > 1 || t < idleTo) return;
   const ms = t - last;
+  // phones keep a steady, slower beat, and slower still behind a page of text: see Q.gap in pace.js
+  if (Q.gap && ms < (panel ? Q.gap * 1.5 : Q.gap) - 5) return;
   last = t;
   if (ms > 5000) keep.clear();
   const dt = Math.min(0.05, Math.max(0.001, ms / 1000));
