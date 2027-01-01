@@ -2,7 +2,9 @@
 // The scales stand by the crew fort: everything there hangs from something else, and your own weight is what moves it.
 import * as THREE from 'three';
 import { Ring, Turned } from './look.js';
+import { plate } from './kit.js';
 import { makeClimb, WOOD } from './climb.js';
+import { at, board, chain, floor, lash, nail, rim, tile } from './trim.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z),
   cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
   sm = t => {
@@ -15,22 +17,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z),
   RUST = '#8d4f30',
   YEL = '#c9962c',
   DARK = '#4a3524';
-const planks = (b, x, y, z, hx, hz, c = WOOD) => {
-  b.mt = 2;
-  const n = Math.max(3, Math.round((hx * 2) / 0.4));
-  for (let i = 0; i < n; i++)
-    b.box(
-      (hx * 2) / n - 0.025,
-      0.1,
-      hz * 2 - (i % 3) * 0.05,
-      c[(i * 3 + (i >> 2)) % c.length],
-      x - hx + ((i + 0.5) * hx * 2) / n,
-      y - 0.05,
-      z,
-      [0, 0, ((i % 2) - 0.5) * 0.01]
-    );
-  for (const e of [-0.7, 0.7]) b.box(hx * 2, 0.12, 0.12, '#5f4029', x, y - 0.16, z + e * hz);
-};
+const planks = (b, x, y, z, hx, hz, c = WOOD) => at(b, x, y, z, 0, () => floor(b, hx, hz, c));
 const clock = () => {
   let was = null;
   return T => {
@@ -722,16 +709,19 @@ export function makeScales(X, M) {
         YEL,
         [0, 0, 0]
       );
+      rim(b, 1.02, 0.09, 0.03, '#b5832f', 16);
       for (let i = 0; i < 4; i++) {
-        const a = (i * Math.PI) / 2 + 0.785;
-        b.beam([Math.cos(a) * 0.98, 0.1, Math.sin(a) * 0.98], [0, 2, 0], 0.022, IRON, { seg: 6 });
+        const a = (i * Math.PI) / 2 + 0.785,
+          q = [Math.cos(a) * 1.02, 0.14, Math.sin(a) * 1.02];
+        chain(b, q, [0, 1.96, 0], '#77736a', 0.055);
+        b.mt = 4;
+        b.add(new Ring(0.07, 0.02, 7, 14), IRON, q, [0, -a, 0]);
       }
+      b.add(new Ring(0.11, 0.032, 8, 18), IRON, [0, 2, 0]);
       return;
     }
     if (s.k === 'plate') {
-      b.box(1.8, 0.12, 2.1, '#b3432f', 0, -0.06, 0, [0, 0, 0], { vary: 0.03 });
-      b.mt = 1;
-      b.add(new Ring(0.55, 0.06, 8, 40), '#ffe08a', [0, 0.004, 0], [Math.PI / 2, 0, 0], [1, 1, 0.3], 0, 0.7, 0);
+      tile(b, 0.9, 1.05, '#b3432f', '#ffe08a', 'o', 0.7);
       return;
     }
     if (s.k === 'scale') {
@@ -752,7 +742,31 @@ export function makeScales(X, M) {
         '#2f8f86',
         [0, 0, 0]
       );
+      rim(b, 1.02, 0.07, 0.028, '#2a7f77', 0);
       b.cyl(0.09, 0.09, 0.5, IRON, 0, -0.5, 0, [0, 0, 0], { seg: 12 });
+      b.cyl(0.2, 0.26, 0.1, IRON, 0, -0.38, 0, [0, 0, 0], { seg: 20 });
+      // what it says you weigh
+      for (const e of [-1, 1]) {
+        b.mt = 4;
+        b.cyl(0.24, 0.24, 0.1, YEL, 0, -0.36, e * 0.72, [Math.PI / 2, 0, 0], { seg: 28 });
+        b.mt = 7;
+        b.cyl(0.2, 0.2, 0.11, '#f3ead6', 0, -0.36, e * 0.722, [Math.PI / 2, 0, 0], { seg: 28, vary: 0 });
+        for (let i = 0; i < 7; i++) {
+          const a = -0.5 + (i * (Math.PI + 1)) / 6;
+          b.box(
+            0.012,
+            0.045,
+            0.012,
+            '#2b2018',
+            Math.cos(a) * 0.16,
+            -0.36 + Math.sin(a) * 0.16,
+            e * 0.778,
+            [0, 0, a - Math.PI / 2],
+            { vary: 0 }
+          );
+        }
+        b.box(0.018, 0.15, 0.014, '#c8402f', 0.04, -0.31, e * 0.782, [0, 0, -0.6], { vary: 0 });
+      }
       return;
     }
   };
@@ -777,7 +791,11 @@ export function makeScales(X, M) {
       s.k === 'beam'
         ? (planks(b, 0, 0, 0, 3.5, 0.62, ['#a8703a', '#965f2e', '#b57d45']),
           (b.mt = 4),
-          [-3.4, 0, 3.4].forEach(x => b.box(0.16, 0.18, 1.34, IRON, x, -0.07, 0)))
+          [-3.4, 0, 3.4].forEach(x => {
+            b.box(0.16, 0.18, 1.34, IRON, x, -0.078, 0);
+            for (const e of [-0.5, 0, 0.5]) nail(b, x, e, 0.035, '#8d8778', 0.012);
+          }),
+          [-1.8, 1.7].forEach(x => lash(b, x, 0, 0, 1.24, 0.1, 4)))
         : skin(b, s),
     hint: 'Everything here hangs from something else. Your weight moves it.',
     won: t => `Weighed and measured in ${t} seconds. They left you a feather, to even things out.`,
@@ -832,23 +850,73 @@ export function makeScales(X, M) {
     piece(ropeB),
     piece(ropeB),
     piece(b => {
-      b.mt = 2;
-      b.box(3.9, 0.16, 0.7, '#8a5f38', 0, 0, 0, [0, 0, 0], { vary: 0.04 });
+      for (const e of [-1, 1])
+        at(b, e * 0.02, 0.08, e * 0.18, 0, () =>
+          board(b, 3.9, 0.33, 0.16, e > 0 ? '#8a5f38' : '#96683e', { split: 0.8 })
+        );
       b.mt = 4;
-      for (const x of [-1.8, 0, 1.8]) b.box(0.14, 0.22, 0.76, IRON, x, 0, 0);
+      for (const x of [-1.8, 0, 1.8]) {
+        b.box(0.14, 0.2, 0.76, IRON, x, 0, 0);
+        for (const e of [-0.24, 0.24]) nail(b, x, e, 0.035, '#8d8778', 0.1);
+      }
+      lash(b, 0.9, 0.08, 0, 0.7, 0.16, 5);
     }),
     piece(b => {
       b.mt = 4;
-      b.box(1.3, 0.5, 0.8, '#4c5159', 0, 0.55, 0);
-      b.box(0.6, 0.3, 0.6, '#434850', 0, 0.2, 0);
-      b.box(1, 0.16, 0.9, '#4c5159', 0, 0.02, 0);
-      b.add(new THREE.ConeGeometry(0.3, 0.8, 20).toNonIndexed(), '#4c5159', [-0.95, 0.6, 0], [0, 0, Math.PI / 2]);
-      b.add(new Ring(0.13, 0.04, 8, 20), YEL, [0, 0.95, 0]);
+      // one casting: wide foot, narrow waist, a flat face worn bright, and the horn
+      const waist = [];
+      for (let i = 0; i <= 8; i++) {
+        const u = i / 8;
+        waist.push([0.24 + 0.3 * Math.abs(u - 0.42) ** 1.7 * 2.6, 0.06 + u * 0.34]);
+      }
+      plate(
+        b,
+        [
+          [-0.52, -0.06],
+          [0.52, -0.06],
+          [0.52, 0.06],
+          ...waist,
+          [0.66, 0.5],
+          [0.66, 0.8],
+          [-0.62, 0.8],
+          [-0.62, 0.5],
+          ...waist.map(([x, y]) => [-x, y]).reverse(),
+          [-0.52, 0.06]
+        ],
+        -0.38,
+        0.38,
+        '#4c5159',
+        { bevel: 0.035, vary: 0.04 }
+      );
+      b.box(1.16, 0.03, 0.66, '#8b9098', 0.02, 0.81, 0, [0, 0, 0], { vary: 0.03 });
+      b.add(
+        new Turned(
+          [
+            [0, 0.95],
+            [0.05, 0.92],
+            [0.13, 0.7],
+            [0.21, 0.4],
+            [0.26, 0.1],
+            [0.27, -0.06]
+          ].map(p => new THREE.Vector2(...p)),
+          28
+        ),
+        '#4c5159',
+        [-0.58, 0.64, 0],
+        [0, 0, Math.PI / 2]
+      );
+      b.add(new Ring(0.14, 0.04, 9, 24), YEL, [0, 0.95, 0]);
+      for (const x of [-0.42, 0.42]) for (const e of [-0.26, 0.26]) nail(b, x, e, 0.045, '#8d8778', 0.07);
+      lash(b, 0.2, 0.82, 0, 0.78, 0.34, 4);
     }),
     piece(b => {
       b.mt = 4;
       b.beam([-1.5, 0, 0], [1.5, 0, 0], 0.11, '#2f8f86', { seg: 12 });
+      for (const x of [-1.42, 1.42]) b.cyl(0.15, 0.15, 0.12, YEL, x, 0, 0, [0, 0, Math.PI / 2], { seg: 20 });
       b.box(0.5, 0.5, 1.1, '#257a72', 0, 0, 0.4);
+      b.box(0.56, 0.56, 0.08, '#1f6660', 0, 0, 0.9);
+      for (const x of [-0.21, 0.21])
+        for (const y of [-0.21, 0.21]) b.cyl(0.03, 0.03, 0.05, '#8d8778', x, y, 0.95, [Math.PI / 2, 0, 0], { seg: 6 });
       b.cyl(0.16, 0.16, 1.2, YEL, 0, 0, 0.3, [Math.PI / 2, 0, 0], { seg: 18 });
     }),
     piece(ropeB)
