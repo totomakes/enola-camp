@@ -696,7 +696,7 @@ export async function bakeShadows(renderer, meshes, moonDir, tell) {
     uniforms: { leaves: LOOK.leaves },
     vertexShader: `attribute vec4 lc;varying vec4 q;void main(){q=lc;mat4 m=modelMatrix;
   #ifdef USE_INSTANCING
-  m=m*instanceMatrix;
+  m=m*instanceMatrix;m[0].w=m[1].w=0.;
   #endif
   gl_Position=projectionMatrix*viewMatrix*m*vec4(position,1.);}`,
     fragmentShader: `uniform sampler2D leaves;varying vec4 q;void main(){if(q.w>9.5){float t=floor(q.w-9.5);vec2 u=clamp(q.xy,.01,.99);if(texture2D(leaves,(vec2(mod(t,4.),floor(t/4.))+vec2(u.x,1.-u.y))/4.).a<.35)discard;}gl_FragColor=vec4(1.);}`
@@ -785,7 +785,7 @@ export function bakeInto(renderer, S, meshes, moonDir) {
     uniforms: { leaves: LOOK.leaves },
     vertexShader: `attribute vec4 lc;varying vec4 q;void main(){q=lc;mat4 m=modelMatrix;
   #ifdef USE_INSTANCING
-  m=m*instanceMatrix;
+  m=m*instanceMatrix;m[0].w=m[1].w=0.;
   #endif
   gl_Position=projectionMatrix*viewMatrix*m*vec4(position,1.);}`,
     fragmentShader: `uniform sampler2D leaves;varying vec4 q;void main(){if(q.w>9.5){float t=floor(q.w-9.5);vec2 u=clamp(q.xy,.01,.99);if(texture2D(leaves,(vec2(mod(t,4.),floor(t/4.))+vec2(u.x,1.-u.y))/4.).a<.35)discard;}gl_FragColor=vec4(1.);}`
@@ -859,7 +859,11 @@ export function addShadow(renderer, mesh, moonDir, S = SH) {
   copy.material.dispose();
 }
 export const SHADE = `uniform highp sampler2DShadow moonS,topS;uniform mat4 moonP,topP;uniform float shOn;
-float moonShade(vec3 w,vec3 n,float r,bool lo){if(shOn<.5)return 1.;vec3 q=(moonP*vec4(w+n*.07+moonD*.05,1.)).xyz;if(any(lessThan(q.xy,vec2(.002)))||any(greaterThan(q.xy,vec2(.998))))return 1.;q.z-=.0004;if(lo)return texture(moonS,q);float a=.7;vec2 e=vec2(cos(a),sin(a))*r;vec2 f=vec2(-e.y,e.x);
+float moonIn(vec3 w,vec3 n,float r,bool lo){if(shOn<.5)return 1.;vec3 q=(moonP*vec4(w+n*.07+moonD*.05,1.)).xyz;if(any(lessThan(q.xy,vec2(.002)))||any(greaterThan(q.xy,vec2(.998))))return 1.;q.z-=.0004;if(lo)return texture(moonS,q);float a=.7;vec2 e=vec2(cos(a),sin(a))*r;vec2 f=vec2(-e.y,e.x);
 ${small ? 'return (texture(moonS,vec3(q.xy+e*.7,q.z))+texture(moonS,vec3(q.xy-e*.7,q.z)))*.5;' : 'return (texture(moonS,vec3(q.xy+e,q.z))+texture(moonS,vec3(q.xy-e*.5+f*.8,q.z))+texture(moonS,vec3(q.xy-e*.5-f*.8,q.z)))/3.;'}}
-float skyOpen(vec3 w,vec3 n,bool lo){if(shOn<.5)return 1.;vec3 p=w+n*vec3(.55,.1,.55)+vec3(0.,.22,0.);if(lo){vec3 q=(topP*vec4(p+vec3(.3,.5,.2),1.)).xyz;vec3 q2=(topP*vec4(p+vec3(-.7,.9,-.5),1.)).xyz;return (texture(topS,vec3(q.xy,q.z-.0006))+texture(topS,vec3(q2.xy,q2.z-.0006)))*.5;}float s=0.;
-${small ? 'const int K=3;' : 'const int K=4;'}for(int i=0;i<K;i++){float a=float(i)*2.4+.9,r=.35+1.5*float(i)/float(K);vec3 q=(topP*vec4(p+vec3(cos(a)*r,r*.45,sin(a)*r),1.)).xyz;s+=texture(topS,vec3(q.xy,q.z-.0006));}return s/float(K);}`;
+// the picture of the shadows ends somewhere: they thin out before that
+float rim(mat4 m,vec3 w){vec2 q=(m*vec4(w,1.)).xy;q=min(q,1.-q);return smoothstep(.004,.07,min(q.x,q.y));}
+float moonShade(vec3 w,vec3 n,float r,bool lo){float k=rim(moonP,w);return k<=0.?1.:mix(1.,moonIn(w,n,r,lo),k);}
+float skyIn(vec3 w,vec3 n,bool lo){if(shOn<.5)return 1.;vec3 p=w+n*vec3(.55,.1,.55)+vec3(0.,.22,0.);if(lo){vec3 q=(topP*vec4(p+vec3(.3,.5,.2),1.)).xyz;vec3 q2=(topP*vec4(p+vec3(-.7,.9,-.5),1.)).xyz;return (texture(topS,vec3(q.xy,q.z-.0006))+texture(topS,vec3(q2.xy,q2.z-.0006)))*.5;}float s=0.;
+${small ? 'const int K=3;' : 'const int K=4;'}for(int i=0;i<K;i++){float a=float(i)*2.4+.9,r=.35+1.5*float(i)/float(K);vec3 q=(topP*vec4(p+vec3(cos(a)*r,r*.45,sin(a)*r),1.)).xyz;s+=texture(topS,vec3(q.xy,q.z-.0006));}return s/float(K);}
+float skyOpen(vec3 w,vec3 n,bool lo){float k=rim(topP,w);return k<=0.?1.:mix(1.,skyIn(w,n,lo),k);}`;

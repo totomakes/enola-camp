@@ -647,7 +647,7 @@ const pallet2 = (b, x, y, z) => on(b, [x, y, z], 0, () => pallet(b, 0, 1.45));
 // a tent of old quilts over a pole, one flap tied back. s: how wide, which colours
 const ridge = (b, w, h, l, cols, o = {}) => {
   const f = q => (u, v) => {
-    const k = Math.pow(v, 1.12);
+    const k = Math.pow(Math.max(0, v), 1.12);
     return [
       q * w * k * (1 + 0.03 * Math.sin(u * 11)),
       h * (1 - v) - 0.11 * Math.sin(u * Math.PI) * (1 - v * 0.6) + 0.035 * Math.sin(v * 7 + u * 5),
@@ -893,7 +893,7 @@ export const PLACES = [
   ['tent-quilt', 281, -56, -2.3],
   ['tent-chute', 299.6, -54.6, -1.9],
   ['wash-line', 262.8, -46.8, 0.5],
-  ['tent-tarp', 222.4, -31.6, -2.2]
+  ['tent-tarp', 226.5, -16.4, 2.2]
 ];
 // the beds that are waiting for somebody: in which of the places, and where in it
 const BED = {

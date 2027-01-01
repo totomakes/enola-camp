@@ -21,7 +21,7 @@ import {
 import { wheel } from './cars.js';
 import { word } from './yard.js';
 import { blot } from './kids.js';
-import { trail, RIP, LAP, LHW, wayOut } from './ripiomap.js';
+import { trail, along, TRAIL, HALFW, RIP, LAP, LHW, wayOut } from './ripiomap.js';
 import { trashTrack, trashArch, trashRamp, trashStunts, bankAt } from './trash.js';
 import { scrap } from './letters.js';
 import { LOOKS, PARTS, TREAD, BROLLY } from './kartlooks.js';
@@ -79,6 +79,30 @@ const onLap = (s, out = {}) => {
   out.a = TR.A[i] + wrap(TR.A[j] - TR.A[i]) * t;
   return out;
 };
+// karts left standing along the woods path, for whoever is walking: same kart, other fruit
+const LOAN = {
+    lime: { n: 'The lime kart', body: ['#c9a23a', '#6fa32c', '#b4dc3c', 'LIMA', 1] },
+    grape: { n: 'The grape kart', body: ['#d8cdb4', '#6d4a9c', '#a46be0', 'UVA', 1] },
+    guava: { n: 'The guava kart', body: ['#5f8f5a', '#e0607a', '#ff8fa0', 'ROJA', 1] }
+  },
+  SPOTS = [
+    [44, 1, 1, 'lime'],
+    [84, -1, -1, 'grape'],
+    [122, 1, -1, 'guava']
+  ].map(([s, side, way, id]) => {
+    const [x, z, a] = along(s),
+      h = a + (way < 0 ? Math.PI : 0) + 0.04 * side * way;
+    return {
+      x: x + Math.cos(a) * 2.35 * side,
+      z: z - Math.sin(a) * 2.35 * side,
+      a: h,
+      px: x + Math.cos(a) * 3.6 * side - Math.sin(a) * 1.9,
+      pz: z - Math.sin(a) * 3.6 * side - Math.cos(a) * 1.9,
+      pa: a,
+      side,
+      id
+    };
+  });
 const START = TR.L - 9,
   LAPS = 2,
   MAX = 15.5,
@@ -113,8 +137,9 @@ const RAMPS = [
     [322.9, -52, 1.75, 5.6, 2.7]
   ].map(p => [near0(p[0], p[1]), p[2], p[3], p[4]]),
   JUMP = RAMPS[1][0];
-// the loop: a ring of planks as high as a house. In on the left, over the top, out on the right
+// the loop: a ring of planks as high as a house. In on your right, over the top, out on your left
 const LOOP = { s: near0(274, -4), R: 4.7, d: 1.9 },
+  FUN = 15, // how long the run-up is that leans you to the loop's mouth
   WAVES = { a: near0(293, -4), n: 3, l: 3.4, h: 0.42 },
   TUBE = { a: near0(286, -131.5), b: near0(262, -128) };
 // every bend, and which side is the outside of it
@@ -666,8 +691,8 @@ export function makeKart(X, rip) {
   // what Ginger made of it, for whoever drives
   const hull = id =>
       make(b => {
-        const L = LOOKS[id];
-        shell(b, ...L.body, id === 'plain' || id === 'wisp' ? 1 : 0);
+        const L = LOOKS[id] || LOAN[id];
+        shell(b, ...L.body, L.body[4] ?? (id === 'plain' || id === 'wisp' ? 1 : 0));
         if (L.add) {
           b.mt = 4;
           L.add(b);
@@ -677,11 +702,12 @@ export function makeKart(X, rip) {
   let worn = 'plain',
     lidK = 0;
   const bought = {},
-    lk = () => LOOKS[worn],
-    rig = id => !!(G().rip?.rigs || []).includes(id),
+    lk = () => LOOKS[worn] || LOAN[worn],
+    rig = id => !!(G().rip?.rigs || []).includes(id) && !(G().off || []).includes(id),
     want = () => {
       const r = G().rip,
         w = who();
+      if (lent >= 0) return SPOTS[lent].id;
       return r && (r.karts || []).includes(w) && !r.plain ? w : 'plain';
     };
   function refit() {
@@ -796,8 +822,8 @@ export function makeKart(X, rip) {
     arch = null,
     built = false;
   const chunks = [];
-  function road() {
-    built = true;
+  let laying = null;
+  function* road() {
     const put = (m, x, y, z, a, px = 0) => {
       m.position.set(x, y, z);
       m.rotation.set(px, a, 0, 'YXZ');
@@ -805,7 +831,7 @@ export function makeKart(X, rip) {
       scene.add(m);
       return m;
     };
-    trashTrack({
+    yield* trashTrack({
       scene,
       W,
       small,
@@ -869,6 +895,7 @@ export function makeKart(X, rip) {
         -sl
       );
       plates.push({ ...p, y, t: 9 });
+      yield;
     }
     for (const [s, h, RL, RW] of RAMPS) {
       const p = onLap(s),
@@ -884,8 +911,9 @@ export function makeKart(X, rip) {
         p.a
       );
       ramps.push(r);
+      yield;
     }
-    trashStunts({ scene, W, small, make, onLap, LOOP, WAVES, TUBE, BANKS, chunks });
+    yield* trashStunts({ scene, W, small, make, onLap, LOOP, WAVES, TUBE, BANKS, chunks });
     // what the planks add to the ground: ramps, the banked bends, the waves, and the roofs of the two cars
     const arcs = BANKS.map(b => {
         const P = [];
@@ -1025,6 +1053,7 @@ export function makeKart(X, rip) {
       B.h = B.a = p.a;
     }
     B.y = gnd(B.x, 9, B.z);
+    built = true;
   }
   // ---- the track itself lives in trash.js
   const gnd = (x, y, z) => W.below(x, y + 0.75, z).y;
@@ -1090,10 +1119,17 @@ export function makeKart(X, rip) {
     last = null,
     home = 0,
     hopKey = false,
+    sipKey = false,
+    tank = 1,
+    dry = 0,
+    coilK = 0,
+    lent = -1,
     told = 0,
     track = 0,
     lookK = 0,
     fov = 0;
+  const juice = v => (tank = cl(tank + v)),
+    top0 = () => MAX * (part('mango') ? 1.07 : 1) * (lk().top || 1) * 1.3;
   const dust = [];
   let di = 0;
   for (let i = 0; i < 46; i++) dust.push({ t: 1, p: V(), v: V(), s: 1, c: 0 });
@@ -1111,23 +1147,27 @@ export function makeKart(X, rip) {
   A.y = gnd(A.x, 5, A.z);
   // over the top: on the ring the kart is held, and only the clock of the ring moves
   const lp0 = onLap(LOOP.s, {});
-  function loopIn(K, f0) {
-    const dx = K.x - lp0.x,
+  // the ring takes you from either side, always from the right of the road as you drive, and sets you down on the left
+  const loopWay = K => (Math.cos(K.h - lp0.a) >= 0 ? lp0.a : lp0.a + Math.PI);
+  function loopIn(K, x0, z0) {
+    const a = loopWay(K),
+      s = Math.sin(a),
+      c = Math.cos(a),
+      f0 = (x0 - lp0.x) * s + (z0 - lp0.z) * c,
+      dx = K.x - lp0.x,
       dz = K.z - lp0.z,
-      s = Math.sin(lp0.a),
-      c = Math.cos(lp0.a),
       f = dx * s + dz * c,
       l = dx * c - dz * s;
     if (
       f0 < 0 &&
       f >= 0 &&
       f < 2.5 &&
-      Math.abs(l) < LHW &&
-      Math.cos(K.h - lp0.a) > 0.55 &&
+      Math.abs(l + LOOP.d) < 1.9 &&
+      Math.cos(K.h - a) > 0.55 &&
       K.v > 2.5 &&
       K.y < W.heightAt(lp0.x, lp0.z) + 1.2
     ) {
-      K.lp = { t: f / LOOP.R, l, v: Math.max(K.v, 11.5) };
+      K.lp = { t: f / LOOP.R, l, v: Math.max(K.v, 8), a };
       K.air = K.dr = K.ch = K.trick = 0;
       K.vy = K.gv = 0;
       if (!K.i) {
@@ -1135,25 +1175,51 @@ export function makeKart(X, rip) {
         X.jolt(0.15);
       }
     }
-    return f;
   }
-  const loopF = K => (K.x - lp0.x) * Math.sin(lp0.a) + (K.z - lp0.z) * Math.cos(lp0.a);
+  // the planks laid in front of the ring: they lean you over to its mouth well before you get there
+  function funnel(K, dt) {
+    if (!built || K.lp || K.v < 2) return;
+    const a = loopWay(K),
+      s = Math.sin(a),
+      c = Math.cos(a),
+      dx = K.x - lp0.x,
+      dz = K.z - lp0.z,
+      f = dx * s + dz * c,
+      l = dx * c - dz * s;
+    if (f > 0 || f < -FUN || Math.abs(l) > LHW + 1.5) return;
+    const u = sm(1 + f / FUN),
+      room = mix(5.2, 0.25, u),
+      e = l + LOOP.d,
+      ex = Math.abs(e) - room;
+    if (ex > 0) {
+      const m = Math.sign(e) * Math.min(ex, ex * damp(7, dt) + 0.5 * dt);
+      K.x -= c * m;
+      K.z += s * m;
+    }
+    // and the nose comes straight for the ramp
+    const w = wrap(a - K.h),
+      g = damp(7 * sm((u - 0.55) / 0.45), dt);
+    K.h += w * g;
+    K.a += wrap(a - K.a) * g;
+  }
   function loopRide(K, dt) {
     const o = K.lp,
-      s = Math.sin(lp0.a),
-      c = Math.cos(lp0.a);
-    o.v = Math.max(10, o.v - Math.sin(o.t) * 8 * dt);
+      s = Math.sin(o.a),
+      c = Math.cos(o.a);
+    if (o.t < 1.2) o.v += Math.max(0, 11.5 - o.v) * damp(6, dt);
+    o.v = Math.max(o.t < 1.2 ? 6 : 10, o.v - Math.sin(o.t) * 8 * dt);
     o.t += (o.v / LOOP.R) * dt;
     const t = Math.min(o.t, TAU),
-      lat = mix(o.l, mix(-LOOP.d, LOOP.d, sm((t - 0.5) / (TAU - 1))), sm(t / 0.6)),
+      lat = mix(o.l, mix(-LOOP.d, LOOP.d, sm((t - 0.5) / (TAU - 1))), sm(t / 0.9)),
       f = Math.sin(t) * LOOP.R;
     K.x = lp0.x + s * f + c * lat;
     K.z = lp0.z + c * f - s * lat;
-    K.y = W.heightAt(lp0.x, lp0.z) + 0.1 + LOOP.R * (1 - Math.cos(t));
-    K.h = K.a = lp0.a;
+    K.y += (W.heightAt(lp0.x, lp0.z) + 0.1 + LOOP.R * (1 - Math.cos(t)) - K.y) * (t > 0.5 ? 1 : damp(30, dt));
+    K.h += wrap(o.a - K.h) * (t > 1 ? 1 : damp(12, dt));
+    K.a = K.h;
     K.rv = 0;
     K.v = o.v;
-    K.pitch = -t;
+    K.pitch += wrap(-t - K.pitch) * (t > 0.6 && t < TAU ? 1 : damp(24, dt));
     K.roll += -K.roll * damp(8, dt);
     K.dist = (K.dist || 0) + K.v * dt;
     K.up = t;
@@ -1165,6 +1231,7 @@ export function makeKart(X, rip) {
       K.up = 0;
       K.boost = Math.max(K.boost, 0.9);
       if (!K.i) {
+        juice(0.34);
         snd.chord([4, 7, 9], 0.06, 0.05);
         X.pay(V(K.x, K.y + 1.4, K.z), 2);
         X.once('kartloop', 'Upside down, and nothing fell out!', 3);
@@ -1278,6 +1345,7 @@ export function makeKart(X, rip) {
     K.ld = d;
     return fx1;
   }
+  const gapTo = (a, b) => (((a - b) % TR.L) + TR.L) % TR.L;
   function help(K, ix, dt) {
     if (K.lp || K.v < 1.5) return null;
     const p = where(K),
@@ -1286,31 +1354,66 @@ export function makeKart(X, rip) {
       way = race && !race.over ? 1 : Math.abs(turn) < Math.PI / 2 ? 1 : -1,
       off = Math.abs(wrap(turn - (way < 0 ? Math.PI : 0))),
       inn = LHW - 1.05,
-      on = sm(1 - (Math.abs(l) - LHW) / (race ? 6 : 1.7)) * sm((1.5 - off) / 0.6);
-    // pushing out over the edge on purpose lets go of you, except in a race
+      on = sm(1 - (Math.abs(l) - LHW) / (race ? 6 : 3)) * sm((1.5 - off) / 0.6);
+    // only leaning on the edge for a good while lets you off the road, never in a race
     const out = Math.abs(l) > inn - 0.2 && ix * l * way < -0.0 && Math.abs(ix) > 0.5;
     K.lo = out && !race ? (K.lo || 0) + dt : Math.max(0, (K.lo || 0) - dt * 0.7);
-    if (K.lo > 0.4) K.lo = Math.max(K.lo, 1.4);
-    if (K.lo > 1 || on <= 0) {
+    if (K.lo > 1.3) K.lo = Math.max(K.lo, 2.6);
+    K.free = K.lo > 1.3;
+    if (K.free || on <= 0) {
       K.hp = (K.hp || 0) * (1 - damp(8, dt));
       return { y: 0, p: 1 };
     }
     K.hp = (K.hp || 0) + (1 - (K.hp || 0)) * damp(5, dt);
     const La = 3.2 + K.v * 0.4,
       q = onLap(K.ls + way * La, fx2),
-      lane = cl(l, -inn, inn),
+      // the loop has its mouth on your right: you are brought there in good time
+      toLoop = way * (way > 0 ? gapTo(LOOP.s, K.ls) : -gapTo(K.ls, LOOP.s)),
+      lane = mix(cl(l, -inn, inn), -LOOP.d * way, toLoop < 30 ? sm(1 - (toLoop - 8) / 20) : 0),
       e = wrap(Math.atan2(q.x + Math.cos(q.a) * lane - K.x, q.z - Math.sin(q.a) * lane - K.z) - K.h),
       follow = cl(((2 * K.v * Math.sin(cl(e, -1.3, 1.3))) / La) * 1.12, -2.6, 2.6);
     // how hard the road bends just ahead: it lifts off for you before a tight one
     const r = onLap(K.ls + way * (2 + K.v * 0.5), fx3),
       bend = Math.abs(wrap(r.a - p.a)) / (2 + K.v * 0.5),
-      lim = 2.15 / Math.max(0.06, bend);
+      lim = 2.45 / Math.max(0.06, bend);
     if (!K.dr && !K.air && K.v > lim) K.v += (lim - K.v) * damp(3, dt);
-    const st = Math.abs(K.st),
-      soon = l + Math.sin(turn) * K.v * 0.4,
-      toOut = -K.rv * soon * way > 0 ? sm((Math.abs(soon) - inn + 0.9) / 1.2) : 0,
-      k = on * K.hp * (K.dr ? 0.35 : K.air ? 0.4 : 1);
-    return { y: follow * k * (1 - 0.6 * st * (1 - toOut)), p: 1 - k * (0.22 + 0.68 * toOut) };
+    // while you steer it keeps its hands off, and it comes back slowly afterwards, never with a tug
+    const st = Math.abs(ix) > 0.12 ? Math.min(1, Math.abs(ix) * 1.3) : 0;
+    K.mine = (K.mine || 0) + (st - (K.mine || 0)) * damp(st > (K.mine || 0) ? 9 : 1.5, dt);
+    const soon = l + Math.sin(turn) * K.v * 0.45,
+      toOut = sm((Math.abs(soon) - inn + 1.3) / 1.5) * (ix * soon * way < 0 ? 1 : 0.6),
+      k = on * K.hp * (K.dr ? 0.2 : K.air ? 0.3 : 1);
+    return { y: follow * k * (1 - 0.62 * K.mine * (1 - toOut)), p: 1 - k * (0.16 + 0.74 * toOut) };
+  }
+  // the same light hand on the path through the woods: it takes the bends with you and keeps you off the trees
+  function helpWoods(K, ix, dt) {
+    if (K.v < 1.5 || K.x < 46 || K.x > 203) return null;
+    const [d, px, pz, s] = trail(K.x, K.z);
+    if (d > HALFW + 2.5) return null;
+    const a = along(s)[2],
+      turn = wrap(K.a - a),
+      way = Math.abs(turn) < Math.PI / 2 ? 1 : -1,
+      off = Math.abs(wrap(turn - (way < 0 ? Math.PI : 0))),
+      // where it ends it hands over to the track, or to camp
+      on = sm(way > 0 ? (TRAIL - 20 - s) / 9 : (s - 5) / 9) * sm((1.5 - off) / 0.6) * (1 - sm((d - HALFW) / 2.5)),
+      l = (K.x - px) * Math.cos(a) - (K.z - pz) * Math.sin(a);
+    if (on <= 0) return null;
+    K.hp = (K.hp || 0) + (1 - (K.hp || 0)) * damp(5, dt);
+    const La = 4.2 + K.v * 0.45,
+      // the path is drawn with corners; looking at two places ahead rounds them
+      q = along(s + way * La),
+      r = along(s + way * La * 1.7),
+      lane = cl(l, -1.5, 1.5),
+      tx = (q[0] * 2 + r[0]) / 3 + Math.cos(q[2]) * lane,
+      tz = (q[1] * 2 + r[1]) / 3 - Math.sin(q[2]) * lane,
+      e = wrap(Math.atan2(tx - K.x, tz - K.z) - K.h),
+      follow = cl((2 * K.v * Math.sin(cl(e, -1.3, 1.3))) / La, -2.4, 2.4),
+      st = Math.abs(ix) > 0.12 ? Math.min(1, Math.abs(ix) * 1.3) : 0;
+    K.mine = (K.mine || 0) + (st - (K.mine || 0)) * damp(st > (K.mine || 0) ? 9 : 1.5, dt);
+    const soon = l + Math.sin(turn) * K.v * 0.4,
+      toOut = sm((Math.abs(soon) - 1.6) / 1.5) * (ix * soon * way < 0 ? 1 : 0.6),
+      k = on * K.hp * (K.dr ? 0.2 : K.air ? 0.3 : 1);
+    return { y: follow * k * (1 - 0.62 * K.mine * (1 - toOut)), p: 1 - k * (0.14 + 0.66 * toOut) };
   }
   // the edge of the road where there is nothing but trees behind it, and everywhere in a race: it leans you back instead of stopping you
   function kerb(K, dt) {
@@ -1323,7 +1426,7 @@ export function makeKart(X, rip) {
     const c = Math.cos(p.a),
       n = Math.sin(p.a),
       wild = wayOut(p.x + c * sg * (LHW + 2.3), p.z - n * sg * (LHW + 2.3)) > 0.1;
-    if (!wild && !(race && !race.over)) return;
+    if (!wild && K.free && !(race && !race.over)) return;
     const push = Math.min(ex, ex * damp(13, dt) + Math.max(0, ex - 1.1));
     K.x -= c * sg * push;
     K.z += n * sg * push;
@@ -1343,15 +1446,18 @@ export function makeKart(X, rip) {
       }
     }
   }
-  function drive(dt, ix, iz, hop, go) {
+  function drive(dt, ix, iz, hop, go, sip) {
     if (!go) {
       me.v.set(0, 0, 0);
       me.p.set(A.x, A.y + 1.15, A.z);
       return;
     }
     const K = A,
-      was = { x: K.x, z: K.z },
-      f0 = loopF(K);
+      was = { x: K.x, z: K.z };
+    const gulp = sip && !sipKey;
+    sipKey = sip;
+    coilK += ((K.air && K.hopd ? 1 : 0) - coilK) * damp(K.air && K.hopd ? 30 : 9, dt);
+    juice(dt / 16);
     if (K.lp) {
       hopKey = hop;
       loopRide(K, dt);
@@ -1382,19 +1488,36 @@ export function makeKart(X, rip) {
       if (K.air > 0.06 && !K.trick) {
         K.trick = 0.001;
         snd.flap(0.6);
-      } else if (!K.air && rig('springs')) {
-        K.vy = 5.6;
+      } else if (!K.air) {
+        // the mattress spring under the crate lets go. Ginger's are stronger
+        const big = rig('springs');
+        K.vy = big ? 6.1 : 4.1;
         K.air = 0.001;
+        K.hopd = true;
         K.y += 0.03;
         K.sv += 2.4;
-        snd.boing ? snd.boing(0.5) : snd.pop(0.6);
+        snd.pop(0.5);
+        snd.note(big ? 5 : 3, 0.06, 0.25);
+        snd.note(big ? 8 : 6, 0.05, 0.3, 0.07);
         puff(K.x, K.y, K.z, 4);
-      } else if (!K.air) {
-        K.sv += 1.5;
-        if (Math.abs(K.st) < 0.2) snd.pop(0.25);
       }
     }
-    if (!K.dr && hop && !K.air && Math.abs(K.st) > 0.3 && K.v > 7) {
+    // a squeeze of the jug: short and quick, three to a full jug
+    if (gulp && !lock && go) {
+      if (tank >= 1 / 3 - 0.004) {
+        tank -= 1 / 3;
+        K.boost = Math.max(K.boost, 0.85);
+        K.v = Math.max(K.v, Math.min(top0(), K.v + 2.6));
+        K.sv -= 1.2;
+        snd.splash(0.35);
+        snd.charge(0.3);
+        puff(K.x - Math.sin(K.h) * 1.2, K.y + 0.5, K.z - Math.cos(K.h) * 1.2, 9, 1, 0.9);
+      } else {
+        snd.pop(0.2);
+        dry = 1;
+      }
+    }
+    if (!K.dr && hop && !K.air && Math.abs(K.st) > 0.25 && K.v > 6) {
       K.dr = Math.sign(K.st);
       K.ch = 0;
       snd.pop(0.3);
@@ -1403,6 +1526,7 @@ export function makeKart(X, rip) {
       const l = K.ch > 2.1 ? 3 : K.ch > 1.25 ? 2 : K.ch > 0.55 ? 1 : 0;
       if (l && !K.air) {
         K.boost = Math.max(K.boost, [0.0, 0.8, 1.3, 1.9][l]);
+        juice(l * 0.11);
         snd.charge(0.25 + l * 0.15);
         puff(K.x, K.y, K.z, 4 + l * 3, l);
         if (!race && !told) {
@@ -1428,20 +1552,21 @@ export function makeKart(X, rip) {
     // a hard turn eases it off by itself, so a bend taken flat out is slow, not a crash: drifting keeps the speed
     if (!K.dr && !K.air && Math.abs(K.st) > 0.55) {
       const bank = built && onBank(K),
-        lim = (part('tyres') ? 10.2 : 8.8) + (bank ? 3.4 : 0);
+        lim = (part('tyres') ? 12 : 10.8) + (bank ? 3.4 : 0);
       if (K.v > lim) K.v += (lim - K.v) * damp((3.4 * (Math.abs(K.st) - 0.55)) / 0.45, dt);
     }
     const rate = K.dr
       ? K.dr * 1.25 + K.st * 1.15
       : K.st * (2.35 - 0.55 * sm(Math.abs(K.v) / MAX)) * (part('tyres') ? 1.2 : 1) * (lk().grip || 1);
-    K.rv += (rate * f * (K.air ? 0.35 : 1) - K.rv) * damp(K.dr ? 7 : 11, dt);
-    const hp = helpOn() ? help(K, ix, dt) : null;
+    K.rv += (rate * f * (K.air ? 0.6 : 1) - K.rv) * damp(K.dr ? 7 : 11, dt);
+    const hp = (X.help() && !race && helpWoods(K, ix, dt)) || (helpOn() ? help(K, ix, dt) : null);
     K.h += hp ? (hp.y - K.rv * hp.p) * dt : -K.rv * dt;
     if (K.dr) K.ch += dt * (0.75 + 0.5 * Math.max(0, K.st * K.dr));
     K.a += wrap(K.h - K.a) * damp(K.air ? 0.6 : K.dr ? 3.1 : 12, dt);
     K.x += Math.sin(K.a) * K.v * dt;
     K.z += Math.cos(K.a) * K.v * dt;
-    if (built) loopIn(K, f0);
+    funnel(K, dt);
+    if (built) loopIn(K, was.x, was.z);
     if (!K.lp) kerb(K, dt);
     // the camp itself is no road
     if (K.x < 47.5) {
@@ -1451,20 +1576,50 @@ export function makeKart(X, rip) {
     }
     tmp.set(K.x, K.y + 0.5, K.z);
     if (W.collideBody(tmp, K.y + 0.05, 1.1, 0.82, 0.42)) bump(K, tmp.x, tmp.z, dt);
+    // nose against something and still pushing: it rolls back and swings round to the open side by itself
+    if (thr > 0 && !K.air && Math.abs(K.v) < 1.6 && !(K.out > 0)) K.jam = (K.jam || 0) + dt;
+    else if (Math.abs(K.v) > 3) K.jam = 0;
+    if (K.jam > 0.7) {
+      K.jam = 0;
+      K.out = 0.75;
+      const q = K.x < 200 ? trail(K.x, K.z) : null,
+        to = q
+          ? along(q[3] + (Math.abs(wrap(K.h - along(q[3])[2])) < Math.PI / 2 ? 7 : -7))
+          : built
+            ? [1].map(() => {
+                const a = where(K).a,
+                  o = onLap(K.ls + (Math.abs(wrap(K.h - a)) < Math.PI / 2 ? 6 : -6), {});
+                return [o.x, o.z];
+              })[0]
+            : [K.x, K.z];
+      K.to = wrap(Math.atan2(to[0] - K.x, to[1] - K.z) - K.h);
+    }
+    if (K.out > 0) {
+      K.out -= dt;
+      K.v += (-4.2 - K.v) * damp(7, dt);
+      const g = K.to * damp(3.4, dt);
+      K.h += g;
+      K.to -= g;
+      K.a = K.h;
+      if (K.out <= 0) K.v = 1.5;
+    }
     const fell = settle(K, dt);
     if (fell) {
-      thud(Math.min(1, fell * 1.2));
-      X.jolt(Math.min(0.6, fell));
-      puff(K.x, K.y, K.z, 7);
+      // a hop of your own comes down soft on the spring, a real jump does not
+      const soft = K.hopd && fell < 0.75;
+      thud(Math.min(1, fell * (soft ? 0.45 : 1.2)));
+      if (!soft) X.jolt(Math.min(0.6, fell));
+      puff(K.x, K.y, K.z, soft ? 3 : 7);
       if (K.trick) {
         if (K.trick >= 0.85) {
-          K.boost = Math.max(K.boost, 1.2);
+          K.boost = Math.max(K.boost, soft ? 0.6 : 1.2);
           snd.charge(0.45);
-          X.pay(V(K.x, K.y + 1.2, K.z), 2);
+          if (!soft) X.pay(V(K.x, K.y + 1.2, K.z), 2);
         }
         K.trick = 0;
       }
     }
+    if (!K.air) K.hopd = false;
     if (K.trick) {
       K.trick = Math.min(1, K.trick + dt / 0.55);
     }
@@ -1550,7 +1705,8 @@ export function makeKart(X, rip) {
       }
       return;
     }
-    const f0 = loopF(K),
+    const x0 = K.x,
+      z0 = K.z,
       cup = CUPS[Math.min(2, r.cup)],
       gap = r.s - r.b,
       turn = Math.max(ahead(r.b, 5), ahead(r.b + 5, 6)),
@@ -1562,9 +1718,13 @@ export function makeKart(X, rip) {
         (1 + 0.3 * sm(K.boost / 0.4));
     K.v += ((r.wait > 0 || r.over ? 0 : want) - K.v) * damp(1.7, dt);
     r.b += K.v * dt;
-    if (K.v > 2.5 && loopF(K) > -2 && loopF(K) < 0.01 && Math.abs(K.x - lp0.x) < 4) K.st *= 0.9;
     const p = onLap(r.b),
-      lane = -1.25 * (1 - sm((r.b - START) / 14)) + Math.sin(r.b * 0.045) * 0.55;
+      toLoop = (((LOOP.s - r.b) % TR.L) + TR.L) % TR.L,
+      lane = mix(
+        -1.25 * (1 - sm((r.b - START) / 14)) + Math.sin(r.b * 0.045) * 0.55,
+        -LOOP.d,
+        toLoop < 24 ? sm(1 - (toLoop - 5) / 17) : 0
+      );
     K.off += (lane - K.off) * damp(1.5, dt);
     let x = p.x + Math.cos(p.a) * K.off,
       z = p.z - Math.sin(p.a) * K.off;
@@ -1586,7 +1746,7 @@ export function makeKart(X, rip) {
     K.z = z;
     const look = onLap(r.b + 2.2).a;
     K.st += (cl(wrap(p.a - look) * 2.4, -1, 1) - K.st) * damp(6, dt);
-    loopIn(K, f0);
+    loopIn(K, x0, z0);
     if (K.lp) return;
     K.a = p.a;
     K.h += wrap(look + wrap(look - p.a) * 0.8 - K.h) * damp(6, dt);
@@ -1615,6 +1775,7 @@ export function makeKart(X, rip) {
   }
   function begin() {
     if (!built) return;
+    tank = 1;
     const p = onLap(START),
       K = A;
     Object.assign(K, {
@@ -1654,7 +1815,7 @@ export function makeKart(X, rip) {
     tyres.dirty = true;
     X.snap();
     say(
-      `${CUPS[Math.min(2, c)][0]}: two laps against Nine-Bolt. ${X.touch ? 'Hold Up' : 'Hold Space'} in a bend to drift, let go for a push.`,
+      `${CUPS[Math.min(2, c)][0]}: two laps against Nine-Bolt. ${X.touch ? 'Hold Jump' : 'Hold Space'} in a bend to drift, let go for a push. ${X.touch ? 'Juice' : 'Shift'} for a squeeze of speed.`,
       5
     );
   }
@@ -1752,8 +1913,22 @@ export function makeKart(X, rip) {
       B.y = gnd(B.x, W.heightAt(B.x, B.z), B.z);
     }
   };
+  // a parked one is the same kart underneath: yours goes to where this one stood and takes its paint
+  function borrow(i) {
+    const q = SPOTS[i];
+    lent = i;
+    Object.assign(A, { x: q.x, z: q.z, h: q.a, a: q.a, v: 0, pitch: 0, roll: 0, lp: null, air: 0, dr: 0 });
+    A.y = gnd(q.x, W.heightAt(q.x, q.z), q.z);
+    last = null;
+    q.out = true;
+    q.g.visible = false;
+    refit();
+    enter();
+  }
   function enter() {
     onIt = true;
+    sipKey = true;
+    tank = Math.max(tank, 0.67);
     A.v = 0;
     A.st = 0;
     A.dr = 0;
@@ -1770,8 +1945,8 @@ export function makeKart(X, rip) {
     lookK = 0;
     say(
       X.touch
-        ? 'Left thumb drives. Hold Up in a bend to drift, let go for a push. Use to get out.'
-        : 'W drives, A and D steer, S brakes. Hold Space in a bend to drift, let go for a push. E to get out.',
+        ? 'Left thumb drives. Jump hops; hold it in a bend to drift. Juice gives a squeeze of speed.'
+        : 'W drives, A and D steer, S brakes. Space hops; hold it in a bend to drift. Shift squeezes the juice. E to get out.',
       7
     );
     me.face0 = 0;
@@ -1855,6 +2030,87 @@ export function makeKart(X, rip) {
     for (const [o, m] of eng.os) o.frequency.setTargetAtTime(rev * m, at, 0.07);
     eng.sg.gain.setTargetAtTime(k * (A.dr && !A.air ? 0.05 : 0), at, 0.06);
   };
+  // ---- the parked ones are only put together when you come near, and are back in their place once you are out of sight
+  const POST = b => {
+    b.mt = 2;
+    b.cyl(0.085, 0.12, 2.5, '#6d5239', 0, 1.25, 0, [0, 0, -0.02], { seg: 12, sway: 0.02 });
+    board(b, [-0.62, 2.02, 0.1], [0.66, 2.06, 0.1], 0.44, 0.05, WOODS[2]);
+    b.mt = 7;
+    for (const f of [0, Math.PI])
+      on(b, [0, 0, 0.1], f, () =>
+        scrap(b, 'KART', -0.5, 1.89, 0.3, { z: 0.045, step: 1, seed: 4, cols: ['#fff0d2', '#f6c33c', '#ffd9a0'] })
+      );
+    b.mt = 4;
+    b.tube(
+      [
+        [0, 2.4, 0],
+        [-0.5, 2.62, 0.02],
+        [-0.92, 2.5, 0.03]
+      ],
+      0.022,
+      0.017,
+      '#4c4744',
+      { seg: 7 }
+    );
+    stormLamp(b, -0.95, 2.47, 0.03, 1.1);
+    b.mt = 3;
+    for (let k = 0; k < 7; k++)
+      b.blob(0.12 + 0.05 * b.R(), '#7d786f', Math.cos(k * 0.9) * 0.25, 0.04, Math.sin(k * 0.9) * 0.25, [1, 0.7, 1]);
+  };
+  let postM = null;
+  function parked() {
+    for (const q of SPOTS) {
+      const d = Math.hypot(me.p.x - q.x, me.p.z - q.z);
+      if (!q.g) {
+        if (d > 62) continue;
+        q.y = gnd(q.x, W.heightAt(q.x, q.z), q.z);
+        const g = (q.g = new THREE.Group());
+        g.add(hull(q.id));
+        A.wh.forEach((w, j) => {
+          const m = new THREE.Mesh(w.m.geometry, W.lit);
+          m.castShadow = true;
+          m.userData.always = m.userData.casts = true;
+          m.position.copy(w.w.position);
+          m.position.y = w.R;
+          m.rotation.y = j < 2 ? 0.2 * q.side : 0;
+          g.add(m);
+        });
+        const w = steering.clone();
+        w.position.set(0, 0.8, 0.25);
+        w.rotation.set(-1.05, 0, 0.25 * q.side);
+        g.add(w);
+        g.position.set(q.x, q.y, q.z);
+        g.rotation.y = q.a;
+        scene.add(g);
+        const y = W.heightAt(q.px, q.pz) - 0.05;
+        q.post = postM ? new THREE.Mesh(postM.geometry, W.lit) : (postM = make(POST, 7090));
+        q.post.castShadow = true;
+        q.post.position.set(q.px, y, q.pz);
+        q.post.rotation.y = q.pa + Math.PI * (q.side > 0 ? 1 : 0);
+        q.post.updateMatrixWorld();
+        q.lamp = V(-0.95, 2.34, 0.03).applyMatrix4(q.post.matrixWorld);
+        scene.add(q.post);
+        W.addCol([{ t: 0, x: q.px, z: q.pz, r: 0.16, a: y, b: y + 2.4, y0: -99, y1: -99 }]);
+      }
+      if (q.out && d > 48 && Math.hypot(A.x - q.x, A.z - q.z) > 6) q.out = false;
+    }
+  }
+  const coil_ = make(b => {
+    // a mattress spring with a plank for a foot; one high, and squeezed as it goes
+    b.mt = 4;
+    const P = [];
+    for (let i = 0; i <= 54; i++) {
+      const u = i / 54,
+        r = 0.2 - 0.05 * Math.sin(u * Math.PI);
+      P.push([Math.cos(u * 5.5 * TAU) * r, -u, Math.sin(u * 5.5 * TAU) * r]);
+    }
+    b.tube(P, 0.022, 0.022, '#c3b9a6', { seg: 7, per: 1 });
+    b.mt = 2;
+    b.cyl(0.24, 0.25, 0.05, WOODS[1], 0, -1, 0, [0, 0, 0], { seg: 18 });
+  }, 7091);
+  coil_.position.set(0, 0.34, 0);
+  coil_.visible = false;
+  A.root.add(coil_);
   const api = {
     hide: 0,
     get look() {
@@ -1862,6 +2118,7 @@ export function makeKart(X, rip) {
     },
     refit,
     fresh() {
+      lent = -1;
       refit();
       puff(A.x, A.y + 0.4, A.z, 10, 1, 1.2);
     },
@@ -1899,7 +2156,12 @@ export function makeKart(X, rip) {
     end,
     drive,
     state: st,
-    road,
+    // all of it at once, for whoever cannot wait
+    road() {
+      laying ||= road();
+      while (!laying.next().done);
+      laying = null;
+    },
     // where the walls of the world pushed you, the kart goes too
     sync(dt) {
       if (A.lp) return;
@@ -1926,7 +2188,22 @@ export function makeKart(X, rip) {
         return { x: begin, say: `Race Nine-Bolt: ${CUPS[Math.min(2, st().cup)][0]}`, p: me.p };
       return Math.abs(A.v) < 5 ? { x: leave, say: 'Get out', p: me.p } : null;
     },
+    spots: SPOTS,
+    // how full the jug is, and whether you just squeezed an empty one
+    get juice() {
+      return tank;
+    },
+    get dry() {
+      return dry;
+    },
     see(see) {
+      if (!race && !api.hide)
+        SPOTS.forEach((q, i) => {
+          if (q.g && !q.out && Math.hypot(me.p.x - q.x, me.p.z - q.z) < 4) {
+            const at = V(q.x, q.y + 0.8, q.z);
+            see(at, 3.4, 0, { x: () => borrow(i), say: `Drive ${LOAN[q.id].n.replace(/^The /, 'the ')}`, p: at });
+          }
+        });
       const d = Math.hypot(me.p.x - A.x, me.p.z - A.z);
       if (d < 4 && !api.hide)
         see(tmp.set(A.x, A.y + 0.8, A.z).clone(), 3.4, 0, {
@@ -1956,8 +2233,14 @@ export function makeKart(X, rip) {
           t.scale.set(0.07 + 0.93 * k, 1.9 - 0.9 * k, 0.07 + 0.93 * k);
         }
       }
-      if (!built && rip.ready) road();
+      if (!built && !laying && rip.turn()) laying = road();
+      if (laying) {
+        const t = performance.now();
+        while (laying && performance.now() - t < (rip.rush ? 400 : 5)) if (laying.next().done) laying = null;
+      }
       sit += ((onIt ? 1 : 0) - sit) * damp(5, dt);
+      dry = Math.max(0, dry - dt * 2.5);
+      parked();
       for (const p of plates) {
         p.t0 = Math.max(0, (p.t0 || 0) - dt);
         p.t1 = Math.max(0, (p.t1 || 0) - dt);
@@ -1975,6 +2258,7 @@ export function makeKart(X, rip) {
             if (built && me.p.x > 140) h = HOMES[1];
             if (h !== last && Math.hypot(me.p.x - h.x, me.p.z - h.z) > 30) {
               last = h;
+              lent = -1;
               Object.assign(A, { x: h.x, z: h.z, h: h.a, a: h.a, v: 0, pitch: 0, roll: 0 });
               A.y = gnd(A.x, W.heightAt(A.x, A.z), A.z);
             } else if (h !== last) last = null;
@@ -2059,7 +2343,20 @@ export function makeKart(X, rip) {
       return onIt ? cl((Math.abs(A.v) - 8) / 9) * 0.55 + sm(A.boost / 0.5) * 0.45 : 0;
     },
     show(eye) {
-      for (const c of chunks) c.visible = built && (c.cx - eye.x) ** 2 + (c.cz - eye.z) ** 2 < c.far * c.far;
+      for (const q of SPOTS)
+        if (q.g) {
+          const d = (q.x - eye.x) ** 2 + (q.z - eye.z) ** 2;
+          q.g.visible = !q.out && d < 6400;
+          q.post.visible = d < 8100;
+        }
+      for (const c of chunks) {
+        if (!c.reach) {
+          c.geometry.computeBoundingSphere();
+          c.reach = c.geometry.boundingSphere.radius;
+          if (c.material === W.lit) c.material = rip.fading(c.far);
+        }
+        c.visible = built && Math.hypot(c.cx - eye.x, c.cz - eye.z) < c.far + c.reach;
+      }
       for (const K of [A, B]) {
         const vis = (K === A ? !api.hide : built) && Math.hypot(K.x - eye.x, K.z - eye.z) < 110;
         ((K.root.visible = vis && (K.sh.visible = true)), (K.sh.visible = vis && !K.lp));
@@ -2080,6 +2377,11 @@ export function makeKart(X, rip) {
         K.sh.position.set(K.x, g + 0.05, K.z);
         K.sh.rotation.set(0, K.h, 0);
         K.sh.material.uniforms.k.value = 0.7 * Math.exp(-(K.y - g) * 0.6);
+        if (K === A) {
+          // the foot stays on the ground as long as the spring is long enough
+          coil_.visible = coilK > 0.03;
+          coil_.scale.set(1, Math.max(0.1, coilK * Math.min(0.95, 0.3 + K.y - g)), 1);
+        }
       }
     },
     draw(dot, T, eye) {
@@ -2117,7 +2419,7 @@ export function makeKart(X, rip) {
                   z: K.z - c * (1.5 + u * 1.3) - s * e
                 },
                 0.55 * (1 - u) + 0.2,
-                ...FIRE[K.i ? 'nine' : worn],
+                ...(FIRE[K.i ? 'nine' : worn] || FIRE.plain),
                 (1 - u) * sm(K.boost / 0.3)
               );
               for (let i = 0; i < 4; i++) {
@@ -2129,12 +2431,15 @@ export function makeKart(X, rip) {
                 dot(
                   { x: K.x + c * lx + s * lz, y: K.y + 0.5 + u * 0.4, z: K.z - s * lx + c * lz },
                   0.16,
-                  ...FIRE[K.i ? 'nine' : worn].map(v => 0.5 + v * 0.5),
+                  ...(FIRE[K.i ? 'nine' : worn] || FIRE.plain).map(v => 0.5 + v * 0.5),
                   0.8 * Math.sin(Math.PI * u)
                 );
               }
             }
         }
+      for (const q of SPOTS)
+        if (q.post && q.post.visible)
+          dot(q.lamp, 2, 1, 0.7, 0.32, 0.5 + 0.07 * Math.sin(T * 6 + q.x) * Math.sin(T * 2.1));
       for (const p of lampsAt) dot(p, 2.3, 1, 0.7, 0.32, 0.5 + 0.08 * Math.sin(T * 7 + p.x) * Math.sin(T * 2.3));
       const C = [
         [0.62, 0.5, 0.38],

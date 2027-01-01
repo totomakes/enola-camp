@@ -1,7 +1,6 @@
 // The streets of Ripio. Pale shell and crushed brick swept over the mud, a dark ditch either side, and along the edge whatever could be whitewashed: if it is pale, you can walk on it. They join every stall, every light and every story in the yard.
 import * as THREE from 'three';
 import D from './streets.json';
-import { cutSheet } from './areakit.js';
 import { Build } from './models.js';
 import { YARD } from './yard.js';
 import { on, board, rope, tire, WOODS, TRUNK } from './kit.js';
@@ -278,7 +277,7 @@ const post = (b, list, x, z) => {
   });
 };
 
-export function streets({ W, group, step, things, small, cast }) {
+export async function streets({ W, group, step, things, small, cast }) {
   const ns = W.ns,
     s = small ? 0.9 : 0.5,
     wob = (x, z) => (ns(x * 0.55 + 3, z * 0.55) - 0.5) * 0.7 + (ns(x * 1.7, z * 1.7 + 8) - 0.5) * 0.28;
@@ -288,15 +287,74 @@ export function streets({ W, group, step, things, small, cast }) {
     x0 = 187,
     z0 = -135,
     edge = [];
-  const sheet = (o, lift, colour, keep) =>
-    cutSheet({ W, group, x0, z0, nx, nz, s }, (x, z) => inside(x, z, o), lift, colour, keep && edge);
+  // one sheet, cut along the edge, so crossings and corners need no seam
+  const sheet = async (o, lift, colour, keep) => {
+    const V = new Float32Array((nx + 1) * (nz + 1));
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) V[j * (nx + 1) + i] = inside(x0 + i * s, z0 + j * s, o);
+    const P = [],
+      C = [],
+      t = new THREE.Color(),
+      pt = p => {
+        P.push(p[0], W.heightAt(p[0], p[1]) + lift, p[1]);
+        colour(t, p[0], p[1]);
+        C.push(t.r, t.g, t.b);
+      };
+    for (let j = 0; j < nz; j++) {
+      if (j % 14 === 13) await step(0.7);
+      for (let i = 0; i < nx; i++) {
+        const q = [
+            [i, j],
+            [i, j + 1],
+            [i + 1, j + 1],
+            [i + 1, j]
+          ],
+          v = q.map(([a, b]) => V[b * (nx + 1) + a]);
+        if (v.every(k => k <= 0)) continue;
+        const R = [],
+          cut = [];
+        for (let k = 0; k < 4; k++) {
+          const a = q[k],
+            b = q[(k + 1) % 4],
+            u = v[k],
+            w = v[(k + 1) % 4];
+          if (u > 0) R.push([x0 + a[0] * s, z0 + a[1] * s]);
+          if (u > 0 !== w > 0) {
+            const f = u / (u - w),
+              p = [x0 + (a[0] + (b[0] - a[0]) * f) * s, z0 + (a[1] + (b[1] - a[1]) * f) * s];
+            R.push(p);
+            cut.push(p);
+          }
+        }
+        if (keep && cut.length === 2) edge.push(cut);
+        for (let k = 1; k < R.length - 1; k++) {
+          pt(R[0]);
+          pt(R[k]);
+          pt(R[k + 1]);
+        }
+      }
+    }
+    const g = new THREE.BufferGeometry(),
+      n = P.length / 3,
+      N = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) N[i * 3 + 1] = 1;
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(C), 3));
+    g.setAttribute('fx', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
+    g.computeBoundingSphere();
+    g.userData.land = true;
+    const m = new THREE.Mesh(g, W.grd);
+    m.matrixAutoUpdate = false;
+    group.add(m);
+    return n / 3;
+  };
   const A = new THREE.Color('#d8c8a0'),
     B = new THREE.Color('#b9a077'),
     E = new THREE.Color('#9c8159'),
     K = new THREE.Color('#3c3026');
   const up = small ? 0.03 : 0;
-  let tris = sheet(0.42, 0.03 + up, (t, x, z) => t.copy(K));
-  tris += sheet(
+  let tris = await sheet(0.42, 0.03 + up, (t, x, z) => t.copy(K));
+  tris += await sheet(
     0,
     0.05 + up,
     (t, x, z) => {
@@ -338,10 +396,32 @@ export function streets({ W, group, step, things, small, cast }) {
     });
     i++;
   }
+  await step(0.7);
   for (const k in by) things(k, by[k], { to: small ? 34 : 60 });
+  await step(0.7);
   // bulbs on a wire, post to post, so that a street can be seen from the next one
-  const b = new Build(77);
-  Build.lite = small;
+  let b;
+  // what is made so far goes into the yard, and a picture gets through before the next piece
+  const fresh = n => {
+      b = new Build(77 + n);
+      Build.lite = small;
+    },
+    lay = async n => {
+      const g = b.finish().geo;
+      Build.lite = false;
+      g.computeBoundingSphere();
+      for (const to of [group, null]) {
+        const m = new THREE.Mesh(g, W.lit);
+        m.matrixAutoUpdate = false;
+        to ? to.add(m) : cast.push(m);
+      }
+      line += g.attributes.position.count / 3;
+      await step(0.7);
+      fresh(n);
+    };
+  let line = 0,
+    lot = 0;
+  fresh(0);
   let posts = 0,
     bulbs = 0;
   const T = [],
@@ -431,25 +511,18 @@ export function streets({ W, group, step, things, small, cast }) {
           }
         }
         last = top;
+        if (++lot % 9 === 0) await lay(lot);
       }
     }
   }
+  await lay(500);
+  lot = 0;
   for (const [[x, z], list] of POSTS) {
     on(b, [x, W.heightAt(x, z), z], 0, () => post(b, list, x, z));
     W.addCol([{ t: 0, x, z, r: 0.22, y0: 0, y1: 3.2 }]);
+    if (++lot % 4 === 0) await lay(500 + lot);
   }
-  const g = b.finish().geo;
+  await lay(900);
   Build.lite = false;
-  g.computeBoundingSphere();
-  const m = new THREE.Mesh(g, W.lit);
-  m.matrixAutoUpdate = false;
-  group.add(m);
-  cast.push(
-    (() => {
-      const q = new THREE.Mesh(g, W.lit);
-      q.matrixAutoUpdate = false;
-      return q;
-    })()
-  );
-  return { tris, posts, bulbs, curbs: i, line: b.p?.length / 9 };
+  return { tris, posts, bulbs, curbs: i, line };
 }

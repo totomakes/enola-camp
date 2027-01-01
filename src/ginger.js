@@ -1027,7 +1027,7 @@ export function makeGinger(X, rip, kart) {
         see(spot, 3.3, 0.2, { x: () => X.shop(), say: 'Talk to Ginger', p: spot });
     },
     tick(dt, go) {
-      if (!at && rip.ready) build();
+      if (!at && rip.turn()) build();
       if (!at) return;
       for (const s of sparks)
         if (s.t < 1) {

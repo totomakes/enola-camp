@@ -1,17 +1,21 @@
-// What every far place needs to be put together while you walk towards it: many copies of one shape, walls that turn with the thing, ground in strips, and shadows of its own. Ripio and the First Camp are both built with it.
+// What every far place needs to be put together while you walk towards it: many copies of one shape, walls that turn with the thing, ground in strips, and shadows of its own. The First Camp is built with it, the same way as Ripio.
 import * as THREE from 'three';
 import { Build, KIND } from './models.js';
 import { YARD } from './yard.js';
-import { litMat, pack } from './world.js';
+import { litMat, pack, U } from './world.js';
 import { bakeInto } from './look.js';
+import { drawn } from './pace.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z),
   cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
   UP = V(0, 1, 0);
 
 // one sheet of path on the ground, cut along the line where val(x, z) is zero, so crossings and corners need no seam. edge collects the pieces of that line
-export const cutSheet = ({ W, group, x0, z0, nx, nz, s }, val, lift, colour, edge) => {
+export const cutSheet = async ({ W, group, rest, x0, z0, nx, nz, s }, val, lift, colour, edge) => {
   const F = new Float32Array((nx + 1) * (nz + 1));
-  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) F[j * (nx + 1) + i] = val(x0 + i * s, z0 + j * s);
+  for (let j = 0; j <= nz; j++) {
+    for (let i = 0; i <= nx; i++) F[j * (nx + 1) + i] = val(x0 + i * s, z0 + j * s);
+    if (j % 14 === 13) await rest();
+  }
   const P = [],
     C = [],
     t = new THREE.Color(),
@@ -20,7 +24,8 @@ export const cutSheet = ({ W, group, x0, z0, nx, nz, s }, val, lift, colour, edg
       colour(t, p[0], p[1]);
       C.push(t.r, t.g, t.b);
     };
-  for (let j = 0; j < nz; j++)
+  for (let j = 0; j < nz; j++) {
+    if (j % 14 === 13) await rest();
     for (let i = 0; i < nx; i++) {
       const q = [
           [i, j],
@@ -52,6 +57,7 @@ export const cutSheet = ({ W, group, x0, z0, nx, nz, s }, val, lift, colour, edg
         pt(R[k + 1]);
       }
     }
+  }
   const g = new THREE.BufferGeometry(),
     n = P.length / 3,
     N = new Float32Array(n * 3);
@@ -70,8 +76,11 @@ export const cutSheet = ({ W, group, x0, z0, nx, nz, s }, val, lift, colour, edg
 
 // pre: a short name of its own for the shapes. shelves: where the floors go that you can stand on. shapes: kinds only this place has. on(eye): when its things may be drawn
 export function areaKit({ scene, W, small, pre, shelves, shapes = {}, on }) {
-  const lodN = litMat(false, { lod: 1, both: 1, dec: 'uniform vec3 eye;' }),
-    lodF = litMat(false, { lod: -1, both: 1, dec: 'uniform vec3 eye;' }),
+  // things far off dissolve instead of being switched off; each crowd has its own distance
+  const lodN = gone => litMat(false, { lod: 1, dec: 'uniform vec3 eye;', uni: { gone } }),
+    lodF = gone => litMat(false, { lod: -1, dec: 'uniform vec3 eye;', uni: { gone } }),
+    plain = gone => litMat(false, { out: 1, dec: 'uniform vec3 eye;', uni: { gone } }),
+    wide = small ? 1 : 1.35,
     meshes = [],
     cast = [],
     stand = [],
@@ -147,6 +156,9 @@ export function areaKit({ scene, W, small, pre, shelves, shapes = {}, on }) {
     );
   // many copies of one shape: the real thing near you, a plainer one further off
   function crowd(near, far, mats, list, to = 100, shade = true) {
+    const gone = { value: V(1e8, 1e9, 0) };
+    mats = mats.map(f => (typeof f === 'function' ? f(gone) : f));
+    to *= wide;
     const mk = (geo, mat) => {
         const q = new THREE.InstancedMesh(geo, mat, list.length);
         q.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -168,13 +180,15 @@ export function areaKit({ scene, W, small, pre, shelves, shapes = {}, on }) {
       f,
       on,
       to,
+      gone,
       P: list.map((o, i) => {
         v.copy(B.center).applyMatrix4(M[i]);
         return { m: M[i], x: v.x, y: v.y, z: v.z, r: B.radius * (o.s || 1) + 0.6, ox: o.x, oz: o.z };
       })
     });
     if (shade) {
-      const s = new THREE.InstancedMesh(near, mats[0], list.length);
+      // the plainer shape throws the same shadow for a fraction of the work
+      const s = new THREE.InstancedMesh(far || near, mats[0], list.length);
       M.forEach((m, i) => s.setMatrixAt(i, m));
       cast.push(s);
     }
@@ -211,7 +225,7 @@ export function areaKit({ scene, W, small, pre, shelves, shapes = {}, on }) {
     info.tris += A.n * list.length;
     const key = pre + k + (o.up ? '^' : '');
     W.key2[key] = A.g;
-    crowd(A.g, two ? F.g : null, two ? [lodN, lodF] : [W.lit], list, o.to);
+    crowd(A.g, two ? F.g : null, two ? [lodN, lodF] : [plain], list, o.to);
     A.g.userData.top = W.tops(A.g);
     for (const q of list) {
       if (A.col.length || A.rl) q.cols = walls(A.col, A.rl, q);
@@ -233,7 +247,11 @@ export function areaKit({ scene, W, small, pre, shelves, shapes = {}, on }) {
     ])
       g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(3 * s), s));
     const q = new THREE.Group();
-    for (const m of [lodN, lodF]) q.add(new THREE.InstancedMesh(g, m, 1));
+    for (const m of [lodN, lodF, plain]) {
+      const k = m(U.gone);
+      q.add(new THREE.InstancedMesh(g, k, 1));
+      if (m === plain) q.add(new THREE.Mesh(g, k));
+    }
     return q;
   };
   // ground between x0, z0 and x1, z1 in k by k pieces. dark: [x, z, r] soft dark under things. paint(colour, x, z, shade) fills the colour in, height(x, z) is how high it lies
@@ -333,22 +351,44 @@ export function areaKit({ scene, W, small, pre, shelves, shapes = {}, on }) {
         s.matrixWorld.copy(m.matrixWorld);
         cast.push(s);
       }
+    // small helpings, and never the next before the last is done: otherwise the picture stands still for seconds
     let part = [],
-      n = 0;
-    const count = m =>
-      ((m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3) *
-      (m.isInstancedMesh ? m.count : 1);
-    for (const [i, m] of cast.entries()) {
-      m.frustumCulled = false;
-      part.push(m);
-      n += count(m);
-      if (n > 160000 || i === cast.length - 1) {
+      n = 0,
+      most = small ? 60000 : 120000;
+    const one = m => (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3,
+      send = async i => {
+        const c = performance.now();
         bakeInto(renderer, S, part, moonD);
+        for (const q of part) if (q.userData.slice) q.dispose();
         part = [];
         n = 0;
+        const ms = await drawn(renderer);
+        info.bake = Math.max(info.bake || 0, performance.now() - c);
+        most = Math.max(small ? 30000 : 70000, Math.min(400000, most * (ms > 42 ? 0.7 : ms < 24 ? 1.4 : 1)));
         await step(0.84 + (0.1 * i) / cast.length);
+      };
+    for (const [i, m] of cast.entries()) {
+      const t = one(m);
+      info.cast = (info.cast || 0) + t * (m.isInstancedMesh ? m.count : 1);
+      if (!m.isInstancedMesh) {
+        m.frustumCulled = false;
+        part.push(m);
+        if ((n += t) > most) await send(i);
+        continue;
+      }
+      for (let a = 0; a < m.count;) {
+        const k = Math.max(1, Math.min(m.count - a, Math.floor((most - n) / t))),
+          q = new THREE.InstancedMesh(m.geometry, m.material, k);
+        q.instanceMatrix.array.set(m.instanceMatrix.array.subarray(a * 16, (a + k) * 16));
+        q.frustumCulled = false;
+        q.userData.slice = 1;
+        part.push(q);
+        n += t * k;
+        a += k;
+        if (n + t > most) await send(i);
       }
     }
+    if (part.length) await send(cast.length);
     // ---- shown once to the graphics chip, so the first look round does not stutter
     const t = new THREE.WebGLRenderTarget(8, 8),
       flat = new THREE.Scene();
@@ -374,6 +414,7 @@ export function areaKit({ scene, W, small, pre, shelves, shapes = {}, on }) {
     pace: 0,
     lodN,
     lodF,
+    plain,
     meshes,
     cast,
     stand,

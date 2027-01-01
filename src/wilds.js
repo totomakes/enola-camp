@@ -697,7 +697,7 @@ export function makeWilds(X) {
       b.mt = 1;
       for (const s of [-1, 1]) b.blob(0.014, '#d9b25a', s * 0.078, 0, -0.005, [1, 1, 1], { vary: 0 });
     }, 8119);
-  const has = { bolts: () => X.bolts(), triple: () => own('triple'), ember: () => own('ember') },
+  const has = { bolts: () => X.bolts(), triple: () => use('triple'), ember: () => use('ember') },
     kind = () => (has.bolts() ? 'bolts' : has.ember() ? 'ember' : 'seed');
   const boltS = new Build(8118);
   bolt1(boltS, 0, -0.03, 0, [0, 0, 0], 2.1);
@@ -714,6 +714,7 @@ export function makeWilds(X) {
   let new1 = 0,
     glow = null;
   const own = id => (G().gear || []).includes(id),
+    use = id => own(id) && !(G().off || []).includes(id),
     S = { k: 0, pull: 0, held: false, cool: 0, hits: 0, last: '' };
   const handL = V(),
     handR = V(),
@@ -731,7 +732,7 @@ export function makeWilds(X) {
     for (let i = 0; i < EYEN; i++)
       if (!(G().eyes || []).includes(i) && eyes[i].t < 0) yield [eyes[i].c, 0.46, () => eye(i)];
     for (const o of pods) if (o.on) yield [o.p, 0.42, () => pop(o)];
-    yield* X.marks(own('ember'));
+    yield* X.marks(use('ember'));
     for (const a of W.props)
       if (a.aim && a.c.distanceToSquared(me.p) < 2500) yield [a.c, a.r, () => ring(a, a.c, lastV), a, 1];
   }
@@ -1007,7 +1008,7 @@ export function makeWilds(X) {
       }
       const from = hand(7, V());
       from.y += 0.25;
-      const n = own('triple') ? 3 : 1,
+      const n = use('triple') ? 3 : 1,
         dist = from.distanceTo(aim),
         T = dist / SPEED,
         v = aim.clone().sub(from).divideScalar(Math.max(T, 0.01));
@@ -1018,7 +1019,7 @@ export function makeWilds(X) {
         s.t = 0;
         s.p.copy(from);
         s.v.copy(v).applyAxisAngle(UP, (i === 0 ? 0 : i === 1 ? 1 : -1) * 0.055);
-        s.e = own('ember') ? 1 : 0;
+        s.e = use('ember') ? 1 : 0;
         s.b = has.bolts() ? 1 : 0;
         s.goal = i ? null : goal;
         s.prey = i ? null : prey;

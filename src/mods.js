@@ -168,6 +168,16 @@ export function makeMods(X) {
           await X.be(id);
         }
       ),
+      group(
+        'Your things',
+        btn('Put on or take off', () => X.wear.mine()),
+        btn('Open the wardrobe', () => X.wear.open()),
+        btn('Own everything', b => {
+          X.wear.all();
+          b.textContent = 'All yours';
+        }),
+        btn('Go to the next lost suitcase', () => X.wear.bag())
+      ),
       one(
         'Time of day',
         TIMES,
@@ -234,15 +244,6 @@ export function makeMods(X) {
           : [])
       ),
       group('Go to', ...X.places.map(([n, p, look, k]) => btn(n, () => X.go(p, look, k)))),
-      group(
-        'Things to wear',
-        btn('Open the wardrobe', () => X.wear.open()),
-        btn('Own everything', b => {
-          X.wear.all();
-          b.textContent = 'All yours';
-        }),
-        btn('Go to the next lost suitcase', () => X.wear.bag())
-      ),
       group(
         'Ripio junkyard',
         btn('Race Nine-Bolt', () => X.race()),

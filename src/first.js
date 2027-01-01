@@ -2,11 +2,11 @@
 import * as THREE from 'three';
 import { Build, rng } from './models.js';
 import { areaKit, cutSheet } from './areakit.js';
-import { letGo } from './world.js';
+import { letGo, U } from './world.js';
 import { shadowSet, wearShadows, addShadow } from './look.js';
 import { on, rope } from './kit.js';
 import { FIRSTYARD, signpost } from './firstyard.js';
-import { trail } from './ripiomap.js';
+import { trail, HALFW } from './ripiomap.js';
 import {
   FIRST,
   F1,
@@ -62,9 +62,11 @@ export const FIRSTBULBS = [],
 export function makeFirst(X) {
   const { scene, W, renderer, small } = X,
     group = new THREE.Group(),
-    near = e => e.z < -52 && e.x > 30 && e.x < 190,
+    near = e => Math.hypot(e.x - 104, e.z + 124) < 175,
     kit = areaKit({ scene, W, small, pre: 'fc-', shelves: W.shelves3, shapes: FIRSTYARD, on: near }),
-    { meshes, cast, stand, info, step, rest, walls, spare, crowd, heights, shape, things } = kit;
+    { meshes, cast, stand, info, step, rest, walls, spare, crowd, heights, shape, things, plain } = kit,
+    // single large pieces dissolve the same way as the crowds do
+    fade = plain({ value: V(84, 112, 1) });
   group.name = 'first camp';
   scene.add(group);
   let state = 0,
@@ -157,7 +159,7 @@ export function makeFirst(X) {
     {
       const s = small ? 0.9 : 0.5,
         wob = (x, z) => (ns(x * 0.55 + 3, z * 0.55) - 0.5) * 0.6 + (ns(x * 1.7, z * 1.7 + 8) - 0.5) * 0.24,
-        box = { W, group, x0: 52, z0: -172, nx: Math.ceil(104 / s), nz: Math.ceil(92 / s), s },
+        box = { W, group, rest, x0: 52, z0: -172, nx: Math.ceil(104 / s), nz: Math.ceil(92 / s), s },
         val = o => (x, z) => Math.min(LW1 + o + wob(x, z) - lane1(x, z), -81 - z, (pondAt(x, z) - 1.12) * 9),
         up = small ? 0.03 : 0,
         A = new THREE.Color('#dcc79a'),
@@ -165,8 +167,8 @@ export function makeFirst(X) {
         E = new THREE.Color('#9a7a52'),
         K = new THREE.Color('#40301f'),
         rim = [];
-      cutSheet(box, val(0.36), 0.03 + up, t => t.copy(K));
-      cutSheet(
+      await cutSheet(box, val(0.36), 0.03 + up, t => t.copy(K));
+      await cutSheet(
         box,
         val(0),
         0.05 + up,
@@ -178,6 +180,21 @@ export function makeFirst(X) {
         },
         rim
       );
+      // the two ways in, from the path to Ripio to the camp, in the same pale earth
+      for (const [x0, w] of [
+        [55, 16],
+        [100, 19]
+      ]) {
+        const q = { W, group, rest, x0, z0: -84, nx: Math.ceil(w / s), nz: Math.ceil(50 / s), s },
+          way = o => (x, z) => Math.min(1.15 + o + wob(x, z) - wayDist(x, z), trail(x, z)[0] - HALFW + 1.4);
+        await cutSheet(q, way(0.3), 0.045 + up, t => t.copy(K));
+        await cutSheet(q, way(0), 0.07 + up, (t, x, z) => {
+          t.copy(A)
+            .lerp(B, cl(ns(x * 0.8, z * 0.8) * 1.5 - 0.35))
+            .lerp(E, cl((wayDist(x, z) / 1.15 - 0.6) * 2) * 0.8)
+            .multiplyScalar(0.86);
+        });
+      }
       info.rim = rim.length;
       // half-sunk sticks and round stones along the edge, a stride apart
       const seen = [],
@@ -205,7 +222,7 @@ export function makeFirst(X) {
     // ---- everything people built and dragged here
     const ks = Object.keys(by);
     for (const [i, k] of ks.entries()) {
-      things(k, by[k], { to: 120 });
+      things(k, by[k], { to: 84 });
       await step(0.15 + (0.5 * (i + 1)) / ks.length);
     }
     for (const k in kerb) things(k, kerb[k], { to: small ? 34 : 60 });
@@ -246,7 +263,8 @@ export function makeFirst(X) {
           s
         });
       };
-    for (const [k, x0, z0, s] of FIRST.plants) {
+    for (const [i, [k, x0, z0, s]] of FIRST.plants.entries()) {
+      if (i % 60 === 59) await rest();
       const x = F1.x + x0,
         z = F1.z + z0,
         big = BIG.test(k),
@@ -282,6 +300,7 @@ export function makeFirst(X) {
         if (q > -98 && W.collide(V(p, 1.5, q), 1.4)) continue; // the woods of the swamp camp reach this far
         trees.push([p, q]);
         grow(PINE[Math.floor(R() * 7)], p, q, 0.85 + R() * 0.5);
+        if (trees.length % 30 === 29) await rest();
       }
     const UNDER = [
       'fern-a',
@@ -309,8 +328,9 @@ export function makeFirst(X) {
             e = (1.9 + R() * 3) * q,
             x = a + ((c - a) * s) / L + ((d - b) / L) * e,
             z = b + ((d - b) * s) / L - ((c - a) / L) * e;
-          if (trail(x, z)[0] < 3.6 || wayDist(x, z) < 1.8 || !room(x, z, 0.5)) continue;
-          grow(UNDER[Math.floor(R() * 14)], x, z, 0.75 + R() * 0.5);
+          const k = UNDER[Math.floor(R() * 14)];
+          if (trail(x, z)[0] < 3.6 || wayDist(x, z) < (/bush/.test(k) ? 3 : 2.1) || !room(x, z, 0.5)) continue;
+          grow(k, x, z, 0.75 + R() * 0.5);
         }
       }
     for (let i = 0; i < (small ? 1100 : 3000); i++) {
@@ -340,6 +360,18 @@ export function makeFirst(X) {
       );
     }
     await step(0.74);
+    // the plants' own surfaces are made ready here, so the first look at them costs nothing
+    {
+      const warm = new THREE.Group(),
+        met = new Set();
+      for (const k in pl) {
+        const m = W.made[k];
+        if (!m.g.geo || !m.comes || W.thin[k] || met.has(m.kin)) continue;
+        met.add(m.kin);
+        warm.add(new THREE.InstancedMesh(m.g.geo, m.comes(U.gone), 1));
+      }
+      if (warm.children.length) await X.compile(warm);
+    }
     const cols = [];
     for (const k in pl) {
       const m = W.made[k],
@@ -348,9 +380,9 @@ export function makeFirst(X) {
       crowd(
         m.g.geo,
         thin || null,
-        thin ? [W.nearM, W.farM] : [m.look || W.lit],
+        thin ? [u => W.leafOut(1, u), u => W.leafOut(-1, u)] : [m.comes || plain],
         pl[k],
-        BIG.test(k) ? 110 : /flora-(grass|clover)/.test(k) ? 40 : 65,
+        BIG.test(k) ? 84 : /flora-(grass|clover)/.test(k) ? 40 : 65,
         !/^flora/.test(k)
       );
       if (BIG.test(k))
@@ -423,7 +455,7 @@ export function makeFirst(X) {
       Build.lite = false;
       g.computeBoundingSphere();
       spare(g);
-      const m = new THREE.Mesh(g, W.lit);
+      const m = new THREE.Mesh(g, fade);
       m.matrixAutoUpdate = false;
       m.userData.casts = 1;
       group.add(m);
@@ -433,7 +465,7 @@ export function makeFirst(X) {
     const made = (id, k, o) => {
       const A = shape(k, 900 + Object.keys(late).length * 17),
         key = 'fc-late-' + id,
-        m = new THREE.Mesh(A.g, W.lit);
+        m = new THREE.Mesh(A.g, fade);
       A.g.computeBoundingSphere();
       m.position.set(o.x, o.y, o.z);
       m.rotation.y = o.a;
@@ -563,7 +595,7 @@ export function makeFirst(X) {
       group.visible = here;
       const mine = here && eye.z < -62 && eye.x > 40 && eye.x < 172;
       if (mine) wearShadows(S);
-      const h = mine && eye.z < -108;
+      const h = mine && eye.z < -128;
       if (h !== hushed) hide(h);
       return mine;
     }
