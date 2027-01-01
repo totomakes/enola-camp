@@ -36,7 +36,7 @@ class Mirror extends Pass {
       this.off = [];
       this.scene.traverse(o => {
         const g = o.geometry;
-        if (!o.isMesh || !g || o === this.water) return;
+        if (!o.isMesh || !g || o === this.water || o.userData.pool) return;
         const each = (g.index ? g.index.count : g.attributes.position?.count || 0) / 3;
         if (!o.frustumCulled || o.userData.always) {
           if (o.userData.tiny) this.list.push([o, null]);
@@ -109,10 +109,12 @@ class Mirror extends Pass {
     v.projectionMatrixInverse.copy(v.projectionMatrix).invert();
     const old = renderer.getRenderTarget(),
       seen = this.water.visible,
+      pools = this.water.userData.pools.filter(o => o.visible),
       px = this.points.value;
     this.eye.copy(U.eye.value);
     U.eye.value.copy(v.position);
     this.water.visible = false;
+    for (const o of pools) o.visible = false;
     this.points.value = px * 0.5;
     const on = U.mirOn.value;
     U.mir.value = null;
@@ -131,6 +133,7 @@ class Mirror extends Pass {
     U.mirOn.value = on;
     this.points.value = px;
     this.water.visible = seen;
+    for (const o of pools) o.visible = true;
     U.eye.value.copy(this.eye);
   }
   dispose() {

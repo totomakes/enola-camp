@@ -18,13 +18,11 @@ import { makeKeepsakes, PLACES } from './keepsakes.js';
 import { makeStash } from './stash.js';
 import { makeFort, CARD_FORT, NEEDS } from './fort.js';
 import { fence, outside, RING, HEAD } from './fortmap.js';
-import { makeCarousel } from './carousel.js';
-import { makeWheel } from './bigwheel.js';
-import { makeStriker, makeDucks } from './midway.js';
 import { makeJestPlay } from './jestplay.js';
-import { makeSeer } from './seer.js';
-import { makePaddle } from './paddle.js';
-import { makeBikeDynamo, makeGenerator, makeBatteries } from './dynamos.js';
+import { placeRides } from './jestrides.js';
+import { makeClimb } from './climb.js';
+import { POWER, fairOut } from './jestmap.js';
+import { MOVED } from './jestmap.js';
 import { Q, TOP, STEPS, after, helpings, climb, keeper, distances } from './pace.js';
 import { makeTell } from './tell.js';
 import { makeReal } from './real.js';
@@ -42,6 +40,7 @@ import { makeCrossing, makeScales, RIVER, SCALES } from './courses.js';
 import { makeTreehouse } from './treehouse.js';
 import { makeRipio } from './ripio.js';
 import { makeFirst } from './first.js';
+import { makeJest } from './jest.js';
 import { makeFirstQuest } from './firstquest.js';
 import { LANES1 } from './firstmap.js';
 import { firstOut } from './firstmap.js';
@@ -55,7 +54,7 @@ import { makeKart } from './ripkart.js';
 import { makeCraneRide } from './craneride.js';
 import { makeGinger, RIGS, MADE, COSTK, GARAGE } from './ginger.js';
 import { makeFinds, CASES } from './finds.js';
-import { makeTinker, PARTS, DOG, STOPS, KEEP } from './tinker.js';
+import { makeTinker, PARTS, DOG, STOPS, KEEP, KEEPJ } from './tinker.js';
 import { makeExtras } from './extras.js';
 import { LOOKS } from './kartlooks.js';
 import { BODIES, SLOTS, STATS, slotOf, deal } from './karts.js';
@@ -329,6 +328,7 @@ try {
 const store = () => {
   try {
     G.pos = me.p.toArray();
+    G.moved = 1;
     G.look = [me.yaw, me.pitch];
     G.ride = kart.on && !kart.race ? [kart.A.x, kart.A.y, kart.A.z, kart.A.h] : null;
     localStorage.setItem(KEY, JSON.stringify(G));
@@ -727,6 +727,12 @@ const me = {
   face: Math.atan2(10.4, -13.4)
 };
 const gaze = makeGaze(cam, me);
+// the crew fort has moved east: whoever fell asleep there wakes up in the same spot of it
+if (G.pos && !G.moved && outside(G.pos[0] + MOVED.x, G.pos[2] + MOVED.z) < 3 && G.pos[0] > 54) {
+  G.pos[0] += MOVED.x;
+  G.pos[2] += MOVED.z;
+}
+G.moved = 1;
 if (G.pos) me.p.fromArray(G.pos);
 if (G.look) [me.yaw, me.pitch] = G.look;
 const left = { p: G.pos ? me.p.clone() : null, ride: G.ride };
@@ -1235,6 +1241,75 @@ const first = makeFirst({
   furnish: o => camp1.furnish(o),
   grown: () => camp1.grown()
 });
+// the robot head, the crew's lights and the hanging scales, on the map of the carnival they lie next to
+const headOn = (x, P, disc, name) => {
+  const [a, b] = P(HEAD);
+  x.save();
+  x.translate(a, b);
+  x.rotate(-HEAD.a);
+  x.fillStyle = '#c94a3a';
+  x.strokeStyle = '#efe4cd';
+  x.lineWidth = 3;
+  x.beginPath();
+  x.moveTo(-17, 12);
+  x.lineTo(-46, -18);
+  x.lineTo(-20, -8);
+  x.lineTo(-14, -28);
+  x.lineTo(-4, -12);
+  x.lineTo(12, -12);
+  x.lineTo(20, -26);
+  x.lineTo(22, -6);
+  x.lineTo(34, -8);
+  x.lineTo(17, 12);
+  x.lineTo(0, 24);
+  x.closePath();
+  x.fill();
+  x.stroke();
+  if (G.fortOn) {
+    x.fillStyle = '#ffd38a';
+    x.beginPath();
+    x.arc(7, 6, 4.5, 0, 7);
+    x.fill();
+  }
+  x.restore();
+  for (const s of fort.spots) disc(s.l, s.i === 4 ? 8 : 6, fort.lit(s.i) ? '#ffc45e' : '#141d21', '#ffc45e');
+  name(HEAD, 'Robot head', -40);
+};
+const JMID = V(210, 1, 100),
+  near3 = (p, r) => cam.position.distanceToSquared(p) < r * r;
+// the rides of Jesterday, once they stand
+let fair = null;
+const jest = makeJest({
+  goal: () => fair?.goal(),
+  rides: async (jest, rest) => {
+    const was = Build.lite;
+    Build.lite = touch;
+    const things = await placeRides({ W, mat: W.lit, small: touch }, jest, rest);
+    Build.lite = was;
+    climbs.push(makeClimb(climbX, { ...things['big-top'].course, on: () => jest.ready }));
+    fair = makeJestPlay(
+      { ...climbX, pop: p => wilds.burst(p), card: (L, n, m, k) => showLore(L, n, m, k) },
+      { POWER: POWER.filter(p => things[p.id]), things, out: fairOut }
+    );
+    fair.restore();
+  },
+  marks: headOn,
+  keeps: () => KEEPJ,
+  scene,
+  W,
+  renderer,
+  cam,
+  small: touch,
+  compile,
+  moonD: U.moonD.value,
+  keep: /[?&]keep/.test(location.search),
+  me,
+  snd,
+  G: () => G,
+  say: (...a) => say(...a),
+  store: () => store(),
+  hud: () => hud()
+});
 const fortX = {
   me,
   snd,
@@ -1359,6 +1434,7 @@ const aimD = V(),
             }
           ];
       yield* rq.marks();
+      if (fair && jest.ready) yield* fair.marks();
       yield* nights.marks();
       for (const l of lamps)
         yield [
@@ -1617,6 +1693,7 @@ const tinker = makeTinker(
     small: touch,
     shop: () => showBench(),
     once: (...a) => once(...a),
+    jest: () => jest,
     stops: () => showStops(),
     busy: () =>
       kart.on ||
@@ -1896,6 +1973,7 @@ function showBook() {
           ]
     ),
     sec('The First Camp', camp1.book()),
+    sec('Jesterday', jest.book()),
     sec('Who sells what', [
       'Sprite\u2019s stall in the relic field: masks and hats. The Burukatz machine: tricks for the slingshot and for your feet.',
       ...(G.first?.far
@@ -2714,7 +2792,13 @@ function showStops() {
     const here = tinker.C.at === i;
     row(
       n,
-      here ? 'You are here.' : i && i < 4 ? 'Back towards camp.' : 'Out among the cars.',
+      here
+        ? 'You are here.'
+        : i === 3 || i === 6
+          ? 'East, past the river.'
+          : i && i < 4
+            ? 'Back towards camp.'
+            : 'Out among the cars.',
       btn(
         here ? 'Here' : 'Ride',
         () => {
@@ -2888,7 +2972,9 @@ const mods0 = {
         ['The clock', V(-13, 3, 114), V(-15, 11, 133)],
         ['The flip road', V(1, 3, 126), V(-4, 4, 110)],
         ['The gator crossing', V(25, 2.6, -30), V(12, 0, -31)],
-        ['The scales', V(84, 3, 62), V(92, 8, 67.5)],
+        ['The scales', V(342, 3, 144), V(350, 8, 149.5)],
+        ['Jesterday', V(178, 3, 64), V(202, 4, 62)],
+        ['The carnival plaza', V(218, 3, 104), V(226, 2, 96)],
         ['The path to Ripio', V(44, 2.6, -29.8), V(68, 2, -34)],
         ['The Ripio sign', V(168, 2.6, -47), V(186.5, 5, -46.4)],
         ['The First Camp', V(62, 3, -86), V(66, 2, -104)],
@@ -2917,7 +3003,19 @@ const mods0 = {
         p = V(a.x, 2, a.z);
         look = V(q.x, 2, q.z);
       }
-      if (p.z < -80 && p.x < 168 && !first.ready) {
+      if (p.z > 8 && p.x > 112 && !jest.ready) {
+        closePanel();
+        say('Raising the tents of Jesterday. One moment.', 30);
+        try {
+          await new Promise(r => setTimeout(r, 60));
+          jest.hurry();
+          await jest.load(true);
+        } catch {
+          say('Jesterday could not be built. Try again.', 5);
+          return;
+        }
+        toastT = 0;
+      } else if (p.z < -80 && p.x < 168 && !first.ready) {
         closePanel();
         say('Lighting the lamps of the First Camp. One moment.', 30);
         try {
@@ -2929,7 +3027,7 @@ const mods0 = {
           return;
         }
         toastT = 0;
-      } else if ((p.x > 168 || (p.x > 130 && p.z > -80)) && !rip.ready) {
+      } else if (p.z < 8 && (p.x > 168 || (p.x > 130 && p.z > -80)) && !rip.ready) {
         closePanel();
         say('Putting the junkyard together. One moment.', 30);
         try {
@@ -2995,7 +3093,7 @@ const mods0 = {
           ? mods0.go(V(251, 2.4, -109.5), V(250.6, 2.5, -118), 0)
           : mods0.go(V(242, 2.4, -46.8), V(242, 2, -52.2), 0)
     },
-    extras: () => [...extras.menu, ...camp1.menu()],
+    extras: () => [...extras.menu, ...camp1.menu(), ...jest.menu()],
     tinker: {
       shop: () => showBench(),
       all: () => {
@@ -3464,7 +3562,7 @@ function hud() {
   const bits = G.rip?.scrap || 0;
   $('#caps').innerHTML =
     (G.caps ? `<i class="cap"></i><b>${G.caps}</b> bottle ${G.caps === 1 ? 'cap' : 'caps'}` : '') +
-    (bits || (rip.ready && me.p.x > 176) ? `<i class="bit"></i><b>${bits}</b> scrap` : '');
+    (bits || (rip.ready && me.p.x > 176 && me.p.z < 6) ? `<i class="bit"></i><b>${bits}</b> scrap` : '');
   $('#use').classList.toggle('on', swarm.length > 0);
   $('#find').disabled = swarm.length < COST;
   $('#lim').textContent = limit();
@@ -3476,17 +3574,19 @@ function hud() {
   $('#goal').textContent =
     first.ready && first.inside(me.p)
       ? camp1.goal()
-      : relics.inside(me.p)
-        ? `Relics: ${G.seen.length} of ${relics.list.length}`
-        : coldF.length && !fort.inside(me.p)
-          ? `Relight the fire at ${coldF[0].n}`
-          : fort.inside(me.p) && !G.fortOn
-            ? `Crew fort: ${fort.count()} of 5 lights`
-            : G.done
-              ? `Memories ${G.read.length} of ${mems.length}, keepsakes ${G.kept.length} of ${keeps.length}, stars ${play.stars()}`
-              : G.wake
-                ? `Antenna: ${G.ant} of ${ANT}`
-                : `Lanterns lit: ${litN()} of 8`;
+      : jest.ready && jest.inside(me.p)
+        ? jest.goal()
+        : relics.inside(me.p)
+          ? `Relics: ${G.seen.length} of ${relics.list.length}`
+          : coldF.length && !fort.inside(me.p)
+            ? `Relight the fire at ${coldF[0].n}`
+            : fort.inside(me.p) && !G.fortOn
+              ? `Crew fort: ${fort.count()} of 5 lights`
+              : G.done
+                ? `Memories ${G.read.length} of ${mems.length}, keepsakes ${G.kept.length} of ${keeps.length}, stars ${play.stars()}`
+                : G.wake
+                  ? `Antenna: ${G.ant} of ${ANT}`
+                  : `Lanterns lit: ${litN()} of 8`;
   $('#plb2').hidden = !G.done;
   $('#blink').textContent = G.wake && !(play.run && /dare|forty/.test(play.run.kind)) ? 'Call' : 'Blink';
 }
@@ -3727,7 +3827,8 @@ function toggleMap() {
   if (panel === 'map') return closePanel();
   open('map');
   if (camp1.map($('#mapc'), $('#mapc').getContext('2d'), P => mapMe($('#mapc').getContext('2d'), P, 1.15))) return;
-  if (rip.ready && me.p.x > 120) return ripMap();
+  if (jest.map($('#mapc'), $('#mapc').getContext('2d'), P => mapMe($('#mapc').getContext('2d'), P, 1.15))) return;
+  if (rip.ready && me.p.x > 120 && me.p.z < 20) return ripMap();
   const c = $('#mapc'),
     x = c.getContext('2d'),
     n = D.rows.length,
@@ -3743,7 +3844,7 @@ function toggleMap() {
         b = r >> 1,
         u = wx(k / 2 + 0.25),
         v = wx(r / 2 + 0.25),
-        f = Math.min(outside(u, v), v > 50 ? beyond(u, v) : 99, house.on ? meadow(u, v) : 99);
+        f = Math.min(v > 50 ? beyond(u, v) : 99, house.on ? meadow(u, v) : 99);
       y.fillStyle =
         a >= 0 && a < n && b < n
           ? W.groundColor(a, b)
@@ -3811,38 +3912,6 @@ function toggleMap() {
   disc(topP, 11, G.done ? '#ff7cc4' : '#141d21', '#ff7cc4');
   for (const m of mems) disc(m.p, 6, G.read.includes(m.i) ? '#bfe9e4' : '#141d21', '#bfe9e4');
   for (const k of keeps) disc(k.p, 5, G.kept.includes(k.i) ? '#b9e07a' : '#141d21', '#b9e07a');
-  {
-    const [a, b] = P(HEAD);
-    x.save();
-    x.translate(a, b);
-    x.rotate(-HEAD.a);
-    x.fillStyle = '#c94a3a';
-    x.strokeStyle = '#efe4cd';
-    x.lineWidth = 3;
-    x.beginPath();
-    x.moveTo(-17, 12);
-    x.lineTo(-46, -18);
-    x.lineTo(-20, -8);
-    x.lineTo(-14, -28);
-    x.lineTo(-4, -12);
-    x.lineTo(12, -12);
-    x.lineTo(20, -26);
-    x.lineTo(22, -6);
-    x.lineTo(34, -8);
-    x.lineTo(17, 12);
-    x.lineTo(0, 24);
-    x.closePath();
-    x.fill();
-    x.stroke();
-    if (G.fortOn) {
-      x.fillStyle = '#ffd38a';
-      x.beginPath();
-      x.arc(7, 6, 4.5, 0, 7);
-      x.fill();
-    }
-    x.restore();
-  }
-  for (const s of fort.spots) disc(s.l, s.i === 4 ? 10 : 8, fort.lit(s.i) ? '#ffc45e' : '#141d21', '#ffc45e');
   for (const f of fires.fires) disc(f.p, 8, fires.left(f) > 0 ? '#ff6a2a' : '#30343c', '#ffb27a');
   if (G.done) for (const k in play.MARK) disc(play.MARK[k], 9, '#c39bff', '#f0e4ff');
   if (G.done) disc(redAt, 9, '#e8281e', '#ffc9bd');
@@ -3897,33 +3966,35 @@ function toggleMap() {
     x.stroke();
     x.restore();
   }
-  {
-    const e = { x: 47, z: -29.8 },
-      [a, b] = P(e);
+  const east = (word, e, size, col) => {
+    const [a, b] = P(e),
+      k = size / 40;
     x.save();
-    x.font = '800 40px system-ui,sans-serif';
-    const w = x.measureText('Ripio').width,
-      W1 = w + 92;
+    x.font = `800 ${size}px system-ui,sans-serif`;
+    const w = x.measureText(word).width;
     x.shadowColor = 'rgba(0,0,0,.5)';
     x.shadowBlur = 14;
-    x.fillStyle = '#d8641e';
+    x.fillStyle = col;
     x.beginPath();
-    x.roundRect(a - 8, b - 34, W1, 68, 34);
+    x.roundRect(a - 8, b - 34 * k, w + 92 * k, 68 * k, 34 * k);
     x.fill();
     x.shadowBlur = 0;
-    x.fillStyle = '#fff6e6';
-    x.fillText('Ripio', a + 20, b + 14);
-    x.strokeStyle = '#fff6e6';
-    x.lineWidth = 6;
+    x.fillStyle = x.strokeStyle = '#fff6e6';
+    x.fillText(word, a + 20 * k, b + 14 * k);
+    x.lineWidth = 6 * k;
     x.lineCap = x.lineJoin = 'round';
     x.beginPath();
-    x.moveTo(a + w + 36, b);
-    x.lineTo(a + w + 66, b);
-    x.moveTo(a + w + 54, b - 12);
-    x.lineTo(a + w + 66, b);
-    x.lineTo(a + w + 54, b + 12);
+    x.moveTo(a + w + 36 * k, b);
+    x.lineTo(a + w + 66 * k, b);
+    x.moveTo(a + w + 54 * k, b - 12 * k);
+    x.lineTo(a + w + 66 * k, b);
+    x.lineTo(a + w + 54 * k, b + 12 * k);
     x.stroke();
     x.restore();
+  };
+  east('Jesterday', { x: 51, z: 30 }, 30, '#8a5aa8');
+  east('Ripio', { x: 47, z: -29.8 }, 40, '#d8641e');
+  {
     const K = kart.at;
     for (const q of kart.spots) if (q.x < 150 && !q.out) disc(q, 6, '#3f9a94', '#efe4cd');
     if (K.x < 130) disc(K, 10, '#3f9a94', '#efe4cd');
@@ -4352,7 +4423,7 @@ function step(dt) {
     EDGE.pit = kind === 'heap';
     EDGE.tree = house.on;
     EDGE.rip = rip.ready;
-    if (go && rip.ready && me.p.x > 184 && !G.told.scrap2) {
+    if (go && rip.ready && me.p.x > 184 && me.p.z < 6 && !G.told.scrap2) {
       once(
         'scrap2',
         `Gold stars mark scrap: gears, springs and bolts. Fly or walk over one to take it. ${touch ? 'The map shows' : 'M opens the map, which shows'} them all.`,
@@ -4361,22 +4432,33 @@ function step(dt) {
       hud();
     }
     EDGE.first = first.ready;
+    EDGE.jest = jest.ready;
     let held = true;
     // fetched early and quietly: a computer does it while you find your feet, a phone when you turn towards the path
     if (
       go &&
       rip.state === 0 &&
       first.state !== 1 &&
+      jest.state !== 1 &&
       (touch || Q.slow ? (me.p.x > 20 && me.p.z < 20) || kart.on : T - beganT > 4)
     )
       rip.load();
     // the First Camp when you turn towards its paths, and never both at once
-    if (go && first.state === 0 && rip.state !== 1 && me.p.x > 50 && me.p.z < -20 && me.p.x < 175) first.load();
+    if (go && first.state === 0 && rip.state !== 1 && jest.state !== 1 && me.p.x > 50 && me.p.z < -20 && me.p.x < 175)
+      first.load();
+    // Jesterday when you set out on the way east
+    if (go && jest.state === 0 && rip.state !== 1 && first.state !== 1 && me.p.x > 47 && me.p.z > 14) jest.load();
+    if (jest.state === 1 && me.p.x > 88 && me.p.z > 14) {
+      jest.hurry();
+      if (go) once('jestwait', 'Mist over the way. Somewhere behind it a barrel organ is out of tune.', 5);
+    }
+    if (go && jest.ready && me.p.x > 126 && me.p.z > 20 && me.p.x < 290)
+      once('jest', 'Jesterday. A whole carnival, and not one light on.', 8);
     if (first.state === 1 && me.p.z < -56 && me.p.x < 130) {
       first.hurry();
       if (go) once('firstwait', 'Mist between the trees. Behind it somebody is lighting lamps.', 5);
     }
-    if (rip.state === 1 && me.p.x > 126) {
+    if (rip.state === 1 && me.p.x > 126 && me.p.z < 6) {
       rip.hurry();
       if (go && me.p.x > 134) once('ripwait', 'The mist is thick here. Something big is waking up behind it.', 5);
     }
@@ -4388,13 +4470,14 @@ function step(dt) {
       !shut &&
       (Math.hypot(me.p.x - 10, me.p.z - 20) < 135 ||
         (rip.ready && me.p.x > 54 && me.p.x < 335 && Math.abs(me.p.z + 55) < 95) ||
-        (first.ready && me.p.x > 46 && me.p.x < 164 && me.p.z < -30 && me.p.z > -190))
+        (first.ready && me.p.x > 46 && me.p.x < 164 && me.p.z < -30 && me.p.z > -190) ||
+        (jest.ready && me.p.x > 46 && me.p.x < 392 && me.p.z > 6 && me.p.z < 190))
     )
       held = false;
     if (held && hold(me.p, me.v, dt, EDGE) && go) once('edge', 'Past here the forest is dark.');
-    if (go && fort.inside(me.p) && me.p.x > 57) {
+    if (go && fort.inside(me.p)) {
       once('fort', G.fortOn ? '' : 'Beyond the trees, something huge is lying in a clearing.', 6);
-      if (me.p.x > 64 && !G.told.fort2 && toastT <= 0)
+      if (!G.told.fort2 && toastT <= 0)
         once(
           'fort2',
           'A robot head. The crew wired lights all around it: three poles, a fire, and one big light up on the water tower.',
@@ -4406,7 +4489,7 @@ function step(dt) {
       if (me.p.x < -14 && !G.told.den && toastT <= 0)
         once('den', 'The ground is shaking. Something very big lives at this end.', 6);
     }
-    const w = fort.inside(me.p) ? 1 : relics.inside(me.p) ? 2 : 0;
+    const w = fort.inside(me.p) ? 1 : relics.inside(me.p) ? 2 : jest.ready && jest.inside(me.p) ? 3 : 0;
     inT = w === wasIn ? 0 : inT + dt;
     if (inT > 0.6) {
       inT = 0;
@@ -4557,6 +4640,8 @@ function step(dt) {
   nights.tick(dt, T, go);
   extras.tick(dt, T, go);
   first.tick(dt);
+  jest.tick(dt, T, go);
+  if (fair && jest.ready && near3(JMID, 170)) fair.tick(dt, T, go);
   camp1.tick(dt, T, go);
   chat.tick(dt, T, go);
   ripSign.tick(dt, T, cam.position);
@@ -4585,7 +4670,7 @@ function step(dt) {
                 ? `Climb: ${house.clock.toFixed(1)} s`
                 : climbs.some(c => c.clock !== null)
                   ? `Climb: ${climbs.find(c => c.clock !== null).clock.toFixed(1)} s`
-                  : camp1.clock;
+                  : camp1.clock || fair?.clock || '';
     if (s !== berryT) $('#berry').textContent = berryT = s;
   }
   {
@@ -4893,6 +4978,7 @@ function step(dt) {
       nights.see(see);
       extras.see(see);
       camp1.see(see);
+      if (jest.ready) fair?.see(see);
     }
     if (!play.run) chat.see(see);
     see(stall.spot, 3, 0, { x: showWear, say: 'Look at the masks', p: stall.spot });
@@ -4913,10 +4999,11 @@ function step(dt) {
   }
   if (radio.digging) focus = null;
   if (camp1.on) focus = go ? camp1.action() : null;
+  if (fair?.on) focus = go ? fair.action() : null;
   if (kart.on) focus = go ? kart.action() : null;
   else if (cab.on) focus = go ? cab.action() : null;
   else if (fishing.on) focus = { x: () => {}, say: fishing.label, p: me.p };
-  else if (!focus && !camp1.on && fishing.water && go && !play.run)
+  else if (!focus && !camp1.on && !fair?.on && fishing.water && go && !play.run)
     focus = { x: () => fishing.cast(), say: 'Cast a line', p: me.p };
   if (giving) {
     giveT -= dt;
@@ -5139,7 +5226,8 @@ function step(dt) {
         (l.k * (2.5 - 1.15 * wk) * fl + 0.06) * (LENT[i] ? west : 1) * (SOUTH[i] ? north : 1)
       );
   });
-  fort.light(light, east);
+  if (cam.position.x > 300 && cam.position.z > 30) fort.light(light, clamp((cam.position.x - 300) / 8, 0, 1));
+  else if (east > 0) jest.light(light, cam.position, T);
   if (south > 0) relics.light(light, south);
   const beamOn = G.done && play.charge < 0,
     lit = G.done ? Math.max(0, play.charge) * 0.9 : G.ant / ANT;
@@ -5286,6 +5374,8 @@ function step(dt) {
   nights.draw(dot, T, cam.position);
   extras.draw(dot, T, cam.position);
   camp1.draw(dot, T, cam.position);
+  if (fair && jest.ready && near3(JMID, 170)) fair.draw(dot, T, cam.position);
+  jest.draw(dot, T, cam.position);
   if (stall.is('goggles'))
     for (const b of junk.bits)
       if (b.t <= 0) {
@@ -5330,7 +5420,7 @@ function step(dt) {
   nights.show(dt, T, cam.position);
   extras.show(dt, T, cam.position);
   camp1.show(dt, T, cam.position);
-  kids.seat = kart.on ? kart.seat(seatO) : cab.seat() || camp1.seat;
+  kids.seat = kart.on ? kart.seat(seatO) : cab.seat() || fair?.seat || camp1.seat;
   {
     const w = kart.on && !calmMotion ? kart.rush : 0,
       was = wideK;
@@ -5523,7 +5613,8 @@ function step(dt) {
     gaze.pose(own ? 'game' : drv ? 'cab' : 'me', c.p, gaze.look(c.p, c.l, gq), T - beganT < 0.2 ? 2.4 : 1.4, dt);
   }
   if (stash) stash.update(cam.position);
-  rip.show(cam.position, first.show(cam.position));
+  rip.show(cam.position, first.show(cam.position) || jest.mine(cam.position));
+  jest.show(cam.position);
   wisp.visible = body.visible;
   if (!body.visible) kids.hide();
   if (jolt > 0.01 && !calmMotion) {
@@ -5760,20 +5851,28 @@ $('#view').addEventListener('webglcontextrestored', () => {
 });
 // left off on the way to Ripio or to the First Camp, or in one of them: all of it is built before you open your eyes, and you wake up on that very spot
 const inFirst = left.p && left.p.z < -48 && left.p.x > 40 && left.p.x < (left.p.z < -80 ? 168 : 130);
-if (left.p && (inFirst || (left.p.x > 54 && left.p.z < 20))) {
+const inJest = left.p && left.p.x > 100 && left.p.z >= 14;
+if (left.p && (inFirst || inJest || (left.p.x > 54 && left.p.z < 14))) {
   try {
     let done = false;
-    const job = (inFirst ? first : rip).load(true).then(() => (done = true));
+    const job = (inFirst ? first : inJest ? jest : rip).load(true).then(() => (done = true));
     while (!done) {
       await Promise.race([job, new Promise(r => setTimeout(r, 120))]);
       bite = 0;
-      await tick(0.985, inFirst ? 'Lighting the lamps of the First Camp' : 'Putting the junkyard together');
+      await tick(
+        0.985,
+        inFirst
+          ? 'Lighting the lamps of the First Camp'
+          : inJest
+            ? 'Raising the tents of Jesterday'
+            : 'Putting the junkyard together'
+      );
     }
-    rip.rush = !inFirst;
-    for (let i = 0; i < 40 && !((inFirst || kart.built) && i > 12); i++) {
+    rip.rush = !inFirst && !inJest;
+    for (let i = 0; i < 40 && !((inFirst || inJest || kart.built) && i > 12); i++) {
       step(0.016);
       bite = 0;
-      await tick(0.965, inFirst ? 'Blowing on the embers' : 'Waking Ripio up');
+      await tick(0.965, inFirst || inJest ? 'Blowing on the embers' : 'Waking Ripio up');
     }
   } catch {}
   rip.rush = false;
@@ -5831,6 +5930,7 @@ if (/[?&]debug/.test(location.search) && /[?&]ripio/.test(location.search))
 if (new URLSearchParams(location.search).has('debug'))
   window.ENOLA = {
     first,
+    jest,
     camp1,
     LANES1,
     extras,
@@ -5866,21 +5966,8 @@ if (new URLSearchParams(location.search).has('debug'))
     rq,
     wayOut,
     ways: CAMPWAYS,
-    rides: {
-      makeCarousel,
-      makeWheel,
-      makeStriker,
-      makeDucks,
-      makeSeer,
-      makePaddle,
-      makeBikeDynamo,
-      makeGenerator,
-      makeBatteries,
-      play: (t, o) =>
-        makeJestPlay(
-          { ...climbX, pop: p => wilds.burst(p), card: (L, n, m, k) => showLore(L, n, m, k) },
-          { things: t, ...o }
-        )
+    get fair() {
+      return fair;
     },
     ripioBounds,
     land: (x, z) => !fence(x, z, 18.6 * S, false) || !bounds(x, z),

@@ -330,7 +330,7 @@ export function areaKit({ scene, W, small, pre, shelves, shapes = {}, on }) {
       }
   }
   // its own shadows, a helping at a time, and every shape shown once to the graphics chip so that the first look round does not stutter
-  async function shade(renderer, S, { near, moonD, group, cam }) {
+  async function shade(renderer, S, { near, moonD, group, cam, warm = 1 }) {
     for (const o of W.still) {
       if (
         o.isInstancedMesh &&
@@ -389,6 +389,10 @@ export function areaKit({ scene, W, small, pre, shelves, shapes = {}, on }) {
       }
     }
     if (part.length) await send(cast.length);
+    if (!warm) {
+      cast.length = 0;
+      return;
+    }
     // ---- shown once to the graphics chip, so the first look round does not stutter
     const t = new THREE.WebGLRenderTarget(8, 8),
       flat = new THREE.Scene();
@@ -429,6 +433,7 @@ export function areaKit({ scene, W, small, pre, shelves, shapes = {}, on }) {
     crowd,
     heights,
     shape,
+    has: k => !!(shapes[k] || YARD[k] || KIND[k]),
     things,
     probe,
     land,

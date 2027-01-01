@@ -414,7 +414,7 @@ export function makeCrossing(X, M, herd) {
 }
 
 // ---------------------------------------------------------------- the scales
-export const SCALES = { x: 92, z: 67.5 };
+export const SCALES = { x: 350, z: 149.5 };
 export function makeScales(X, M) {
   let C = null;
   const on = s => C && C.stood === s.i,

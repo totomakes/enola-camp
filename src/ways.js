@@ -1,4 +1,5 @@
 // The ways through Enola. Worn, pale earth from where you wake to the van, the tents, the fire, the tower, and out of every side of the camp: if it is pale, you can walk on it. Where the swamp comes up, the way is banked so your feet stay dry.
+import { WAYJ } from './jestmap.js';
 import * as THREE from 'three';
 import { on, board, rope, stormLamp, WOODS } from './kit.js';
 import { word } from './letters.js';
@@ -108,7 +109,9 @@ const LINES = [
     [20.4, 43.2],
     [16, 45],
     [12, 48]
-  ]
+  ],
+  // east through the woods, towards Jesterday
+  [[46, 29.4], ...WAYJ.slice(0, 7)]
 ];
 const round = P => {
   for (let k = 0; k < 2; k++) {
@@ -134,7 +137,7 @@ const SPOTS = [
 ];
 const ENDS = [
   [112, -38],
-  [52, 30],
+  [126, 60.4],
   [-53, 9.4],
   [11.8, 57]
 ];
@@ -290,7 +293,7 @@ WAYKIND['way-post-van'] = b =>
 WAYKIND['way-post-tents'] = b =>
   fingerPost(b, [
     ['VAN', to(0.15, -1), '#f0b73c'],
-    ['ROBOT HEAD', to(1, 0.75), '#4fa7a0'],
+    ['JESTERDAY', to(1, 0.75), '#e0559a'],
     ['BAR', to(-0.2, 1), '#e2583e']
   ]);
 WAYKIND['way-post-fire'] = b =>
@@ -475,6 +478,8 @@ export function wayLamps(blocked) {
         for (const q of [side, -side]) {
           const X = x + uz * (WIDTH + 0.55) * q,
             Z = z - ux * (WIDTH + 0.55) * q;
+          // further on only the dead trail lamps of the carnival stand
+          if (X > 99 && Z > 0) continue;
           if (offWay(X, Z) < 0.35 || blocked(X, Z) || T.some(o => Math.hypot(o.x - X, o.z - Z) < 7)) continue;
           // the lantern hangs over the way
           T.push({ k: 'way-lamp', x: X, z: Z, a: Math.atan2(Z - z, x - X), s: 1 });

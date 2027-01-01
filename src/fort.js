@@ -250,10 +250,10 @@ export async function makeFort({ scene, W, small, tick: load }) {
   W.still.push(head);
   // what broke off on the way in
   const bits = [
-    [1, 64.2, 38.6, [0.22, 1.1, 0.32], -0.7],
-    [2, 77.4, 45.2, [-0.25, 0.7, 0.16], -0.35],
-    [3, 70.6, 42.4, [-0.5, -0.5, 0.22], 0.25],
-    [4, 84.6, 49.6, [-0.62, -0.5, 0.1], -0.12]
+    [1, 322.2, 120.6, [0.22, 1.1, 0.32], -0.7],
+    [2, 335.4, 127.2, [-0.25, 0.7, 0.16], -0.35],
+    [3, 328.6, 124.4, [-0.5, -0.5, 0.22], 0.25],
+    [4, 342.6, 131.6, [-0.62, -0.5, 0.1], -0.12]
   ].map(([i, x, z, r, y]) => {
     const m = new THREE.Mesh(geos[i], headMat(P, 0));
     m.position.set(x, W.heightAt(x, z) + y, z);
@@ -1062,7 +1062,7 @@ export async function makeFort({ scene, W, small, tick: load }) {
     get seq() {
       return seq;
     },
-    inside: p => p.x > 50 && outside(p.x, p.z) < 4,
+    inside: p => p.x > 300 && outside(p.x, p.z) < 4,
     done: () => !!X && !!X.G().fortOn,
     card: hp(-1.2, 3.2, 7.2),
     wire(x) {
