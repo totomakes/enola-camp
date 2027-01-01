@@ -239,7 +239,18 @@ export const BONES = 18;
 // colour, fine shape and shine all come from the baked pictures; close up, fine grit is added. `grit` 0 for skin and cloth
 export const bakedMat = (
   P,
-  { grit = 1, bones = null, uni = {}, dec = '', after = '', paint = '', whole = false, scale = 1, pale = 0 } = {}
+  {
+    grit = 1,
+    bones = null,
+    uni = {},
+    dec = '',
+    after = '',
+    paint = '',
+    whole = false,
+    scale = 1,
+    pale = 0,
+    warp = ''
+  } = {}
 ) =>
   litMat(false, {
     whole,
@@ -251,9 +262,9 @@ export const bakedMat = (
       ...(bones ? { bm: { value: bones } } : {}),
       ...uni
     },
-    dec: `varying vec2 vH;varying vec3 vO;varying mat3 vM;${bones ? `attribute vec4 bi,bw;uniform mat4 bm[${BONES}];mat4 sk(){return bm[int(bi.x+.5)]*bw.x+bm[int(bi.y+.5)]*bw.y+bm[int(bi.z+.5)]*bw.z;}` : ''}`,
-    pose: bones ? 'vec3 pose(vec3 p){return (sk()*vec4(p,1.)).xyz;}' : undefined,
-    world: `vH=uv;vO=position*${scale.toFixed(3)};vM=mat3(m)${bones ? '*mat3(sk())' : ''};`,
+    dec: `varying vec2 vH;varying vec3 vO;varying mat3 vM;${bones ? `attribute vec4 bi,bw;uniform mat4 bm[${BONES}];mat4 sk(){return bm[int(bi.x+.5)]*bw.x+bm[int(bi.y+.5)]*bw.y+bm[int(bi.z+.5)]*bw.z;}${warp}` : ''}`,
+    pose: bones ? `vec3 pose(vec3 p){return (sk()*vec4(${warp ? 'warp(p)' : 'p'},1.)).xyz;}` : undefined,
+    world: `vH=uv;vO=position*${scale.toFixed(3)};vM=mat3(m)${bones ? `*mat3(sk())${warp ? '*wq' : ''}` : ''};`,
     fdec: `varying vec2 vH;varying vec3 vO;varying mat3 vM;uniform sampler2D hC,hN,hR;uniform float hot;${dec}`,
     skin: `{vec4 hc=texture2D(hC,vH);${P.cut ? 'if(hc.a<.5)discard;' : ''}b=max(hc.rgb,.004);vec3 hn=texture2D(hN,vH).xyz*2.-1.;rough=texture2D(hR,vH).r;${pale ? `float cy=smoothstep(.03,.2,min(b.g,b.b)-b.r);b=mix(b,vec3(.86,.97,1.02)*(dot(b,vec3(.3,.5,.2))*.75+.3),cy*${pale.toFixed(2)});` : ''}${grit ? `vec3 fa=pow(abs(normalize(vN)),vec3(4.));fa/=fa.x+fa.y+fa.z;vec4 k1=tri(vO*.33,fa),k2=tri(vO*1.45+.3,fa);b*=.8+k1.g*.22+k2.g*.2*smoothstep(30.,8.,dist);hn+=tg(vO*1.45+.3,fa)*1.2*smoothstep(22.,8.,dist);rough=clamp(rough+(k2.b-.5)*.18,.2,1.);` : ''}${paint}n=normalize(vM*hn);if(dot(n,V)<-.25)n=-n;}`,
     after: `c+=b*hot*(.35+.65*pow(1.-max(dot(n,V),0.),2.));${after}`
