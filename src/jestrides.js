@@ -1,6 +1,7 @@
 // Puts the rides, booths and tents of Jesterday in their places, one after the other so that the game keeps running
 import { Group } from 'three';
 import { calmly } from './sculpt.js';
+import { Build } from './models.js';
 import { weldAll } from './weld.js';
 import { KEY } from './jestmap.js';
 import { makeCarousel } from './carousel.js';
@@ -90,7 +91,14 @@ export async function placeRides(X, jest, rest, fast) {
       build = dry => {
         const q = performance.now();
         const g = dry ? new Group() : jest.group,
+          was = Build.lite;
+        Build.lite = !!X.small; // phones get the lean version
+        let t;
+        try {
           t = make({ ...X, scene: g }, { x: p.x, z: p.z, a: p.a || 0, y: W.heightAt(p.x, p.z) });
+        } finally {
+          Build.lite = was;
+        }
         if (dry) t.root.traverse(m => m.geometry?.dispose());
         hold = Math.max(hold, performance.now() - q);
         return t;

@@ -179,7 +179,7 @@ export async function calmly(make, rest, budget = 6) {
   }
 }
 function* skin(b, S, h, o) {
-  if (small) h *= 1.3;
+  if (small) h *= h < 0.018 ? 1.35 : 1.7; // faces stay finer than coats and rocks
   S = S.flat(9);
   const cols = S.map(s => new THREE.Color(s.col || '#888')),
     N = S.length,
