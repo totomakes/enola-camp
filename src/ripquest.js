@@ -1,5 +1,6 @@
 // What there is to do in Ripio: six numbered barrels that only burn in order, a radio tower that answers when they do, a crane that takes you for scrap, and everything people left lying about.
 import * as THREE from 'three';
+import { BULBS, WIRES, TINT, LANES, SQUARES, HW } from './streets.js';
 import { Build } from './models.js';
 import { makeClimb } from './climb.js';
 import { flame, flameMat } from './fire.js';
@@ -91,7 +92,7 @@ export const LORE = [
       'Jada swore the miles were real. They weren\u2019t. Benji kept the ones that couldn\u2019t be saved.'
     ],
     'Remembered by jada1437 and BenjiiiiiBerlin',
-    ['car-pile-3', 5, 10]
+    ['spot', 205.4, -95.6]
   ],
   [
     'stack',
@@ -150,10 +151,114 @@ export const LORE = [
   ],
   [
     'pages',
-    'Torn pages',
-    ['One page of hiding places. One page of machines. All from the same sketchbook.'],
+    'The page of hiding places',
+    [
+      'One of the many pages found and collected by kidz. Every page holds two drawings in ink.',
+      'They might all come out of the same sketchbook.'
+    ],
     'Camp Ripio',
     ['workshop-open', 5, 30]
+  ],
+  [
+    'machines',
+    'The page of machines',
+    [
+      'One of the many pages found and collected by kidz. This one is all wheels and no instructions.',
+      'Somebody built from it anyway.'
+    ],
+    'Camp Ripio',
+    ['spot', 224.1, -43.4]
+  ],
+  [
+    'gate',
+    'The gate',
+    ['Every team met at the gate at seven, to share ideas instead of racing.'],
+    'On the way to Camp Ripio',
+    ['spot', 203.4, -49.6]
+  ],
+  [
+    'crane',
+    'The crane',
+    ['It doesn\u2019t lift anything now. They climb it to watch the road.'],
+    'Camp Ripio',
+    ['spot', 244, -25.2]
+  ],
+  [
+    'chairs',
+    'Two chairs',
+    ['One was always taken first. Nobody ever said which one was the good one.'],
+    'On the deck of the big house',
+    ['deck']
+  ],
+  [
+    'wash',
+    'The washing line',
+    ['Six things on it, and not one of them fits the same kid.'],
+    'Camp Ripio',
+    ['spot', 262.8, -46.8]
+  ],
+  // what you dream depends on whose bed it is
+  [
+    'd0',
+    'Astro\u2019s beast',
+    [
+      'You dream of something drawn in a journal, a long way from here.',
+      'It is said his massive collection lies hidden somewhere, forever lost.'
+    ],
+    'Dreamt in the big house',
+    ['bed', 0]
+  ],
+  [
+    'd1',
+    'Warm hands',
+    ['The yard kids warmed their hands here every night.', 'Rust holds heat better than you\u2019d think.'],
+    'Dreamt under the quilts',
+    ['bed', 1]
+  ],
+  [
+    'd2',
+    'The firefly pond',
+    ['Fireflies gather where still water holds the sky. There are always a few here.'],
+    'Dreamt under a parachute',
+    ['bed', 2]
+  ],
+  [
+    'd3',
+    'Parked',
+    ['Somebody drove out toward the junkyard and left the keys in it.'],
+    'Dreamt next to a bear',
+    ['bed', 3]
+  ],
+  [
+    'd4',
+    'The cold stretch',
+    ['Halfway between two fires, nothing remembers being warm.'],
+    'Dreamt in a hammock',
+    ['bed', 4]
+  ],
+  [
+    'd5',
+    'The crows',
+    ['Smells like oil and old radios.', 'Even the crows came closer.'],
+    'Dreamt behind the catwalk',
+    ['bed', 5]
+  ],
+  [
+    'd6',
+    'The other towers',
+    ['The junkyard tower answers. More of them out there.'],
+    'Dreamt in the far tent',
+    ['bed', 6]
+  ],
+  [
+    'd7',
+    'Number four',
+    [
+      'Number four. Somebody painted it twice so nobody could argue.',
+      'The last number on the lot. The tinkerers counted right.'
+    ],
+    'Dreamt by the back fence',
+    ['bed', 7]
   ]
 ];
 const DEAD = [
@@ -170,7 +275,8 @@ const GLOWS = [
   ['garage', 3, 2.4],
   ['canopy-crates', 0, 2.1]
 ];
-const WARM = new THREE.Color('#ffae4d'),
+const WIREC = new THREE.Color(),
+  WARM = new THREE.Color('#ffae4d'),
   FIREC = new THREE.Color('#ff8a33'),
   REDC = new THREE.Color('#ff3a26'),
   COOL = new THREE.Color('#ffe2b0');
@@ -487,8 +593,15 @@ export function makeRipQuest(X, rip) {
       if (i && typeof l[4][0] === 'number') standTrail(l[0], i);
     });
     await step(0.83);
+    const BK = rip.bunks;
+    for (const l of LORE) {
+      const [w, x, z] = l[4];
+      if (w === 'spot') lore.push({ id: l[0], L: l, p: V(x, W.heightAt(x, z) + 1.2, z), r: 3.4, k: 0 });
+      else if (w === 'deck') lore.push({ id: l[0], L: l, p: BK.deck.clone().add(V(-0.2, 0.4, -1.3)), r: 2.1, k: 0 });
+      else if (w === 'bed') lore.push({ id: l[0], L: l, p: BK.beds[x].p, r: 0, k: 0, dream: 1 });
+    }
     for (const l of LORE)
-      if (typeof l[4][0] === 'string') {
+      if (typeof l[4][0] === 'string' && !/^(spot|deck|bed)$/.test(l[4][0])) {
         const o = near(...l[4]);
         if (o)
           lore.push({ id: l[0], L: l, p: V(o.x, o.y + 1.3, o.z), r: /car|cable|tire/.test(o.k) ? 4.4 : 5.6, k: 0 });
@@ -1290,7 +1403,7 @@ export function makeRipQuest(X, rip) {
       const g = state();
       for (const s of spots) if (!lit(s.i)) see(s.p, s.i === 6 ? 5 : 4, 0, { rip: s, p: s.p });
       for (const l of lore)
-        if (l.p.x < 180 || ready)
+        if (!l.dream && (l.p.x < 180 || ready))
           see(l.p, l.r, g.seen.includes(l.id) ? 1.5 : 0.4, {
             x: () => api.read(l),
             say: g.seen.includes(l.id) ? 'Look again' : 'Look closer',
@@ -1372,6 +1485,14 @@ export function makeRipQuest(X, rip) {
       for (const d of dead) if (d.k > 0.02) L.push([d.p, 15, COOL, 1.7 * d.k, 0]);
       const wk = 0.75 + (0.35 * count()) / 6;
       for (const l of lamps) L.push([l.p, 12, WARM, 1.5 * wk, 0]);
+      for (const w of WIRES)
+        L.push([
+          w.p,
+          10,
+          WIREC.setRGB(...TINT.of(0)).lerp(WARM, TINT.set === 'party' ? 0.6 : 0.25),
+          1.2 + TINT.beat * 0.5,
+          0
+        ]);
       for (const q of L) q[4] = q[0].distanceTo(eye);
       L.sort((a, b) => a[4] - b[4]);
       const edge = L[13] ? L[13][4] : 90;
@@ -1488,7 +1609,7 @@ export function makeRipQuest(X, rip) {
       const g = state();
       for (const l of lore) {
         const d = l.p.distanceTo(eye);
-        if (d > 45 || (l.p.x > 180 && !ready)) continue;
+        if (l.dream || d > 45 || (l.p.x > 180 && !ready)) continue;
         const s = g.seen.includes(l.id);
         dot(
           tmp.copy(l.p).setY(l.p.y + (l.p.x > 180 ? 1.5 : 1.2) + Math.sin(T * 1.4 + l.p.x) * 0.12),
@@ -1536,6 +1657,17 @@ export function makeRipQuest(X, rip) {
         }
       }
       for (const l of lamps) dot(l.p, 1.7, 1, 0.72, 0.36, 0.32);
+      for (let i = 0; i < BULBS.length; i++) {
+        const q = BULBS[i],
+          d = Math.abs(q.x - me.p.x) + Math.abs(q.z - me.p.z);
+        if (d < 52) {
+          const f = Math.min(1, (52 - d) / 12) * (1 + 0.12 * Math.sin(T * 3 + i * 2.1));
+          const c = TINT.of(i),
+            z = 1 + TINT.beat * (0.35 + 0.35 * ((i + TINT.n) % 2));
+          dot(q, 0.62 * z, c[0], c[1], c[2], 0.5 * f * z);
+          dot(q, 0.2, 0.5 + c[0] * 0.5, 0.5 + c[1] * 0.5, 0.45 + c[2] * 0.5, 0.95 * f);
+        }
+      }
       for (const d of dead)
         d.k > 0.02
           ? dot(d.p, 3, 1, 0.85, 0.6, 0.5 * d.k)
@@ -1594,6 +1726,20 @@ export function makeRipQuest(X, rip) {
       );
       x.fillStyle = 'rgba(8,16,20,.25)';
       x.fillRect(0, 0, w, w);
+      // the streets, as pale as they are on the ground
+      x.strokeStyle = x.fillStyle = '#b59a72';
+      x.lineWidth = ((2 * HW) / RIP.s) * q;
+      x.lineCap = x.lineJoin = 'round';
+      for (const l of LANES) {
+        x.beginPath();
+        for (const [u, v] of l) x.lineTo(...P({ x: u, z: v }));
+        x.stroke();
+      }
+      for (const [u, v, r] of SQUARES) {
+        x.beginPath();
+        x.arc(...P({ x: u, z: v }), (r / RIP.s) * q, 0, 7);
+        x.fill();
+      }
       for (const o of stand2()) {
         const big = /warehouse/.test(o.k)
             ? 2.8

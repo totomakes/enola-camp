@@ -139,7 +139,7 @@ export const WEAR = [
     'Soda rocket',
     'Shake well. Press jump again in the air for a second jump.',
     0,
-    'Ginger makes it out of scrap'
+    'Packs in Ripio sews it out of scrap'
   ],
   [
     'satchel',
@@ -147,7 +147,7 @@ export const WEAR = [
     'Magnet rucksack',
     'Scrap jumps into it from further off, and every piece counts twice.',
     0,
-    'Ginger makes it out of scrap'
+    'Packs in Ripio sews it out of scrap'
   ],
   [
     'goggles',
@@ -155,7 +155,7 @@ export const WEAR = [
     'Welding goggles',
     'Scrap and lost suitcases shine right through the walls.',
     0,
-    'Ginger makes them out of scrap'
+    'Packs in Ripio makes them out of scrap'
   ]
 ];
 export const STALL = { x: 3.4, z: 68.8, a: 1.25 };

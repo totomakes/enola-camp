@@ -89,20 +89,20 @@ const gable = (b, x, z0, z1, y0, yr, col, s) => {
   raw(b, g, col);
 };
 export { word } from './letters.js';
-const poster = (b, x, y, w, h, c = '#d9cdb4', k = '#5b4a42') => {
+export const poster = (b, x, y, w, h, c = '#d9cdb4', k = '#5b4a42') => {
   b.box(w, h, 0.012, c, x, y, 0.012, [0, 0, (b.R() - 0.5) * 0.1]);
   ink(b, 0, () => {
     b.add(new Ring(w * 0.22, 0.014, 4, 12), k, [x, y + h * 0.1, 0.024]);
     b.box(w * 0.6, 0.025, 0.01, k, x, y - h * 0.3, 0.022);
   });
 };
-const door = (b, x, y0, w, h, col, o = {}) => {
+export const door = (b, x, y0, w, h, col, o = {}) => {
   slab(b, x - w / 2 - 0.07, x + w / 2 + 0.07, y0, y0 + h + 0.07, -0.02, 0.03, o.frame || '#6a5648');
   slab(b, x - w / 2, x + w / 2, y0, y0 + h, 0.02, 0.06, col);
   b.add(new THREE.SphereGeometry(0.035, 8, 6), '#b9b0a0', [x + w * 0.36, y0 + h * 0.48, 0.09]);
   for (let i = 0; i < 3; i++) blot(b, x + rr(b, -w * 0.3, w * 0.3), y0 + rr(b, 0.1, h * 0.9), 0.12, 0.1, RUST, 0.064);
 };
-const win = (b, x, y, w, h, col = '#6a5648', lit = 0) => {
+export const win = (b, x, y, w, h, col = '#6a5648', lit = 0) => {
   slab(b, x - w / 2 - 0.06, x + w / 2 + 0.06, y - h / 2 - 0.06, y + h / 2 + 0.06, -0.01, 0.04, col);
   made(b, 1.1, () => b.box(w, h, 0.02, lit ? '#f0b65c' : '#3d4a4e', x, y, 0.045, [0, 0, 0], { glow: lit, vary: 0.02 }));
   ink(b, 0, () => {
@@ -397,7 +397,7 @@ const walk = k => b => {
     );
   }
 };
-const stairs = (b, x0, x1, y0, y1, z, w) => {
+export const stairs = (b, x0, x1, y0, y1, z, w) => {
   const n = Math.ceil((y1 - y0) / 0.3);
   W(b, () => {
     for (let i = 0; i < n; i++) {
@@ -430,7 +430,7 @@ const stairs = (b, x0, x1, y0, y1, z, w) => {
     }
   });
 };
-const planksWall = (b, x0, x1, y0, y1, cols, o = {}) =>
+export const planksWall = (b, x0, x1, y0, y1, cols, o = {}) =>
   W(b, () => {
     const n = Math.round((x1 - x0) / (o.w || 0.24));
     for (let i = 0; i < n; i++) {
@@ -451,7 +451,7 @@ const fposts = (b, h, step = 2.4, hh = 2, c = '#7a6453') =>
   W(b, () => {
     for (let x = -h; x <= h + 0.01; x += step) b.box(0.13, hh, 0.13, c, x, hh / 2, -0.09);
   });
-const tv = (b, x, y, z, s = 1, yaw = 0, o = {}) =>
+export const tv = (b, x, y, z, s = 1, yaw = 0, o = {}) =>
   on(b, [x, y, z], [o.tilt || 0, yaw, 0], () => {
     W(b, () => b.box(0.9 * s, 0.7 * s, 0.55 * s, o.col || pick(b, ['#8a6a4f', '#6f5a4c', '#7c7368']), 0, 0.37 * s, 0));
     made(b, 1.1, () => {
@@ -474,7 +474,7 @@ const tv = (b, x, y, z, s = 1, yaw = 0, o = {}) =>
       if (o.ears) for (const q of [-1, 1]) b.beam([0, 0.72 * s, 0], [q * 0.35 * s, 1.25 * s, -0.05], 0.012, '#a8a298');
     });
   });
-const radioBox = (b, x, y, z, yaw) =>
+export const radioBox = (b, x, y, z, yaw) =>
   on(b, [x, y, z], yaw, () => {
     b.box(0.6, 0.36, 0.22, '#8c7860', 0, 0.18, 0);
     b.cyl(0.11, 0.11, 0.03, DARK, -0.15, 0.17, 0.115, [Math.PI / 2, 0, 0], { seg: 12 });
@@ -486,7 +486,7 @@ const tiresUp = (b, x, z, n, R = 0.5) => {
   for (let i = 0; i < n; i++)
     tire(b, x + rr(b, -0.06, 0.06), R * 0.3 + i * R * 0.58, z + rr(b, -0.06, 0.06), [Math.PI / 2, 0, b.R() * 6], R);
 };
-const pallet = (b, y, s = 1) =>
+export const pallet = (b, y, s = 1) =>
   W(b, () => {
     for (const z of [-0.52, 0, 0.52])
       for (const x of [-0.6, 0, 0.6]) b.box(0.16, 0.12, 0.12, '#9c7c58', x * s, y + 0.07, z * s);
@@ -598,6 +598,76 @@ const brick = (b, x, z, hx, hz, y0, y1, top = 1) =>
     b.box(hx * 2 + 0.16, 0.2, hz * 2 + 0.16, '#96543f', x, y1, z);
   });
 
+const hut = (name, x0, h0, awn, shut) => b => {
+  const hx = 2.2,
+    hz = 2;
+  for (const [a, x, z, h] of sides4(hx, hz))
+    if (a) face(b, a, x, z, () => planksWall(b, -h, h, 0, 2.7, ['#a98a66', '#9b7c5a', '#b39573']));
+  face(b, 0, 0, hz, () => {
+    planksWall(b, -hx, -0.5, 0, 2.7, ['#a98a66', '#9b7c5a', '#b39573']);
+    planksWall(b, 1.85, hx, 0, 2.7, ['#a98a66', '#9b7c5a']);
+    planksWall(b, -0.5, 1.85, 2.25, 2.7, ['#a98a66']);
+    door(b, -1.35, 0, 0.9, 1.9, '#8c6b4f');
+    for (const x of [-0.45, 1.85]) b.box(0.14, 2.7, 0.14, '#7d6148', x, 1.35, 0);
+    cloth(
+      b,
+      (u, v) => [-0.45 + 2.4 * u, 2.75 - 0.55 * v - 0.05 * Math.sin(u * 3.14), 0.14 + 0.05 * Math.sin(u * 9 + v)],
+      10,
+      3,
+      awn,
+      { th: 0.012, sway: 0.02 }
+    );
+    board(b, [-0.5, 2.47, 0.2], [1.95, 2.44, 0.2], 0.42, 0.04, '#5b4334');
+    scrap(b, name, x0, 2.33, h0, { z: 0.24, step: 0.9, seed: 3 });
+  });
+  W(b, () => {
+    slab(b, -hx, hx, 0, 0.06, -hz, hz, '#6d5745');
+    slab(b, -0.6, 2, 0.0, 1, 2.1, 2.9, '#a07f5b');
+    slab(b, -0.7, 2.1, 1, 1.1, 2.0, 3, '#b7966e');
+    slab(b, -hx - 0.08, hx + 0.08, 2.7, 2.85, -hz - 0.08, hz + 0.08, '#8a6c50');
+    for (let i = 0; i < 4; i++) b.box(2.5, 0.06, 0.04, '#8a6c50', 0.7, 0.15 + i * 0.24, 2.92);
+  });
+  for (const [a, x, z] of [
+    [-Math.PI / 2, -hx, 0],
+    [Math.PI / 2, hx, 0]
+  ])
+    face(b, a, x, z, () => {
+      win(b, -0.9, 1.5, 0.8, 1);
+      for (const k of [-0.1, 0.35, 0.8]) poster(b, k, 2.1, 0.34, 0.42);
+    });
+  crateBox(b, 0.5, 0.2, 1.1, 2.4, 0.2);
+  bottle(b, 1.2, 1.1, 2.4, 0.35, '#6d8a62');
+  bottle(b, 1.45, 1.1, 2.5, 0.28, '#a8703c');
+  crateBox(b, 1.25, -1.1, 2.85, 0.8, 0.05);
+  crateBox(b, 1.25, 1.2, 2.85, 0.7, -0.08);
+  crateBox(b, 1.25, 1.1, 2.85, -1, 0.1);
+  crateBox(b, 1.15, -1.1, 2.85, -0.9, -0.05);
+  crateBox(b, 1.1, 0, 4.08, -0.3, 0.2);
+  if (!shut) stormLamp(b, -0.35, 2.3, 2.3, 0.8, 1.4);
+  ivy(b, hx, 2.6, -1, 1.2, 1.8, 'z', { out: 1 });
+  b.solid(4.5, 2.85, 4.1);
+  b.solid(2.8, 1.1, 1, 0.7, -1, 2.5);
+  beds(b, hx, hz, 8);
+  if (shut) {
+    face(b, 0, 0, hz, () =>
+      W(b, () => {
+        for (let i = 0; i < 6; i++)
+          b.box(
+            2.5,
+            0.2,
+            0.05,
+            pick(b, ['#8a6c50', '#7a5c3e', '#9b7c5a']),
+            0.68,
+            1.22 + i * 0.19,
+            0.1,
+            [0, 0, (b.R() - 0.5) * 0.05],
+            { vary: 0.08 }
+          );
+        b.box(0.16, 1.3, 0.05, '#6d5239', 0.2, 1.7, 0.15, [0, 0, 0.7]);
+      })
+    );
+  }
+};
 export const YARD = {
   'shed-tin': b => {
     const T = ['#a8a2a0', '#9b8f93', '#8f8a8b', '#b0958c'];
@@ -610,57 +680,10 @@ export const YARD = {
     beds(b, 1.15, 1, 6);
     b.solid(2.35, 2.25, 2.1);
   },
-  'junk-store': b => {
-    const hx = 2.2,
-      hz = 2;
-    for (const [a, x, z, h] of sides4(hx, hz))
-      if (a) face(b, a, x, z, () => planksWall(b, -h, h, 0, 2.7, ['#a98a66', '#9b7c5a', '#b39573']));
-    face(b, 0, 0, hz, () => {
-      planksWall(b, -hx, -0.5, 0, 2.7, ['#a98a66', '#9b7c5a', '#b39573']);
-      planksWall(b, 1.85, hx, 0, 2.7, ['#a98a66', '#9b7c5a']);
-      planksWall(b, -0.5, 1.85, 2.25, 2.7, ['#a98a66']);
-      door(b, -1.35, 0, 0.9, 1.9, '#8c6b4f');
-      for (const x of [-0.45, 1.85]) b.box(0.14, 2.7, 0.14, '#7d6148', x, 1.35, 0);
-      cloth(
-        b,
-        (u, v) => [-0.45 + 2.4 * u, 2.75 - 0.55 * v - 0.05 * Math.sin(u * 3.14), 0.14 + 0.05 * Math.sin(u * 9 + v)],
-        10,
-        3,
-        '#c79a7c',
-        { th: 0.012, sway: 0.02 }
-      );
-      board(b, [-0.5, 2.47, 0.2], [1.95, 2.44, 0.2], 0.42, 0.04, '#5b4334');
-      scrap(b, 'JUNK STORE', -0.38, 2.33, 0.25, { z: 0.24, step: 0.9, seed: 3 });
-    });
-    W(b, () => {
-      slab(b, -hx, hx, 0, 0.06, -hz, hz, '#6d5745');
-      slab(b, -0.6, 2, 0.0, 1, 2.1, 2.9, '#a07f5b');
-      slab(b, -0.7, 2.1, 1, 1.1, 2.0, 3, '#b7966e');
-      slab(b, -hx - 0.08, hx + 0.08, 2.7, 2.85, -hz - 0.08, hz + 0.08, '#8a6c50');
-      for (let i = 0; i < 4; i++) b.box(2.5, 0.06, 0.04, '#8a6c50', 0.7, 0.15 + i * 0.24, 2.92);
-    });
-    for (const [a, x, z] of [
-      [-Math.PI / 2, -hx, 0],
-      [Math.PI / 2, hx, 0]
-    ])
-      face(b, a, x, z, () => {
-        win(b, -0.9, 1.5, 0.8, 1);
-        for (const k of [-0.1, 0.35, 0.8]) poster(b, k, 2.1, 0.34, 0.42);
-      });
-    crateBox(b, 0.5, 0.2, 1.1, 2.4, 0.2);
-    bottle(b, 1.2, 1.1, 2.4, 0.35, '#6d8a62');
-    bottle(b, 1.45, 1.1, 2.5, 0.28, '#a8703c');
-    crateBox(b, 1.25, -1.1, 2.85, 0.8, 0.05);
-    crateBox(b, 1.25, 1.2, 2.85, 0.7, -0.08);
-    crateBox(b, 1.25, 1.1, 2.85, -1, 0.1);
-    crateBox(b, 1.15, -1.1, 2.85, -0.9, -0.05);
-    crateBox(b, 1.1, 0, 4.08, -0.3, 0.2);
-    stormLamp(b, -0.35, 2.3, 2.3, 0.8, 1.4);
-    ivy(b, hx, 2.6, -1, 1.2, 1.8, 'z', { out: 1 });
-    b.solid(4.5, 2.85, 4.1);
-    b.solid(2.8, 1.1, 1, 0.7, -1, 2.5);
-    beds(b, hx, hz, 8);
-  },
+  'junk-store': hut('JUNK STORE', -0.38, 0.25, '#c79a7c'),
+  'hut-packs': hut('PACKS', -0.02, 0.33, '#5f8f7e'),
+  'hut-slings': hut('SLINGS', -0.22, 0.33, '#c8503a'),
+  'hut-shut': hut('SHUT', 0.1, 0.33, '#8f8064', 1),
   'oops-trailer': b => {
     const hx = 3,
       hz = 1.25,

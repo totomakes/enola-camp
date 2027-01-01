@@ -21,7 +21,7 @@ import {
 import { wheel } from './cars.js';
 import { word } from './yard.js';
 import { blot } from './kids.js';
-import { trail, RIP, LAP, LHW } from './ripiomap.js';
+import { trail, RIP, LAP, LHW, wayOut } from './ripiomap.js';
 import { trashTrack, trashArch, trashRamp, trashStunts, bankAt } from './trash.js';
 import { scrap } from './letters.js';
 import { LOOKS, PARTS, TREAD, BROLLY } from './kartlooks.js';
@@ -1258,6 +1258,91 @@ export function makeKart(X, rip) {
         }
       }
   }
+  // ---- a hand on the wheel. Near the road and going its way, the kart bends with it and keeps to your side of it; your own steering comes on top, and weakens where it would only put you in the trees
+  const helpOn = () => built && X.help() && !(race && race.wait > 0),
+    fx1 = {},
+    fx2 = {},
+    fx3 = {};
+  function where(K) {
+    let s = K.ls;
+    if (s === undefined || Math.hypot(K.x - K.lx, K.z - K.lz) > 9) s = near0(K.x, K.z);
+    K.lx = K.x;
+    K.lz = K.z;
+    let d;
+    [s, d] = near(K.x, K.z, s);
+    const p = onLap(s, fx1);
+    s += (K.x - p.x) * Math.sin(p.a) + (K.z - p.z) * Math.cos(p.a);
+    onLap(s, fx1);
+    K.ls = ((s % TR.L) + TR.L) % TR.L;
+    K.ll = (K.x - fx1.x) * Math.cos(fx1.a) - (K.z - fx1.z) * Math.sin(fx1.a);
+    K.ld = d;
+    return fx1;
+  }
+  function help(K, ix, dt) {
+    if (K.lp || K.v < 1.5) return null;
+    const p = where(K),
+      l = K.ll,
+      turn = wrap(K.a - p.a),
+      way = race && !race.over ? 1 : Math.abs(turn) < Math.PI / 2 ? 1 : -1,
+      off = Math.abs(wrap(turn - (way < 0 ? Math.PI : 0))),
+      inn = LHW - 1.05,
+      on = sm(1 - (Math.abs(l) - LHW) / (race ? 6 : 1.7)) * sm((1.5 - off) / 0.6);
+    // pushing out over the edge on purpose lets go of you, except in a race
+    const out = Math.abs(l) > inn - 0.2 && ix * l * way < -0.0 && Math.abs(ix) > 0.5;
+    K.lo = out && !race ? (K.lo || 0) + dt : Math.max(0, (K.lo || 0) - dt * 0.7);
+    if (K.lo > 0.4) K.lo = Math.max(K.lo, 1.4);
+    if (K.lo > 1 || on <= 0) {
+      K.hp = (K.hp || 0) * (1 - damp(8, dt));
+      return { y: 0, p: 1 };
+    }
+    K.hp = (K.hp || 0) + (1 - (K.hp || 0)) * damp(5, dt);
+    const La = 3.2 + K.v * 0.4,
+      q = onLap(K.ls + way * La, fx2),
+      lane = cl(l, -inn, inn),
+      e = wrap(Math.atan2(q.x + Math.cos(q.a) * lane - K.x, q.z - Math.sin(q.a) * lane - K.z) - K.h),
+      follow = cl(((2 * K.v * Math.sin(cl(e, -1.3, 1.3))) / La) * 1.12, -2.6, 2.6);
+    // how hard the road bends just ahead: it lifts off for you before a tight one
+    const r = onLap(K.ls + way * (2 + K.v * 0.5), fx3),
+      bend = Math.abs(wrap(r.a - p.a)) / (2 + K.v * 0.5),
+      lim = 2.15 / Math.max(0.06, bend);
+    if (!K.dr && !K.air && K.v > lim) K.v += (lim - K.v) * damp(3, dt);
+    const st = Math.abs(K.st),
+      soon = l + Math.sin(turn) * K.v * 0.4,
+      toOut = -K.rv * soon * way > 0 ? sm((Math.abs(soon) - inn + 0.9) / 1.2) : 0,
+      k = on * K.hp * (K.dr ? 0.35 : K.air ? 0.4 : 1);
+    return { y: follow * k * (1 - 0.6 * st * (1 - toOut)), p: 1 - k * (0.22 + 0.68 * toOut) };
+  }
+  // the edge of the road where there is nothing but trees behind it, and everywhere in a race: it leans you back instead of stopping you
+  function kerb(K, dt) {
+    if (!built || K.air > 0.25) return;
+    const p = where(K),
+      l = K.ll,
+      sg = Math.sign(l) || 1,
+      ex = Math.abs(l) - LHW + 0.35;
+    if (ex <= 0 || Math.abs(l) > LHW + 3.2) return;
+    const c = Math.cos(p.a),
+      n = Math.sin(p.a),
+      wild = wayOut(p.x + c * sg * (LHW + 2.3), p.z - n * sg * (LHW + 2.3)) > 0.1;
+    if (!wild && !(race && !race.over)) return;
+    const push = Math.min(ex, ex * damp(13, dt) + Math.max(0, ex - 1.1));
+    K.x -= c * sg * push;
+    K.z += n * sg * push;
+    const t = Math.abs(wrap(K.a - p.a)) < Math.PI / 2 ? p.a : p.a + Math.PI,
+      w = wrap(t - K.h),
+      out = Math.sin(wrap(K.a - p.a)) * sg * K.v;
+    if (out > 0 || Math.abs(w) > 0.9) {
+      const g = damp(5 + 5 * ex, dt);
+      K.h += w * g;
+      K.a += wrap(K.h - K.a) * Math.min(1, g * 1.6);
+      K.rv *= 1 - g * 0.6;
+      if (out > 2.5) K.v *= 1 - damp(0.7, dt);
+      if (out > 3 && (K.cl || 0) < performance.now()) {
+        K.cl = performance.now() + 420;
+        snd.clunk(0.25);
+        puff(K.x + c * sg * 0.7, K.y + 0.2, K.z - n * sg * 0.7, 4, 2, 0.5);
+      }
+    }
+  }
   function drive(dt, ix, iz, hop, go) {
     if (!go) {
       me.v.set(0, 0, 0);
@@ -1350,12 +1435,14 @@ export function makeKart(X, rip) {
       ? K.dr * 1.25 + K.st * 1.15
       : K.st * (2.35 - 0.55 * sm(Math.abs(K.v) / MAX)) * (part('tyres') ? 1.2 : 1) * (lk().grip || 1);
     K.rv += (rate * f * (K.air ? 0.35 : 1) - K.rv) * damp(K.dr ? 7 : 11, dt);
-    K.h -= K.rv * dt;
+    const hp = helpOn() ? help(K, ix, dt) : null;
+    K.h += hp ? (hp.y - K.rv * hp.p) * dt : -K.rv * dt;
     if (K.dr) K.ch += dt * (0.75 + 0.5 * Math.max(0, K.st * K.dr));
     K.a += wrap(K.h - K.a) * damp(K.air ? 0.6 : K.dr ? 3.1 : 12, dt);
     K.x += Math.sin(K.a) * K.v * dt;
     K.z += Math.cos(K.a) * K.v * dt;
     if (built) loopIn(K, f0);
+    if (!K.lp) kerb(K, dt);
     // the camp itself is no road
     if (K.x < 47.5) {
       K.x += (47.5 - K.x) * damp(14, dt);
@@ -1446,7 +1533,7 @@ export function makeKart(X, rip) {
       }
     }
   }
-  // ---- Nine-Bolt knows the lap by heart
+  // ---- Nine-Bolt knows the lap by heart.
   const ahead = (s, d) => {
     const a = onLap(s, o1).a;
     return Math.abs(wrap(onLap(s + d, {}).a - a));
