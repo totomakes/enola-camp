@@ -179,11 +179,18 @@ export function makeFirst(X) {
         seen.push([x, z]);
         const r = R();
         if (r < 0.3) continue;
-        (kerb[r < 0.72 ? 'kerb-log' : r < 0.93 ? 'kerb-stone' : 'kerb-cap'] ||= []).push({
+        const a = -Math.atan2(q[1] - p[1], q[0] - p[0]) + (R() - 0.5) * 0.25,
+          ex = Math.cos(a) * 0.5,
+          ez = -Math.sin(a) * 0.5,
+          log = r < 0.72;
+        // a stick lies as low as its lower end, so neither end hangs over a dip
+        (kerb[log ? 'kerb-log' : r < 0.93 ? 'kerb-stone' : 'kerb-cap'] ||= []).push({
           x,
           z,
-          y: W.heightAt(x, z) + 0.01,
-          a: -Math.atan2(q[1] - p[1], q[0] - p[0]) + (R() - 0.5) * 0.25,
+          y: log
+            ? Math.min(W.heightAt(x, z), W.heightAt(x + ex, z + ez), W.heightAt(x - ex, z - ez)) - 0.03
+            : W.heightAt(x, z) + 0.01,
+          a,
           s: 0.85 + R() * 0.35
         });
       }

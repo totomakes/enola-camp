@@ -36,6 +36,7 @@ import { makeTreehouse } from './treehouse.js';
 import { makeRipio } from './ripio.js';
 import { makeFirst } from './first.js';
 import { makeFirstQuest } from './firstquest.js';
+import { LANES1 } from './firstmap.js';
 import { firstOut } from './firstmap.js';
 import { makeRipQuest, LORE as RIPLORE } from './ripquest.js';
 import { CAMPWAYS } from './ways.js';
@@ -4100,7 +4101,9 @@ const light = (i, p, r, c, k) => {
   U.C.value[i].copy(c).multiplyScalar(k);
 };
 
-const SNOW = ['#8fa9b8', '#a9bfca', '#dbe9f2'].map(c => new THREE.Color(c)),
+const SNOW = ['#8fa9b8', '#a9bfca', '#dbe9f2']
+    .map(c => new THREE.Color(c))
+    .concat(new THREE.Color().setRGB(1.9, 2.3, 2.9)),
   TEAL = ['#0d2b31', '#2c5660', '#5d757c']
     .map(c => new THREE.Color(c))
     .concat(new THREE.Color().setRGB(0.03, 0.12, 0.125), new THREE.Color().setRGB(0.008, 0.04, 0.05)),
@@ -4988,14 +4991,15 @@ function step(dt) {
       U.zen.value.lerp(TEAL[4], q * damp(2.5, dt));
     }
   }
+  const thick = dk > 0.02 ? 1 : mods.sky(dt, renderer);
   if (camp1.snow > 0) {
     // somebody shook the globe: the whole world goes white
     const q = camp1.snow * (1 - look46) * 0.75;
     U.fogC.value.lerp(SNOW[0], q);
     U.sky.value.lerp(SNOW[1], q);
     U.moonC.value.lerp(SNOW[2], q * 0.7);
+    U.gnd.value.lerp(SNOW[3], q);
   }
-  const thick = dk > 0.02 ? 1 : mods.sky(dt, renderer);
   play.glow(mine);
   const fg = playing ? 0.029 - Math.min(n, 15) * 0.0006 - wk * 0.004 + dk * 0.008 : 0.013;
   U.fogD.value += (fg * thick * mods.M.fog * (1 - 0.62 * house.high) - U.fogD.value) * damp(0.8, dt);
@@ -5714,6 +5718,7 @@ if (new URLSearchParams(location.search).has('debug'))
   window.ENOLA = {
     first,
     camp1,
+    LANES1,
     extras,
     tinker,
     nights,
