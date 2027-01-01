@@ -1,4 +1,5 @@
 // Every Enola object, sculpted from simple shapes. Units: 1 map cell = 3 world units.
+import { WAYKIND } from './ways.js';
 import * as THREE from 'three';
 import { iceCreamVan } from './van.js';
 import { PLANTS } from './plants.js';
@@ -518,7 +519,7 @@ export class Build {
   }
 }
 
-export const KIND = { ...PLANTS, ...FLORA, ...PROPS, ...BUILDINGS, ...FORT, 'icecream-van': iceCreamVan };
+export const KIND = { ...WAYKIND, ...PLANTS, ...FLORA, ...PROPS, ...BUILDINGS, ...FORT, 'icecream-van': iceCreamVan };
 // kinds that float or stand on the water line; everything else stands on the ground
 export const ON_WATER = /^(lily|hyacinth|walk|river-dock|jetty|rope|rowboat|log-float|stilt|fort-croc)/;
 export const LONG =
