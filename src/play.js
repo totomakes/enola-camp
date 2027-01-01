@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Build, S } from './models.js';
 import { crown } from './buildings.js';
+import { at } from './trim.js';
 import { wx } from './world.js';
 import { makeForty } from './forty.js';
 import { makeBells, MODES } from './bells.js';
@@ -236,8 +237,35 @@ export function makePlay(X) {
   const gems = Array.from({ length: GEMS }, (_, i) => {
     const b = new Build(760 + i);
     b.mt = 1;
-    b.cyl(0.02, 0.5, 0.8, '#ff5ec4', 0, 0.4, 0, [0, 0, 0], { seg: 6, glow: 0.5 });
-    b.cyl(0.5, 0.02, 0.55, '#e0288f', 0, -0.275, 0, [0, 0, 0], { seg: 6, glow: 0.5 });
+    // a crystal: long narrow faces to a tip that leans, a waist, and smaller ones growing out of its foot
+    const shard = (x, y, z, r, up, down, tx, tz, c, c2) =>
+      at(
+        b,
+        x,
+        y,
+        z,
+        tz,
+        () => {
+          b.cyl(0.015, r * 0.72, up * 0.4, c, r * 0.06, up * 0.8, 0, [0, 0, 0.05], { seg: 6, glow: 0.55, vary: 0.3 });
+          b.cyl(r * 0.73, r, up * 0.62, c2, 0, up * 0.3, 0, [0, 0, 0], { seg: 6, glow: 0.42, vary: 0.3 });
+          b.cyl(r, 0.015, down, c2, 0, -down / 2, 0, [0, 0, 0], { seg: 6, glow: 0.35, vary: 0.3 });
+        },
+        tx
+      );
+    shard(0, -0.1, 0, 0.27, 0.95, 0.5, 0, 0, '#ff6fcb', '#ee3fa8');
+    for (let k = 0; k < 4; k++)
+      shard(
+        0,
+        -0.22,
+        0,
+        0.12 + (k % 2) * 0.03,
+        0.92 - k * 0.1,
+        0.1,
+        0.62 + (k % 3) * 0.16,
+        k * 1.6 + i,
+        '#ff9adb',
+        '#e0288f'
+      );
     const m = b.finish(0.05),
       g = new THREE.Group();
     g.add(new THREE.Mesh(m.geo, W.lit));
