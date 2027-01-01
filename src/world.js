@@ -343,6 +343,7 @@ export function letGo(meshes) {
 }
 // phones have little memory. Directions, colours and sway fit in smaller numbers with no difference you can see
 const PHONE = matchMedia('(pointer: coarse)').matches,
+  Halves = globalThis.Float16Array, // older phones have none, and keep the longer numbers
   packed = new WeakMap();
 function slim(g, names) {
   for (const n of names) {
@@ -380,13 +381,10 @@ function slim(g, names) {
   }
 }
 // where on a surface a point is, as half numbers: millimetres close to the middle of a thing, and only where nothing moves by more than a centimetre
-// three converts half numbers itself: hand it a list that already is one, or it converts them twice. Phones without such lists keep the full numbers
-const HALVES = typeof Float16Array !== 'undefined';
-export const halves = (bits, n) => new THREE.BufferAttribute(new Float16Array(bits.buffer), n);
 function halve(g) {
-  if (!HALVES) return;
   const a = g.attributes.lc;
   if (
+    !Halves ||
     !a ||
     !(a.array instanceof Float32Array) ||
     a.count <= 900 ||
@@ -399,24 +397,19 @@ function halve(g) {
     return;
   let q = packed.get(a);
   if (q === undefined) {
+    // real numbers in a list of halves: a list of ready-made bits would be turned into halves once more, and wood would pass for leaves and get holes
     const A = a.array,
-      o = new Uint16Array(A.length);
+      o = new Halves(A);
     q = null;
     let fine = true;
     for (let i = 0; i < A.length; i++) {
       const v = A[i];
-      if (!(v > -24 && v < 24)) {
-        if (
-          !(v > -2000 && v < 2000) ||
-          Math.abs(THREE.DataUtils.fromHalfFloat(THREE.DataUtils.toHalfFloat(v)) - v) > 0.01
-        ) {
-          fine = false;
-          break;
-        }
+      if (!(v > -24 && v < 24) && (!(v > -2000 && v < 2000) || Math.abs(o[i] - v) > 0.01)) {
+        fine = false;
+        break;
       }
-      o[i] = THREE.DataUtils.toHalfFloat(v);
     }
-    if (fine) q = halves(o, 4);
+    if (fine) q = new THREE.BufferAttribute(o, 4);
     packed.set(a, q);
   }
   if (q) g.setAttribute('lc', q);

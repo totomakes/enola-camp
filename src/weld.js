@@ -1,8 +1,9 @@
 // A finished shape comes as loose triangles: every corner stands there once for each triangle that uses it, in full-size numbers.
 // Here corners that are the same become one, and directions, colours and the rest go into smaller numbers. The picture stays the same, the memory drops to about a quarter
 import * as THREE from 'three';
-import { halves } from './world.js';
 
+// a list of ready-made half numbers, which three would otherwise convert once more
+const halves = (bits, n) => new THREE.BufferAttribute(new Float16Array(bits.buffer), n);
 const half = THREE.DataUtils.toHalfFloat,
   NAMES = ['position', 'normal', 'color', 'fx', 'lc'],
   SIZE = { position: 3, normal: 3, color: 3, fx: 2, lc: 4 },
