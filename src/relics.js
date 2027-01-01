@@ -535,6 +535,9 @@ export function makeRelics({ scene, W, renderer, cam, moonD, small, compile }) {
     },
     tick(dt, T, go, dk) {
       failed = Math.max(0, failed - dt);
+      // seen from another camp, where the woods around them are put away, they would stand in the air
+      const home = cam.position.x < 112 && cam.position.z > -96;
+      for (const o of list) if (o.m) (o.g || o.m).visible = home;
       for (const o of list) {
         if (!o.u) continue;
         const d = Math.hypot(o.x - me.p.x, o.z - me.p.z) - o.r,

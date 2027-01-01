@@ -23,6 +23,7 @@ import {
   drips,
   crack,
   made,
+  dice,
   tuftOf,
   fuzz,
   moss,
@@ -509,7 +510,7 @@ const OL = '#717a3f',
           cap([s * 1.66, 1.14, -0.72], [s * 1.66, 1.12, 0.82], 0.22, 0.22, OL, 0.06)
         ])
       ],
-      b.far ? 0.11 : 0.042,
+      b.far ? 0.11 : 0.047,
       {
         box: [-2, 0.1, -1.05, 2, 2, 1.15],
         grain: 1.4,
@@ -518,6 +519,29 @@ const OL = '#717a3f',
         paint: wear
       }
     );
+    // piping along the cushions, and a back that has been mended
+    if (!b.far)
+      made(b, MT.CLOTH, () => {
+        const loop = (x, y, X, Y, z, low) =>
+            [
+              [-1, low],
+              [-1, 0.7],
+              [-0.9, 1],
+              [0, 1.02],
+              [0.9, 1],
+              [1, 0.7],
+              [1, low]
+            ].map(([u, v], i) => [x + u * X, y + v * Y + (i === 3 ? -0.015 : 0), z]),
+          pipe = P => b.tube(P, 0.019, 0.019, '#9a9a58', { per: 2, vary: 0.1 });
+        for (const s of [-1, 1]) {
+          pipe(loop(s * 0.72, 0.8, 0.65, 0.125, 0.79, -0.9));
+          pipe(loop(s * 0.73, 1.29, 0.68, 0.46, -0.445, -0.55));
+        }
+        const back = (u, v) => [(u * 2 - 1) * 1.5, 1.6 - v * 1.1, -0.905];
+        for (const u of [0.04, 0.5, 0.96]) pipe([back(u, 0), back(u, 0.5), back(u, 1)]);
+        patch(b, back, 0.16, 0.34, 0.3, 0.68, '#b0573f', 1);
+        patch(b, back, 0.68, 0.78, 0.55, 0.85, '#8a8e52', 1);
+      });
     for (const s of [-1, 1]) {
       made(b, MT.CLOTH, () => {
         b.cyl(0.2, 0.2, 0.03, '#8a8e52', s * 1.66, 1.12, 1.045, [R90, 0, 0]);
@@ -923,18 +947,39 @@ const hammock = b => {
 };
 
 // ---- stones
+// a stone for sculpting: its round faces cut by soft planes, so that it looks broken off and worn, not rolled
+const hewn = (c, r, col, k, seed, from = 0.74) => {
+  const R = dice(seed, 7.3, r[0] * 3),
+    P = Array.from({ length: 11 }, (_, j) => {
+      const Y = 1 - (2 * (j + 0.5)) / 11,
+        a = j * 2.4 + R() * 1.1,
+        q = Math.sqrt(1 - Y * Y);
+      return [Math.cos(a) * q, Y, Math.sin(a) * q, from + R() * (1 - from)];
+    }),
+    size = Math.min(...r);
+  return {
+    col,
+    k,
+    f: (x, y, z) => {
+      const X = (x - c[0]) / r[0],
+        Y = (y - c[1]) / r[1],
+        Z = (z - c[2]) / r[2];
+      let m = 0;
+      for (const p of P) m += Math.exp(((X * p[0] + Y * p[1] + Z * p[2]) / p[3]) * 10);
+      return (Math.log(m) / 10 - 1) * size;
+    }
+  };
+};
+
 const STONES = ['#a7a294', '#b9a58b', '#94938a', '#c2b195', '#9fa096'],
   flat = (b, x, y, z, r, h, col, a) =>
     on(b, [x, y, z], [0, a, 0], () =>
       sculpt(
         b,
-        [
-          ell([0, 0, 0], [r, h, r * 0.82], col, 0.05),
-          ell([r * 0.16, h * 0.1, 0], [r * 0.84, h * 0.95, r * 0.72], col, 0.12)
-        ],
+        [hewn([0, 0, 0], [r * 0.95, h * 1.06, r * 0.82], col, 0.02, x * 9 + y, 0.85)],
         b.far ? r * 0.22 : Math.max(0.03, r * 0.075),
         {
-          box: [-r * 1.2, -h * 1.3, -r, r * 1.2, h * 1.4, r],
+          box: [-r * 1.3, -h * 1.3, -r * 1.1, r * 1.3, h * 1.4, r * 1.1],
           grain: 1.3,
           mt: MT.STONE,
           bump: (X, Y, Z) => 0.014 * fleck(X * 1.2, Y * 2, Z * 1.2),
@@ -960,11 +1005,8 @@ const painted = b => {
   const rock = (x, z, r, a, face) =>
     on(b, [x, 0, z], [0, a, 0], () => {
       const col = '#b6ab97',
-        S = [
-          ell([0, r * 0.62, 0], [r, r * 0.78, r * 0.86], col, 0.1),
-          ell([r * 0.2, r * 0.4, 0.1 * r], [r * 0.95, r * 0.55, r * 0.85], col, 0.15)
-        ];
-      sculpt(b, S, b.far ? r * 0.2 : r * 0.05, {
+        S = [hewn([0, r * 0.55, 0], [r * 1.1, r * 0.92, r * 0.96], col, 0.02, x * 5 + z)];
+      sculpt(b, S, b.far ? r * 0.2 : r * 0.058, {
         box: [-r * 1.3, -0.1, -r * 1.1, r * 1.35, r * 1.6, r * 1.15],
         grain: 1.2,
         mt: MT.STONE,
