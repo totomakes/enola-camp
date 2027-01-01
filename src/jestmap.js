@@ -55,6 +55,18 @@ export const WAYJ = [
     [311, 112],
     [322, 114]
   ],
+  // and the back way from Ripio: off the kart track where it leaves the south fence, through the trees, and out beside the wheel
+  NORTHJ = [
+    [256, -4.6],
+    [258.5, 2],
+    [263, 9],
+    [266.5, 18],
+    [266.5, 27],
+    [262, 35],
+    [256.5, 41],
+    [251.4, 46.4]
+  ],
+  northJ = (x, z) => (x > 238 && x < 286 && z > -16 && z < 60 ? wayOutJ(x, z, NORTHJ) : 99),
   WAYJW = 3.4;
 // the crew fort, its robot head and the scales move as one piece
 export const MOVED = { x: 258, z: 82 };
@@ -146,15 +158,26 @@ export const wayOutJ = (x, z, P = WAYJ) => {
 };
 // how far outside the place you are, both ways included (below zero: inside)
 export function jestOut(x, z) {
-  if (x < 44 || x > 330 || z < 4 || z > 194) return 99;
+  const up = northJ(x, z) - WAYJW;
+  if (x < 44 || x > 330 || z < 4 || z > 194) return Math.min(99, up);
   let d = x > 110 && x < 312 ? fairOut(x, z) : 99;
+  if (up < 20) d = melt(d, up, 3);
   if (x < 150) d = melt(d, wayOutJ(x, z) - WAYJW, 3);
   if (x > 268) d = melt(d, wayOutJ(x, z, EASTJ) - WAYJW, 3);
   return d;
 }
 // until the carnival stands, the way ends in the mist short of the rope bridge
-export const jestEdge = (x, z, ready) =>
-  ready ? jestOut(x, z) - 0.6 : x < 150 ? Math.max(wayOutJ(x, z) - WAYJW - 0.6, x - 118) : 99;
+// the same from the other side: coming from Ripio it ends among the trees, and without Ripio it ends before the fence
+export const jestEdge = (x, z, ready, rip) =>
+  ready
+    ? rip || z > 20
+      ? jestOut(x, z) - 0.6
+      : Math.max(jestOut(x, z) - 0.6, 5 - z)
+    : x < 150
+      ? Math.max(wayOutJ(x, z) - WAYJW - 0.6, x - 118)
+      : rip
+        ? Math.max(northJ(x, z) - WAYJW - 0.6, z - 12)
+        : 99;
 // distance to the middle of the nearest footpath, read off a fine grid so that it is cheap
 const GS = 0.5,
   GX = 112,
@@ -165,7 +188,7 @@ let G = null;
 const grid = () => {
   if (G) return G;
   G = new Float32Array(NX * NZ).fill(9);
-  for (const P of [...LANESJ, WAYJ, EASTJ])
+  for (const P of [...LANESJ, WAYJ, EASTJ, NORTHJ])
     for (let n = 1; n < P.length; n++) {
       const [a, b] = P[n - 1],
         [c, d] = P[n],
@@ -194,7 +217,7 @@ export const laneJ = (x, z) => {
     i = Math.floor(a),
     j = Math.floor(b);
   if (!(i >= 0 && j >= 0 && i <= NX - 2 && j <= NZ - 2))
-    return x > 44 && x < 330 ? Math.min(wayOutJ(x, z), wayOutJ(x, z, EASTJ), 9) : 9;
+    return x > 44 && x < 330 ? Math.min(wayOutJ(x, z), wayOutJ(x, z, EASTJ), northJ(x, z), 9) : 9;
   const f = grid(),
     u = a - i,
     v = b - j,

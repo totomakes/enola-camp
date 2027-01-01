@@ -3,7 +3,23 @@ import * as THREE from 'three';
 import { Q, drawn, helpings } from './pace.js';
 export const small = matchMedia('(pointer: coarse)').matches;
 // what a thing is made of (stored per corner in lc.w); from CARD up it is a leaf painting: lc.xy = place in the picture
-export const MT = { PLAIN: 1, WOOD: 2, STONE: 3, METAL: 4, CLOTH: 5, LEAF: 6, PAINT: 7, BARK: 8, MOSS: 9 },
+export const MT = {
+    PLAIN: 1,
+    WOOD: 2,
+    STONE: 3,
+    METAL: 4,
+    CLOTH: 5,
+    LEAF: 6,
+    PAINT: 7,
+    BARK: 8,
+    MOSS: 9,
+    // what is smooth and bare: glass and wet eyes, horn and bills, wet skin, feathers, scales. The first two are drawn like PLAIN for now
+    GLASS: 1.02,
+    HORN: 1.04,
+    WET: 1.15,
+    FEATHER: 1.2,
+    SCALE: 1.35
+  },
   CARD = 10;
 export const TILE = {
   sprig: 0,

@@ -1,5 +1,6 @@
 // Jesterday, the lost carnival. The ground, the river and its bridges, the footpaths, the woods and everything that stands about, put together a piece at a time while you walk towards it, like Ripio and the First Camp.
 // The rides and the tents people live in come from files of their own: they hang on to furnish().
+import { offTree } from './waymap.js';
 import * as THREE from 'three';
 import { rng } from './models.js';
 import { areaKit, cutSheet } from './areakit.js';
@@ -432,6 +433,7 @@ export function makeJest(X) {
             : Math.abs(u) > hx || Math.abs(v) > hz || (/tent/.test(o.k) && Math.hypot(u / hx, v / hz) > 1.12);
         }),
       grow = (k, x, z, s = 1) => {
+        if (!offTree(k, x, z)) return;
         if (!free(x, z, BIG.test(k))) return;
         k = SAME[k] || k;
         if (!W.made[k]) k = W.made[k + '~'] ? k + '~' : BIG.test(k) ? 'pine-a' : 'bush-green';
@@ -691,8 +693,9 @@ export function makeJest(X) {
           throw e;
         })));
     },
-    hurry() {
-      kit.pace = 0;
+    // soft: you are walking towards it. Shorter rests, but still in small bites, so that nothing stutters
+    hurry(soft) {
+      kit.pace = soft ? Math.min(kit.pace, 2) : 0;
     },
     inside: p => p.x > 118 && p.x < 306 && p.z > 6,
     // for the notebook, and for the workshop

@@ -1,4 +1,5 @@
 // Ripio, the junkyard at the end of the woods path. Nothing of it is made until you walk towards it; then it is put together a piece at a time while you walk.
+import { offTree } from './waymap.js';
 import * as THREE from 'three';
 import { weldNow } from './weld.js';
 import { Build, KIND, rng } from './models.js';
@@ -24,6 +25,7 @@ import {
   LHW
 } from './ripiomap.js';
 import { firstOut } from './firstmap.js';
+import { northJ, WAYJW } from './jestmap.js';
 import { bunks, OUT, PLACES } from './bunks.js';
 import { NIGHTKEEP } from './nights.js';
 import { street, streets, inTheWay, HW as SW, GONE } from './streets.js';
@@ -451,6 +453,8 @@ export function makeRipio(X) {
         ),
       grow = (k, x, z, s = 1) => {
         if (
+          !offTree(k, x, z) ||
+          northJ(x, z) < WAYJW + (/pine|spruce|oak|birch|dead/.test(k) ? 1.6 : 0.2) ||
           lapOut(x, z) < LHW + (/pine|spruce|oak|birch|dead/.test(k) ? 2.6 : 1.3) ||
           (Math.abs(x - 218.3) < 3.6 && z > -58.4 && z < -50.6) ||
           soft.some(q => Math.hypot(q[0] - x, q[1] - z) < q[2])

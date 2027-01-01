@@ -21,6 +21,7 @@ import {
   blot,
   crack,
   dice,
+  stone,
   made,
   drips,
   tuftOf,
@@ -51,8 +52,8 @@ const curve = (a, c, bend, n = 4) =>
       k = Math.sin(t * Math.PI);
     return a.map((v, j) => v + (c[j] - v) * t + bend[j] * k);
   });
-const flare = (b, r, h, n, col, out = 1.9) => {
-  if (b.mt === undefined) return made(b, MT.BARK, () => flare(b, r, h, n, col, out));
+const flare = (b, r, h, n, col, out = 1.9, per) => {
+  if (b.mt === undefined) return made(b, MT.BARK, () => flare(b, r, h, n, col, out, per));
   for (let i = 0; i < n; i++) {
     const a = (i / n) * TAU + b.R() * 0.3;
     const c = Math.cos(a),
@@ -62,7 +63,8 @@ const flare = (b, r, h, n, col, out = 1.9) => {
       [at(0.45, h * 1.15), at(0.8, h * 0.5), at(1 + (out - 1) * 0.45, h * 0.14), at(out * 1.12, -0.2)],
       r * 0.44,
       r * 0.13,
-      col
+      col,
+      { per }
     );
   }
 };
@@ -88,8 +90,9 @@ export const clump = (b, x, y, z, r, c, dk, o = {}) => {
     tone = (a, k) => h => a + k * Math.min(1, Math.max(0, ((h - y) / f + r) / (2 * r))),
     few = b.far ? 0.27 : r < 0.85 ? 1.1 : 0.8,
     g0 = b.p.length / 3,
-    tile = o.tile ?? TILE.sprig;
-  b.shade = tone(0.16, 0.26);
+    tile = o.tile ?? TILE.sprig,
+    hue = '#' + new THREE.Color(dk).lerp(new THREE.Color(c), 0.45).getHexString();
+  b.shade = tone(0.2, 0.2);
   for (let i = 0, M = b.far ? 5 : 8; i < M; i++) {
     const t = (i / M) * Math.PI * 2,
       u = ((i % 3) - 1) * 0.8,
@@ -103,8 +106,8 @@ export const clump = (b, x, y, z, r, c, dk, o = {}) => {
         [x + D[0] * q * 0.7, y + D[1] * q * f * 0.7, z + D[2] * q * 0.7]
       ],
       [-Math.sin(t), 0.3, Math.cos(t)],
-      r * 1.5,
-      dk,
+      r * 0.9,
+      hue,
       p => [p[0] - x, p[1] - y + 0.3, p[2] - z],
       { sway: 0.25, vary: 0.1, stiff: 1 }
     );
@@ -191,14 +194,13 @@ const curtain = (b, a, c, len, n, col = '#8d8a68') => {
 
 // a tree of drooping needle branches round a trunk
 const conifer =
-  (h, w, bare, rows, per, c1, c2, o = {}) =>
+  (h, w, bare, tiers, each, c1, c2, o = {}) =>
   b => {
     made(b, MT.BARK, () => b.cyl(0.05, o.trunk ?? 0.32, h * 0.97, BK, 0, h * 0.46, 0, [0, 0, 0], { seg: 8 }));
     b.post(0.45, h * 0.5);
-    flare(b, o.trunk ?? 0.32, 0.5, 5, BK, 2.1);
-    const far = b.far ? 0.6 : 1;
-    rows = Math.round(rows * (b.far ? 0.62 : 1));
-    per = Math.round(per * far);
+    flare(b, o.trunk ?? 0.32, 0.5, 5, BK, 2.1, 1);
+    const rows = Math.round(tiers * (b.far ? 0.62 : b.constructor.lite ? 1 : 1.6)); // close set, so the pole does not show between them
+    const per = Math.round(each * (b.far ? 0.6 : 1));
     for (let i = 0; i < rows; i++) {
       const t = i / (rows - 1),
         y = h * (bare + (0.97 - bare) * Math.pow(t, 0.92)),
@@ -215,7 +217,7 @@ const conifer =
           at = q => [c * l * q, y + l * (lift * q - dr * q * q), s * l * q],
           kk = 0.72 + 0.3 * t;
         b.shade = () => kk * (k % 3 ? 1 : 0.8);
-        const roll = (b.R() - 0.5) * 0.7;
+        const roll = (k % 2 ? 1 : -1) * (0.38 + b.R() * 0.45); // branches hang a little to one side, so they show from every height
         b.strip(
           TILE.fir,
           b.far ? [at(0), at(1)] : [at(0), at(0.5), at(1)],
@@ -295,7 +297,8 @@ const oak = (h, c1, c2, dk) => b => {
 };
 const birch = b => {
   const W = '#dedad0',
-    h = 8.2;
+    h = 8.2,
+    from = b.p.length;
   limb(
     b,
     [
@@ -309,6 +312,8 @@ const birch = b => {
     W,
     7
   );
+  // the marks lie on the white bark, turned outward
+  const bole = b.p.slice(from).map((_, i, a) => a[i - (i % 9) + [0, 1, 2, 6, 7, 8, 3, 4, 5][i % 9]]);
   b.post(0.35, 6);
   flare(b, 0.2, 0.35, 4, '#3a3230', 2);
   const br = [];
@@ -318,18 +323,18 @@ const birch = b => {
     limb(b, curve([0, 3.4 + i * 0.55, 0], e, [0, 0.2, 0], 2), 0.09, 0.04, W, 5);
     br.push(e);
   }
+  b.skin = bole;
   ink(b, 0, () => {
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0, n = b.far || b.constructor.lite ? 8 : 18; i < n; i++) {
       const a = b.R() * TAU,
         y = 0.2 + b.R() ** 1.4 * 5.5,
-        r = 0.235 - y * 0.018;
-      b.box(rr(b, 0.1, 0.26), rr(b, 0.04, 0.11), 0.03, '#2f2927', Math.cos(a) * r + 0.03, y, Math.sin(a) * r, [
-        0,
-        -a + R90,
-        (b.R() - 0.5) * 0.4
-      ]);
+        r = (0.23 - y * 0.02) * rr(b, 0.3, 0.62);
+      made(b, MT.PLAIN, () =>
+        on(b, [0, 0, 0], [0, a, 0], () => blot(b, 0, y, r, r * rr(b, 0.2, 0.42), '#2f2927', 0.012, { sides: 8 }))
+      );
     }
   });
+  b.skin = undefined;
   for (const [x, y, z, r] of [
     ...br.map(e => [e[0], e[1] + 0.1, e[2], 0.98]),
     [0, 7.7, 0, 1.1],
@@ -496,7 +501,17 @@ const snag = b => {
     [0, -0.3, 12],
     [-0.3, -0.2, 10.3]
   ])
-    b.add(new Tip(0.24, y - 9, 4), T, [x, (y + 9) / 2, z]);
+    b.tube(
+      [
+        [x * 1.1, 8.9, z * 1.1],
+        [x * 1.5 + z * 0.3, 8.9 + (y - 8.9) * 0.6, z * 1.5 - x * 0.3],
+        [x * 1.1 - z * 0.5, y, z * 1.1 + x * 0.5]
+      ],
+      0.3,
+      0.02,
+      T,
+      { per: 2 }
+    );
   b.post(0.9, h);
   flare(b, 0.9, 1.4, 7, T, 1.6);
   ink(b, 0, () => {});
@@ -973,7 +988,7 @@ const lotus = (b, x, y, z, r, c, c2, n = [8, 7, 5]) =>
             r * 1.05,
             L ? c : c2,
             [C * 0.3, 1, S * 0.3],
-            { vary: 0.05, glow: 0.12, sway: 0, pure: 1, cup: -0.2 }
+            { vary: 0.05, glow: 0.05, sway: 0, pure: 1, cup: -0.2 }
           );
         }
       })
@@ -996,7 +1011,34 @@ const blades =
       ink(b, 0.5, () => {
         b.beam([Math.cos(a) * r, -0.2, Math.sin(a) * r], e, 0.024, cols[1], { seg: 4, sway: 0.7 });
         const t = [(Math.sin(a) * r) / h, 0, -(Math.cos(a) * r) / h];
-        b.cyl(0.075, 0.085, 0.46, '#9a6642', e[0], e[1], e[2], t, { seg: 7, sway: 0.75 });
+        made(b, MT.CLOTH, () =>
+          // one soft brown velvet head, round at both ends
+          b.add(
+            new THREE.LatheGeometry(
+              (b.far || b.constructor.lite
+                ? [
+                    [0.03, -0.24],
+                    [0.085, -0.12],
+                    [0.08, 0.13],
+                    [0.02, 0.24]
+                  ]
+                : [
+                    [0.02, -0.24],
+                    [0.078, -0.18],
+                    [0.084, 0.13],
+                    [0.06, 0.21],
+                    [0.015, 0.24]
+                  ]
+              ).map(q => new THREE.Vector2(...q)),
+              b.far || b.constructor.lite ? 5 : 6
+            ),
+            '#8a5230',
+            e,
+            t,
+            [1, 1, 1],
+            0.75
+          )
+        );
         b.beam([e[0], e[1] + 0.2, e[2]], [e[0] + 0.02, e[1] + 0.48, e[2]], 0.012, cols[0], { seg: 3, sway: 0.8 });
       });
     }
@@ -1080,12 +1122,14 @@ const marshFlowers = b => {
 const hyacinthRaft = b => {
   for (let i = 0; i < 5; i++) {
     const z = -0.92 + i * 0.46;
-    b.beam(
-      [-1.25 + b.R() * 0.15, 0.1, z],
-      [1.25 - b.R() * 0.15, 0.1, z + rr(b, -0.04, 0.04)],
-      0.22,
-      pick(b, ['#8d6c58', '#7a5c4a', '#9c7a63']),
-      { seg: 8 }
+    made(b, MT.BARK, () =>
+      b.beam(
+        [-1.25 + b.R() * 0.15, 0.1, z],
+        [1.25 - b.R() * 0.15, 0.1, z + rr(b, -0.04, 0.04)],
+        0.22,
+        pick(b, ['#8d6c58', '#7a5c4a', '#9c7a63']),
+        { seg: 8 }
+      )
     );
     ink(b, 0, () => {
       for (const s of [-1, 1])
@@ -1139,17 +1183,57 @@ const lilyBig = b => {
     [-0.55, 1.2, 0.45, 4, 0]
   ])
     padLeaf(b, x, 0.05 + b.R() * 0.07, z, r, ['#5f8a5a', '#4b8577', '#86944a', '#a59a55'][k], '#2f5247', a);
-  lotus(b, -0.35, 0.16, -0.15, 0.36, '#f6f1e2', '#e6e0cc');
-  lotus(b, 0.8, 0.16, 0.55, 0.4, '#f6f1e2', '#e6e0cc');
-  lotus(b, 0.8, 0.1, -0.5, 0.26, '#f6f1e2', '#e9e2c0', [6, 5, 3]);
+  lotus(b, -0.35, 0.16, -0.15, 0.36, '#ece2cf', '#d9c3b4');
+  lotus(b, 0.8, 0.16, 0.55, 0.4, '#ece2cf', '#d9c3b4');
+  lotus(b, 0.8, 0.1, -0.5, 0.26, '#ece2cf', '#ddd0a8', [6, 5, 3]);
   for (const [x, z, h] of [
     [-0.6, -0.9, 0.7],
     [0.75, -0.95, 0.8],
     [-1.0, 0.35, 0.5]
   ]) {
     b.beam([x, 0, z], [x, h, z], 0.025, '#6d8f4f', { seg: 4, sway: 0.2 });
-    b.add(new Tip(0.12, 0.34, 6), '#efe9c8', [x, h + 0.15, z], [0, 0, 0], [1, 1, 1], 0.2, 0.1);
-    ink(b, 0.4, () => b.add(new Tip(0.13, 0.2, 5), '#8f9a4c', [x, h + 0.02, z], [Math.PI, 0, 0], [1, 1, 1], 0.2));
+    // a bud still shut: petals wound round each other, held by green sepals
+    on(b, [x, h - 0.02, z], [0.12, x * 7, 0.08], () => {
+      const N = b.far || b.constructor.lite ? 5 : 10,
+        g = new THREE.LatheGeometry(
+          [
+            [0.02, 0],
+            [0.085, 0.06],
+            [0.1, 0.14],
+            [0.07, 0.25],
+            [0.004, 0.36]
+          ].map(q => new THREE.Vector2(...q)),
+          N
+        ),
+        a = g.attributes.position;
+      for (let i = 0; i < a.count; i++) {
+        const X = a.getX(i),
+          Y = a.getY(i),
+          Z = a.getZ(i),
+          t = Math.atan2(Z, X),
+          q = 1 + 0.13 * Math.sin(t * 3 + Y * 11);
+        a.setXYZ(i, X * q, Y, Z * q);
+      }
+      made(b, MT.PLAIN, () => b.add(g, '#efe9c8', [0, 0, 0], [0, 0, 0], [1, 1, 1], 0.2, 0.1, 0.1));
+      for (let i = 0; i < 4; i++) {
+        const t = (i / 4) * TAU,
+          C = Math.cos(t),
+          S = Math.sin(t);
+        b.strip(
+          TILE.petal,
+          [
+            [C * 0.03, 0, S * 0.03],
+            [C * 0.115, 0.08, S * 0.115],
+            [C * 0.13, 0.19, S * 0.13]
+          ],
+          [-S, 0, C],
+          0.13,
+          '#8f9a4c',
+          [C, 0.3, S],
+          { sway: 0.2 }
+        );
+      }
+    });
   }
 };
 const lilyDrift = b => {
@@ -1215,6 +1299,116 @@ const elephantEar = b => {
 };
 
 // faceted boulder with a mossy cap
+// a boulder with broad worn faces. Moss lies on it as a skin: thick on top, running out to nothing at its edge, with a fringe where it hangs over
+const rock = (b, r, c, at, s, o = {}) => {
+  const few = b.far || b.constructor.lite,
+    R = dice(r * 9, at[0] + 3, s[0] * 7, c.charCodeAt(2)),
+    cut = Array.from({ length: 12 }, (_, j) => {
+      const Y = 1 - (2 * (j + 0.5)) / 12,
+        a = j * 2.4 + R() * 1.1,
+        q = Math.sqrt(1 - Y * Y);
+      return [Math.cos(a) * q, Y, Math.sin(a) * q, 0.78 + R() * 0.24];
+    }),
+    h = R() * 50,
+    wave = (x, y, z, f) =>
+      Math.sin(x * f + h) * Math.sin(y * f * 1.1 + h * 1.7) + Math.sin(z * f * 0.9 + h * 0.6) * 0.6,
+    g = new THREE.IcosahedronGeometry(1, (o.d ?? 6) - (!few ? 0 : o.d < 5 ? 1 : b.far ? 3 : 2)),
+    a = g.attributes.position,
+    turn = R() * 6,
+    cs = Math.cos(turn),
+    sn = Math.sin(turn),
+    low = o.low ?? 0.42,
+    thick = (o.thick ?? 0.05) * Math.sqrt(r),
+    M = [],
+    out = [];
+  for (let i = 0; i < a.count; i++) {
+    const x = a.getX(i),
+      y = a.getY(i),
+      z = a.getZ(i);
+    let m = 0;
+    for (const p of cut) m += Math.exp(((x * p[0] + y * p[1] + z * p[2]) / p[3]) * 13);
+    const l = (13 / Math.log(m)) * (1 + wave(x, y, z, 4.1) * 0.022),
+      X = x * l * r * s[0],
+      H = Math.max(-0.45, y * l) * r * s[1],
+      Y = at[1] + H < 0.14 ? H - 0.4 : H, // its foot goes on underground, so a slope never shows a gap
+      Z = z * l * r * s[2],
+      P = [X * cs + Z * sn, Y, Z * cs - X * sn];
+    a.setXYZ(i, ...P);
+    M.push([P, Math.min(1, Math.max(0, (y * l - low + wave(x, y, z, 2.3) * 0.24 + wave(z, x, y, 6.7) * 0.11) / 0.3))]);
+  }
+  made(b, MT.STONE, () => b.add(g, c, at, [0, 0, 0], [1, 1, 1], 0, 0, 0.02));
+  if (!o.moss) return;
+  for (let i = 0; i < M.length; i += 3) {
+    const T = [M[i], M[i + 1], M[i + 2]];
+    if (T.some(q => q[1] > 0))
+      for (const [P, k] of T) {
+        const L = Math.hypot(...P),
+          e = 1 + (thick * (1.3 * Math.sqrt(k) - 0.3)) / L;
+        out.push(P[0] * e, P[1] * e, P[2] * e);
+      }
+  }
+  made(b, MT.MOSS, () => raw(b, out, o.moss[0], { p: at, vary: 0.08 }));
+  if (o.bare) return;
+  // little cushions of finer moss, some of them already out on the bare stone
+  for (let i = 0, n = b.far ? 0 : few ? 5 : 9; i < n; i++) {
+    const [P, k] = M[Math.floor(R() * M.length)];
+    if (k < 0.05 && P[1] < r * 0.15) continue;
+    const L = Math.hypot(...P),
+      q = r * (0.07 + R() * 0.09);
+    made(b, MT.MOSS, () =>
+      b.blob(
+        q,
+        o.moss[1],
+        at[0] + (P[0] * (L + 0.02)) / L,
+        at[1] + (P[1] * (L + 0.02)) / L,
+        at[2] + (P[2] * (L + 0.02)) / L,
+        [1.3, 0.6, 1.2],
+        {
+          rough: 0.9,
+          plain: 1,
+          d: 1
+        }
+      )
+    );
+  }
+  const top = M.filter(q => q[1] > 0.75).map(q => q[0]),
+    edge = M.filter(q => q[1] > 0.12 && q[1] < 0.5).map(q => q[0]);
+  for (let i = 0, n = few ? 5 : 9; i < n && top.length; i++) {
+    const P = top[Math.floor(R() * top.length)],
+      w = r * (0.22 + R() * 0.16);
+    b.strip(
+      TILE.grass,
+      [
+        [at[0] + P[0], at[1] + P[1] - 0.02, at[2] + P[2]],
+        [at[0] + P[0] * 1.06, at[1] + P[1] + w * 0.7, at[2] + P[2] * 1.06]
+      ],
+      [Math.cos(i * 2.4), 0, Math.sin(i * 2.4)],
+      w,
+      o.moss[i % 2],
+      [P[0], r, P[2]],
+      { sway: 0.12, vary: 0.14 }
+    );
+  }
+  for (let i = 0, n = few ? 7 : 12; i < n && edge.length; i++) {
+    const P = edge[Math.floor(R() * edge.length)],
+      L = Math.hypot(P[0], P[2]) || 1,
+      C = P[0] / L,
+      S = P[2] / L,
+      l = r * (0.28 + R() * 0.3);
+    b.strip(
+      TILE.strand,
+      [
+        [at[0] + P[0] + C * (0.05 + l * 0.22), at[1] + P[1] - l, at[2] + P[2] + S * (0.05 + l * 0.22)],
+        [at[0] + P[0] * 0.97, at[1] + P[1] + 0.05, at[2] + P[2] * 0.97]
+      ],
+      [-S, 0, C],
+      l * 0.9,
+      o.moss[i % 2],
+      [C, 0.5, S],
+      { sway: 0.1, vary: 0.14 }
+    );
+  }
+};
 const boulder =
     (r, c, o = {}) =>
     b =>
@@ -1222,56 +1416,30 @@ const boulder =
   boulder0 =
     (r, c, o = {}) =>
     b => {
-      const g = new THREE.IcosahedronGeometry(1, 3),
-        a = g.attributes.position,
-        h = b.R() * 50;
-      for (let i = 0; i < a.count; i++) {
-        const x = a.getX(i),
-          y = a.getY(i),
-          z = a.getZ(i),
-          w = (f, k) =>
-            Math.sin(x * f + h + k) * Math.sin(y * f * 1.1 + h * 1.7) + Math.sin(z * f * 0.9 + h * 0.6 - k) * 0.6,
-          q = 0.94 + w(1.7, 0) * 0.11 + w(3.9, 2) * 0.045 - Math.abs(w(2.6, 5)) * 0.07 + w(9, 1) * 0.012;
-        a.setXYZ(i, x * q, Math.max(-0.45, y * q), z * q);
-      }
-      b.add(g, c, [0, r * 0.38, 0], [0, b.R() * 6, 0], [r * 1.05, r * 0.92, r * 0.95], 0, 0, 0.02);
-      if (o.moss) {
-        const [c1, c2] = o.moss;
-        for (const [x, z, q] of [
-          [0, 0, 0.62],
-          [0.45, 0.3, 0.4],
-          [-0.42, 0.22, 0.42],
-          [0.1, -0.5, 0.38]
-        ])
-          moss(b, x * r, r * (1.2 - Math.hypot(x, z) * 0.5), z * r, r * q, r * q * 0.9, x || z ? r * 0.45 : 0, {
-            col: c1,
-            c2,
-            a: x || z ? Math.atan2(z, x) : undefined
-          });
-      }
+      rock(b, r, c, [0, r * 0.38, 0], [1.1, 0.95, 1], r < 0.5 ? { ...o, d: 4 } : o.skirt ? { ...o, d: 5 } : o);
       if (o.skirt)
-        for (let i = 0; i < 6; i++) {
-          const t = (i / 6) * TAU;
-          b.mt = MT.MOSS;
-          b.blob(r * 0.32, o.moss[i % 2], Math.cos(t) * r * 0.92, 0.05, Math.sin(t) * r * 0.85, [1.2, 0.4, 0.8], {
-            rough: 0.3
-          });
+        for (let i = 0; i < 5; i++) {
+          const t = (i / 5) * TAU + b.R() * 0.5;
+          rock(
+            b,
+            r * rr(b, 0.2, 0.32),
+            i % 2 ? c : '#8d8a70',
+            [Math.cos(t) * r * 0.98, 0.06, Math.sin(t) * r * 0.9],
+            [1.3, 0.85, 1],
+            { d: 2, bare: 1, moss: i % 2 ? null : o.moss, low: -0.2 }
+          );
         }
       if (o.pal) {
-        b.blob(r * 0.32, c, r * 0.9, r * 0.12, r * 0.6, [1.2, 0.8, 0.9], { d: 1, rough: 0.35 });
-        if (o.moss) b.blob(r * 0.22, o.moss[0], r * 0.9, r * 0.36, r * 0.6, [1.1, 0.4, 0.9], { rough: 0.5 });
+        rock(b, r * 0.34, c, [r * 0.95, r * 0.12, r * 0.6], [1.2, 0.85, 0.95], { moss: o.moss, d: 2, bare: 1 });
       }
-      tuftOf(b, r * 0.8, 0, r * 0.5, 6, 0.3);
+      tuftOf(b, r * 0.8, -0.35, r * 0.5, 6, 0.65);
       if (r > 0.6) b.post(r * 0.9, r * 1.2);
     };
 const sod = b => {
-  b.blob(0.95, '#5b4637', 0, 0.05, 0, [1.05, 0.5, 0.95], { rough: 0.5 });
-  b.blob(1.0, '#7d9040', 0, 0.42, 0, [1.05, 0.2, 0.95], { rough: 0.4 });
-  b.blob(0.7, MOSS2, 0.1, 0.52, -0.1, [1, 0.2, 1], { rough: 0.5 });
+  rock(b, 0.95, '#5b4637', [0, 0.12, 0], [1.08, 0.52, 0.98], { moss: ['#7d9040', MOSS2], low: 0.12, thick: 0.1, d: 5 });
   for (let i = 0; i < 10; i++) {
     const a = (i / 10) * TAU;
     ink(b, 0.4, () => {
-      b.add(new Tip(0.12, 0.4, 4), '#6b7d38', [Math.cos(a) * 0.95, 0.28, Math.sin(a) * 0.87], [Math.PI, 0, 0]);
       limb(
         b,
         [
@@ -1286,8 +1454,8 @@ const sod = b => {
       );
     });
   }
-  b.blob(0.13, '#8d8581', -0.35, 0.55, 0.3, [1.2, 0.7, 1], { d: 1 });
-  b.blob(0.1, '#8d8581', 0.45, 0.58, 0.1, [1.2, 0.7, 1], { d: 1 });
+  stone(b, 0.15, '#8d8581', -0.35, 0.58, 0.3, [1.2, 0.8, 1], { d: 1 });
+  stone(b, 0.12, '#8d8581', 0.45, 0.56, 0.1, [1.2, 0.8, 1], { d: 1 });
   tuftOf(b, 0.3, 0.5, -0.45, 16, 0.9, ['#86a04a', '#6b833c'], { r: 0.15 });
   tuftOf(b, -0.6, 0.45, -0.2, 11, 0.6, ['#86a04a', '#6b833c'], { r: 0.12 });
   tuftOf(b, 0.5, 0.5, 0.4, 7, 0.35);
@@ -1334,45 +1502,82 @@ const stump = (r, h, c) => b => {
       [0.19, '#b8967a']
     ].entries())
       b.cyl(r * q[0], r * q[0], 0.01, q[1], 0, h + 0.012 + k * 0.003, 0, [0, 0, 0], { seg: 26, vary: 0.02 });
-    for (let i = 0; i < 5; i++) {
-      const a = b.R() * TAU,
-        l = r * rr(b, 0.35, 0.8);
-      b.beam(
-        [Math.cos(a) * r * 0.1, h + 0.036, Math.sin(a) * r * 0.1],
-        [Math.cos(a) * l, h + 0.036, Math.sin(a) * l],
-        0.012,
-        '#5a4333',
-        { flat: 1 }
-      );
-    }
+    // dried open from the edge towards the heart
+    on(b, [0, h + 0.03, 0], [-R90, 0, 0], () => {
+      for (let i = 0, n = b.far || b.constructor.lite ? 3 : 5; i < n; i++) {
+        const a = b.R() * TAU,
+          l = r * rr(b, 0.35, 0.8);
+        crack(b, Math.cos(a) * r * 0.93, Math.sin(a) * r * 0.93, l, a + Math.PI, 0.004, {
+          lip: '#9c7b5c',
+          col: '#4a3526'
+        });
+      }
+    });
   });
   b.post(r * 1.2, h);
 };
 const rootStump = b => {
   const T = '#5f463b';
-  for (const [x, z, y, r] of [
-    [0, 0, 2.7, 0.3],
-    [0.22, 0.1, 2.0, 0.28],
-    [-0.24, 0.05, 1.8, 0.28],
-    [0.02, -0.24, 2.2, 0.26],
-    [0.1, 0.25, 1.5, 0.25]
-  ])
-    limb(
-      b,
-      [
-        [x * 1.6, 0.2, z * 1.6],
-        [x, 1.1, z],
-        [x * 0.8, y, z * 0.8]
-      ],
-      r,
-      0.05,
-      T,
-      6
-    );
-  b.cyl(0.4, 0.7, 0.9, T, 0, 0.5, 0, [0, 0, 0], { seg: 9 });
+  // what is left of the trunk: a shell torn along the grain. Steep straight splinters, bark outside, pale wood inside
+  const mix = (a, c, t) => a + (c - a) * t,
+    N = 24,
+    H = [
+      2.7, 2.35, 1.5, 1.72, 1.12, 1.3, 2.0, 1.85, 1.2, 1.05, 1.42, 1.1, 1.62, 2.2, 1.95, 1.34, 1.06, 1.25, 1.8, 1.5
+    ].concat([1.08, 1.66, 1.3, 2.05]),
+    wall = (i, y, q) => {
+      const a = ((i + 0.16 * Math.sin(i * 7.3)) / N) * TAU,
+        r =
+          (0.6 - 0.17 * Math.min(1, Math.max(0, (y - 0.4) / 0.85)) - Math.max(0, y - 1.25) * 0.1) *
+            (1 + 0.1 * Math.sin(i * 2.7)) -
+          q;
+      return [Math.cos(a) * r, y, Math.sin(a) * r];
+    },
+    bark = [],
+    wood = [];
+  for (let i = 0; i < N; i++) {
+    const h = H[i],
+      g = H[(i + 1) % N],
+      up = (f, t) =>
+        [
+          [0.35, 0.35],
+          [1, 1],
+          [mix(1, h, 0.55), mix(1, g, 0.55)],
+          [h, g]
+        ][t][f];
+    for (let t = 0; t < 3; t++) {
+      const thin = [0.14, 0.13, 0.09, 0.025],
+        P = (f, k, inside) => wall(i + f, up(f, k), inside ? thin[k] : 0);
+      bark.push(...P(0, t), ...P(0, t + 1), ...P(1, t + 1), ...P(0, t), ...P(1, t + 1), ...P(1, t));
+      if (t)
+        wood.push(...P(0, t, 1), ...P(1, t + 1, 1), ...P(0, t + 1, 1), ...P(0, t, 1), ...P(1, t, 1), ...P(1, t + 1, 1));
+    }
+    const A = wall(i, h, 0),
+      B = wall(i + 1, g, 0),
+      C = wall(i + 1, g, 0.025),
+      D = wall(i, h, 0.025);
+    wood.push(...A, ...D, ...C, ...A, ...C, ...B);
+  }
+  made(b, MT.BARK, () => raw(b, bark, T, { vary: 0.1 }));
+  made(b, MT.WOOD, () => raw(b, wood, '#a87d55', { vary: 0.16 }));
+  made(b, MT.BARK, () => b.cyl(0.36, 0.72, 1.15, T, 0, 0.38, 0, [0, 0, 0], { seg: 9 }));
+  // where it broke off: pale splinters between the standing pieces
+  made(b, MT.WOOD, () => {
+    for (let i = 0, n = b.far || b.constructor.lite ? 4 : 7; i < n; i++) {
+      const a = i * 2.4,
+        h = rr(b, 0.5, 1.15),
+        r = 0.1 + (i % 3) * 0.07;
+      b.add(
+        new Tip(0.085, h, 4),
+        i % 2 ? '#b98f62' : '#9c7149',
+        [Math.cos(a) * r, 1.05 + h / 2, Math.sin(a) * r],
+        [Math.sin(a) * 0.14, a, -Math.cos(a) * 0.14],
+        [1, 1, 0.5]
+      );
+    }
+  });
   b.post(0.65, 1.8);
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * TAU,
+  for (let i = 0; i < 15; i++) {
+    const a = (i / 15) * TAU,
       l = rr(b, 1.5, 2.4),
       c = Math.cos(a),
       s = Math.sin(a),
@@ -1484,7 +1689,7 @@ const logFloat = b => {
 };
 const knees = b => {
   const T = '#6d5347';
-  b.blob(1.2, '#75604f', 0, -0.02, 0, [1.05, 0.12, 0.9], { rough: 0.4 });
+  made(b, MT.MOSS, () => b.blob(1.2, '#5a5232', 0, -0.04, 0, [1.05, 0.13, 0.9], { rough: 0.9 }));
   for (const [x, z, h, r] of [
     [0, -0.2, 2.1, 0.27],
     [0.62, 0.1, 1.7, 0.22],
@@ -1498,23 +1703,38 @@ const knees = b => {
     [0.75, 0.6, 0.5, 0.15],
     [-0.3, -0.75, 0.55, 0.16]
   ]) {
-    const n = 5;
-    for (let i = 0; i < n; i++) {
-      const t = i / n,
-        q = r * (1.6 - t * 1.3) * (i % 2 ? 0.92 : 1.1);
-      b.cyl(
-        q * 0.78,
-        q,
-        (h / n) * 1.15,
-        T,
-        x + Math.sin(i * 2 + x * 5) * 0.03,
-        h * (t + 0.5 / n) - 0.05,
-        z + Math.cos(i * 2 + z * 5) * 0.03,
-        [0, i, 0],
-        { seg: 7, vary: 0.13 }
-      );
+    // one grown shape: wide folds at the foot, closing to a rounded, polished head, never quite upright
+    const few = b.far || b.constructor.lite,
+      N = few ? 9 : 15,
+      H = few ? 6 : 10,
+      g = new THREE.LatheGeometry(
+        Array.from({ length: H + 1 }, (_, i) => {
+          const t = i / H,
+            e = 1 - (1 - t) ** 1.35;
+          return new THREE.Vector2(
+            r * (0.62 + 1.15 * (1 - e) ** 2.6) * Math.sqrt(Math.max(0, 1 - Math.max(0, (e - 0.72) / 0.28) ** 2)) +
+              0.002,
+            e * h - 0.08
+          );
+        }),
+        N
+      ),
+      a = g.attributes.position,
+      q = x * 5 + z * 9,
+      f = 3 + (Math.round(h * 10) % 3);
+    for (let i = 0; i < a.count; i++) {
+      const X = a.getX(i),
+        Y = a.getY(i),
+        Z = a.getZ(i),
+        t = Y / h,
+        w = Math.atan2(Z, X),
+        k =
+          1 +
+          (0.3 * Math.cos(w * f + q + t * 1.6) + 0.1 * Math.cos(w * (f + 2) - q)) * Math.max(0, 1 - t * 1.15) +
+          0.08 * Math.sin(t * 13 + q) * (1 - t);
+      a.setXYZ(i, X * k + Math.sin(q + t * 2.6) * 0.11 * t * h, Y, Z * k + Math.cos(q * 1.7 + t * 2.2) * 0.11 * t * h);
     }
-    b.blob(r * 0.3, '#8a6c5c', x, h, z, [1, 1.1, 1], { d: 1, rough: 0.15 });
+    made(b, MT.BARK, () => b.add(g, T, [x, 0, z], [0, 0, 0], [1, 1, 1], 0, 0, 0.13));
   }
 };
 
@@ -1602,15 +1822,15 @@ export const PLANTS = {
   'reeds-short': blades(40, 1.5, ['#87914e', '#6d7a40'], 3, { r: 0.75, lean: 0.45 }),
   'fern-a': b => {
     frondFern(b, 0, 0.05, 0, 12, 1.6, '#7a994c', '#5f8040', { up: 1.35 });
-    b.blob(0.35, '#7a6350', 0, 0.02, 0, [1.4, 0.25, 1.2]);
+    made(b, MT.MOSS, () => b.blob(0.35, '#5c5a33', 0, 0, 0, [1.25, 0.3, 1.1], { rough: 0.9 }));
   },
   'fern-b': b => {
     frondFern(b, 0, 0.05, 0, 13, 1.3, '#6b8a45', '#527239', { up: 1.15 });
-    b.blob(0.35, '#7a6350', 0, 0.02, 0, [1.4, 0.22, 1.2]);
+    made(b, MT.MOSS, () => b.blob(0.35, '#5c5a33', 0, 0, 0, [1.25, 0.3, 1.1], { rough: 0.9 }));
   },
   'e-fern': b => {
     frondFern(b, 0, 0.1, 0, 14, 1.5, '#6f8f58', '#54744a', { up: 0.95 });
-    b.blob(0.25, '#26251d', 0, 0.12, 0, [1, 0.7, 1]);
+    made(b, MT.MOSS, () => b.blob(0.25, '#42482a', 0, 0.06, 0, [1.25, 0.7, 1.15], { rough: 0.9 }));
   },
   'e-fern-a': b => {
     frondFern(b, 0, 0.05, 0, 9, 1.95, '#7d8c55', '#657545', { up: 1.35, seg: 10 });
@@ -1629,7 +1849,7 @@ export const PLANTS = {
   'rock-moss-b': boulder(0.88, '#c4bcab', { moss: ['#8a9443', '#a3aa56'], skirt: 1 }),
   rocks: b => {
     boulder(0.38, '#a39c9c')(b);
-    b.blob(0.14, '#a39c9c', 0.5, 0.06, 0.25, [1.2, 0.7, 1], { d: 1 });
+    stone(b, 0.15, '#a39c9c', 0.5, 0.06, 0.25, [1.2, 0.75, 1]);
   },
   'mud-clump': sod,
   stump: stump(0.5, 0.85, '#7a5a48'),

@@ -45,16 +45,16 @@ const Q = 1.65,
   C = (b, f) => made(b, MT.CLOTH, f),
   N = (b, f) => made(b, MT.PLAIN, f),
   GL = (b, f) => made(b, 1.1, f);
-const ell = (x, y, rx, ry, n, a0 = 0, a1 = TAU) =>
+export const ell = (x, y, rx, ry, n, a0 = 0, a1 = TAU) =>
   Array.from({ length: n }, (_, i) => {
     const a = a0 + ((a1 - a0) * i) / (a1 - a0 < TAU ? n - 1 : n);
     return [x + Math.cos(a) * rx, y + Math.sin(a) * ry];
   });
 // flat letters far off, cut ones near
-const say = (b, t, x, y, h, long, r, col, z, o = {}) =>
+export const say = (b, t, x, y, h, long, r, col, z, o = {}) =>
   carve(b, t, x, y, h, long, r, col, z, { flat: few(b, 0, 1, 1), thick: 0.02, ...o });
 // a name on two or three boards that never were the same length
-const sign = (b, t, x, y, w, h, cols, col, o = {}) => {
+export const sign = (b, t, x, y, w, h, cols, col, o = {}) => {
   const n = o.n || 2;
   W(b, () => {
     for (let i = 0; i < n; i++)
