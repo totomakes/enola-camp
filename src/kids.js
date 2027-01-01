@@ -372,9 +372,10 @@ export const blot = () => {
 // every kid came with a mask of its own, loose in front of a whole head. This finds its pieces, so it can come off when another one goes on
 const CHIN = { cat: 2.5, fox: 2.5, gas: 2.35 };
 function unmask(g, id) {
+  let full = g.index ? g.index.array : Uint32Array.from({ length: g.attributes.position.count }, (_, i) => i),
+    bare = [];
   const p = g.attributes.position,
     n = p.count,
-    full = g.index ? g.index.array : Uint32Array.from({ length: n }, (_, i) => i),
     up = Int32Array.from({ length: n }, (_, i) => i),
     top = i => {
       while (up[i] !== i) i = up[i] = up[up[i]];
@@ -403,11 +404,25 @@ function unmask(g, id) {
     box.set(r, b);
   }
   const off = i => {
-      const b = box.get(top(i));
-      return b[0] > CHIN[id] && b[1] < 0.95 && b[2] > 0;
-    },
-    bare = [];
+    const b = box.get(top(i));
+    return b[0] > CHIN[id] && b[1] < 0.95 && b[2] > 0;
+  };
   for (let t = 0; t < full.length; t += 3) if (!off(full[t])) bare.push(full[t], full[t + 1], full[t + 2]);
+  // the gas mask kid has a whole body inside its clothes. Its hips came through the trousers on the run, so the part nobody can see is left out
+  if (id === 'gas') {
+    const under = i => {
+        const b = box.get(top(i));
+        return b[0] < 0.1 && b[1] > 1.5 && p.getY(i) < 1.45;
+      },
+      shown = I => {
+        const r = [];
+        for (let t = 0; t < I.length; t += 3)
+          if (!(under(I[t]) && under(I[t + 1]) && under(I[t + 2]))) r.push(I[t], I[t + 1], I[t + 2]);
+        return r;
+      };
+    full = shown(full);
+    bare = shown(bare);
+  }
   const A = new THREE.BufferAttribute(n > 65535 ? new Uint32Array(full) : new Uint16Array(full), 1),
     B = new THREE.BufferAttribute(n > 65535 ? new Uint32Array(bare) : new Uint16Array(bare), 1);
   g.setIndex(A);
