@@ -7,6 +7,7 @@ import { limb } from './plants.js';
 import { raw, rope as ropeOn } from './kit.js';
 import { makeClimb, WOOD } from './climb.js';
 import { word } from './yard.js';
+import { at as here, board, cushion, floor, pillow, rim, spring } from './trim.js';
 import { TREE, LANE, meadow } from './treemap.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z),
   cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
@@ -1019,8 +1020,18 @@ export async function makeTreehouse(X) {
       const d = 150 + i * 10,
         p = pol(d, 4.35, 0),
         p2 = pol(d, 4.95, 0);
-      soft('#8e2f3f', 0.9, 0.5, 0.86, p[0], Y.one + 0.35, p[2], -d * D);
-      soft(i % 2 ? '#a23a49' : '#96333f', 0.32, 1.25, 0.84, p2[0], Y.one + 0.75, p2[2], -d * D);
+      // a base, a stuffed seat on it, and a fat back cushion leaning on the wall
+      soft('#7a2836', 0.86, 0.26, 0.84, p[0], Y.one + 0.22, p[2], -d * D);
+      soft('#7a2836', 0.2, 1.1, 0.84, p2[0], Y.one + 0.72, p2[2], -d * D);
+      here(b, p[0], Y.one + 0.46, p[2], -d * D, () =>
+        pillow(b, 0.92, 0.3, 0.87, i % 2 ? '#a23a49' : '#96333f', '#e3b48a', { button: 0 })
+      );
+      here(b, p2[0] - Math.cos(d * D) * 0.12, Y.one + 0.92, p2[2] - Math.sin(d * D) * 0.12, -d * D, () => {
+        const g = b.m;
+        b.m = g.clone().multiply(new THREE.Matrix4().makeRotationZ(Math.PI / 2 - 0.1));
+        pillow(b, 0.74, 0.34, 0.85, i % 2 ? '#96333f' : '#a23a49', '#e3b48a');
+        b.m = g;
+      });
     }
     b.mt = 2;
     b.cyl(0.95, 0.9, 0.1, '#a5683a', -1.9, Y.one + 0.55, 2.4, [0, 0, 0], { seg: 36 });
@@ -1045,6 +1056,24 @@ export async function makeTreehouse(X) {
     b.mt = 1;
     b.box(0.55, 0.75, 0.8, '#d9cfa8', 3.9, Y.one + 1.27, -2.6, [0, 0.6, 0]);
     b.box(0.03, 0.52, 0.6, '#6fe0c0', 3.67, Y.one + 1.3, -2.44, [0, 0.6, 0], { glow: 1, vary: 0 });
+    here(b, 3.9, Y.one, -2.6, 0.6, () => {
+      // the set: a frame round the glass, two dials, ears, and the cupboard it stands on
+      b.mt = 2;
+      for (const e of [-1, 1]) {
+        b.box(0.06, 0.07, 0.72, '#8a5f38', -0.29, 1.3 + e * 0.29, 0.03);
+        b.box(0.06, 0.58, 0.06, '#8a5f38', -0.29, 1.3, 0.03 + e * 0.33);
+        b.box(0.04, 0.74, 0.48, '#7d5c3f', -0.265, 0.46, e * 0.26);
+        for (const x of [-0.2, 0.2]) b.cyl(0.035, 0.025, 0.14, '#4a3524', x, 0.02, e * 0.48, [0, 0, 0], { seg: 10 });
+      }
+      b.box(0.58, 0.05, 1.18, '#7d5c3f', 0, 0.91, 0);
+      b.mt = 4;
+      for (const e of [-0.06, 0.06]) b.blob(0.03, '#c9a33a', -0.3, 0.5, e, [1, 1, 1], { vary: 0 });
+      for (const e of [-1, 1]) {
+        b.beam([0.05, 1.64, e * 0.04], [0.1, 2.15, e * 0.34], 0.01, '#a9abb3', { seg: 6 });
+        b.blob(0.025, '#a9abb3', 0.1, 2.16, e * 0.345, [1, 1, 1], { vary: 0 });
+      }
+      b.cyl(0.07, 0.1, 0.05, '#3a3632', 0.05, 1.66, 0, [0, 0, 0], { seg: 16 });
+    });
     b.mt = 5;
     for (const [d, c] of [
       [55, '#7a5ab0'],
@@ -1518,21 +1547,7 @@ export async function makeTreehouse(X) {
   ];
   const skin = (b, s, [x, y, z]) => {
     const plk = (hx, hz, n, c = WOOD, a = s.dir || 0) => {
-      b.mt = 2;
-      for (let i = 0; i < n; i++) {
-        const u = (((i + 0.5) / n) * 2 - 1) * hx;
-        b.box(
-          (hx * 2) / n - 0.02,
-          0.1,
-          hz * 2,
-          c[(i * 3 + s.i) % c.length],
-          x + Math.cos(a) * u,
-          y - 0.05,
-          z - Math.sin(a) * u,
-          [0, a, 0],
-          { vary: 0.05 }
-        );
-      }
+      here(b, x, y, z, a, () => floor(b, hx, hz, c, { n, i: s.i, h: 0.1, loose: 0.015, bear: n > 3 ? 0.7 : 0 }));
     };
     if (s.k === 'room' || s.boat) {
       if (s.boat) {
@@ -1550,23 +1565,9 @@ export async function makeTreehouse(X) {
       const a = s.nail !== undefined ? s.nail : null;
       if (a !== null) {
         const r = -a * D;
-        b.mt = 2;
-        for (let i = 0; i < 2; i++)
-          b.box(
-            0.48,
-            0.12,
-            1.55,
-            ['#d98a3a', '#c97a30'][i],
-            x + Math.cos(a * D) * (i - 0.5) * 0.5,
-            y - 0.06,
-            z + Math.sin(a * D) * (i - 0.5) * 0.5,
-            [0, r, 0]
-          );
-        b.mt = 4;
-        for (const e of [-0.5, 0.5])
-          b.cyl(0.045, 0.045, 0.03, '#4a4f58', x - Math.sin(a * D) * e, y + 0.01, z + Math.cos(a * D) * e, [0, 0, 0], {
-            seg: 10
-          });
+        here(b, x, y, z, r, () =>
+          floor(b, 0.49, 0.78, ['#d98a3a', '#c97a30'], { n: 2, h: 0.12, bear: 0, loose: 0.05 })
+        );
         b.mt = 2;
         for (const e of [-0.45, 0.45])
           b.beam(
@@ -1581,13 +1582,9 @@ export async function makeTreehouse(X) {
             { seg: 8 }
           );
       } else {
-        b.mt = 2;
-        b.box(0.84, 0.14, 1.9, s.i % 2 ? '#d98a3a' : '#c97a30', x, y - 0.07, z, [0, s.dir, 0]);
-        b.mt = 4;
-        for (const e of [-0.7, 0.7])
-          b.cyl(0.05, 0.05, 0.03, '#4a4f58', x + Math.sin(s.dir) * e, y + 0.01, z + Math.cos(s.dir) * e, [0, 0, 0], {
-            seg: 10
-          });
+        here(b, x, y, z, s.dir + Math.PI / 2, () =>
+          board(b, 1.9, 0.84, 0.14, s.i % 2 ? '#d98a3a' : '#c97a30', { split: 0.85, in: 0.25 })
+        );
       }
       return;
     }
@@ -1655,14 +1652,10 @@ export async function makeTreehouse(X) {
       return;
     }
     if (s.couch) {
-      b.mt = 5;
-      b.blob(0.95, '#b54555', x, y - 0.22, z, [1, 0.26, 1], { rough: 0.05, vary: 0.03 });
-      b.mt = 4;
+      here(b, x, y, z, 0, () => cushion(b, 0.95, '#b54555', '#f0c9a0'));
       for (let i = 0; i < 4; i++) {
         const a = i * 1.57 + 0.8;
-        b.cyl(0.13, 0.13, 0.32, '#8d8f96', x + Math.cos(a) * 0.5, y - 0.42, z + Math.sin(a) * 0.5, [0, 0, 0], {
-          seg: 12
-        });
+        spring(b, x + Math.cos(a) * 0.5, y - 0.68, y - 0.42, z + Math.sin(a) * 0.5, 0.11, 4, '#a9abb3');
       }
       return;
     }
@@ -1695,11 +1688,24 @@ export async function makeTreehouse(X) {
       }
       b.mt = 4;
       b.add(new Ring(0.1, 0.03, 8, 16), '#6a6f79', [x, y + 2.6, z]);
+      here(b, x, y, z, 0, () => {
+        rim(b, 0.97, 0.1, 0.035, s.basket ? '#6f4a2c' : '#c06f26', 0);
+        b.mt = 5;
+        for (let i = 0; i < 3; i++) {
+          const a = i * 2.094 + 0.5;
+          b.add(new Ring(0.075, 0.03, 7, 14), '#cbb48a', [Math.cos(a) * 0.97, 0.1, Math.sin(a) * 0.97], [0, -a, 0]);
+          b.blob(0.05, '#cbb48a', Math.cos(a) * 0.93, 0.2, Math.sin(a) * 0.93, [1, 1.3, 1]);
+        }
+      });
       return;
     }
     if (s.k === 'lamp') {
       b.mt = 4;
       b.cyl(0.85, 0.78, 0.1, '#c9a33a', x, y - 0.05, z, [0, 0, 0], { seg: 34 });
+      here(b, x, y, z, 0, () => {
+        rim(b, 0.85, -0.03, 0.03, '#b08a2c', 12, '#8d7a3a');
+        rim(b, 0.52, -0.005, 0.014, '#a9842a');
+      });
       b.mt = 1;
       b.blob(0.42, '#ffcf7a', x, y - 0.35, z, [1, 0.8, 1], { glow: 1, vary: 0, rough: 0.05 });
       b.mt = 4;
@@ -1730,19 +1736,34 @@ export async function makeTreehouse(X) {
       return;
     }
     if (s.plates) {
+      // dinner plates, lip and well and foot, not one of them stacked straight
       b.mt = 7;
-      for (let i = 0; i < 8; i++)
-        b.cyl(
-          0.8 - (i % 3) * 0.03,
-          0.55,
-          0.07,
-          ['#f3ead6', '#8fc0c9', '#f0b7a6'][i % 3],
-          x + Math.sin(i * 2) * 0.03,
-          y - 0.035 - i * 0.085,
-          z + Math.cos(i * 3) * 0.03,
-          [0, 0, 0],
-          { seg: 32 }
+      for (let i = 0; i < 8; i++) {
+        const q = 0.8 - (i % 3) * 0.03,
+          c = ['#f3ead6', '#8fc0c9', '#f0b7a6'][i % 3],
+          X = x + Math.sin(i * 2) * 0.03,
+          Z = z + Math.cos(i * 3) * 0.03,
+          Y = y - i * 0.085;
+        b.add(
+          new Turned(
+            [
+              [0, -0.025],
+              [q * 0.56, -0.025],
+              [q * 0.64, -0.018],
+              [q * 0.97, -0.002],
+              [q, -0.01],
+              [q * 0.98, -0.026],
+              [q * 0.62, -0.062],
+              [q * 0.5, -0.084],
+              [0, -0.08]
+            ].map(p => new THREE.Vector2(...p)),
+            small ? 28 : 44
+          ),
+          c,
+          [X, Y, Z]
         );
+        b.add(new Ring(q * 0.985, 0.012, 6, 44), i % 3 ? '#fff6e6' : '#c8594a', [X, Y - 0.014, Z], [Math.PI / 2, 0, 0]);
+      }
       return;
     }
     if (s.bridge) {

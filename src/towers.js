@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { Ring } from './look.js';
 import { plate } from './kit.js';
 import { makeClimb, WOOD } from './climb.js';
+import { at, board, floor, lash, nail, rim, spring, tile } from './trim.js';
 export const CLOCK = { x: -15, z: 133 },
   ROAD = { x: -2.5, z: 94 };
 const TAU = Math.PI * 2,
@@ -17,22 +18,7 @@ const TAU = Math.PI * 2,
     t = Math.max(0, Math.min(1, t));
     return t * t * (3 - 2 * t);
   };
-const deckOf = (b, x, y, z, hx, hz) => {
-  b.mt = 2;
-  const n = Math.max(3, Math.round((hx * 2) / 0.42));
-  for (let i = 0; i < n; i++)
-    b.box(
-      (hx * 2) / n - 0.025,
-      0.09,
-      hz * 2,
-      WOOD[(i * 3 + (i >> 2)) % 4],
-      x - hx + ((i + 0.5) * hx * 2) / n,
-      y - 0.045,
-      z,
-      [0, 0, ((i % 2) - 0.5) * 0.008]
-    );
-  for (const e of [-0.7, 0.7]) b.box(hx * 2, 0.12, 0.12, '#5f4029', x, y - 0.15, z + e * hz);
-};
+const deckOf = (b, x, y, z, hx, hz) => at(b, x, y, z, 0, () => floor(b, hx, hz, WOOD));
 const disc = (b, R, a0 = 0, arc = TAU) => {
   const n = Math.round((arc / TAU) * 16),
     P = [];
@@ -430,13 +416,7 @@ function roadLook(b, gyAt, RS, RT, RH) {
 }
 const panel = (b, s) => {
   const [c, c2] = s.p ? BLUEP : REDP;
-  b.mt = 7;
-  b.box(2.06, 0.1, 2.06, c, 0, -0.05, 0, [0, 0, 0], { glow: 0.22, vary: 0.03 });
-  b.mt = 1;
-  if (s.p) b.add(new Ring(0.5, 0.07, 8, 40), c2, [0, 0.004, 0], [Math.PI / 2, 0, 0], [1, 1, 0.4], 0, 0.9, 0);
-  else
-    for (const a of [Math.PI / 4, -Math.PI / 4])
-      b.box(1.25, 0.02, 0.16, c2, 0, 0.006, 0, [0, a, 0], { glow: 0.9, vary: 0 });
+  tile(b, 1.03, 1.03, c, c2, s.p ? 'o' : 'x');
 };
 
 export function makeTowers(X, M) {
@@ -492,6 +472,8 @@ export function makeTowers(X, M) {
         for (const e of [-1, 1]) {
           b.cyl(0.18, 0.18, s.hz * 2 - 0.1, IRON, e * s.hx, -0.2, 0, [Math.PI / 2, 0, 0], { seg: 20 });
           b.box(s.hx * 2 + 0.3, 0.2, 0.09, '#c28a2c', 0, -0.18, e * s.hz);
+          for (const q of [-1, 1])
+            b.cyl(0.11, 0.11, 0.14, BRASS2, q * s.hx, -0.2, e * (s.hz + 0.01), [Math.PI / 2, 0, 0], { seg: 18 });
         }
         for (let i = 0; i < Math.round(s.hx * 2); i++)
           for (const e of [-1, 1])
@@ -532,17 +514,29 @@ export function makeTowers(X, M) {
         return;
       }
       if (s.k === 'beam') {
-        b.mt = 2;
-        b.box(s.hx * 2, 0.22, s.hz * 2, '#7d5533', 0, -0.11, 0, [0, 0, 0], { vary: 0.05 });
-        b.mt = 4;
-        for (let i = -3; i <= 3; i++) b.box(0.14, 0.25, s.hz * 2 + 0.05, IRON, i * 1.1, -0.11, 0);
+        at(b, 0, 0, 0, 0, () => board(b, s.hx * 2, s.hz * 2, 0.22, '#7d5533', { nails: 0, split: 1 }));
+        // iron straps with the bolts through, and rope where somebody did not trust the iron
+        for (let i = -3; i <= 3; i += 2) {
+          b.mt = 4;
+          b.box(0.14, 0.25, s.hz * 2 + 0.05, IRON, i * 1.1, -0.118, 0);
+          for (const e of [-0.6, 0.6]) nail(b, i * 1.1, e * s.hz, 0.035, '#8d8778', 0.008);
+        }
+        for (const i of [-1.9, 2.1]) lash(b, i, 0, 0, s.hz * 2, 0.22, 5);
         return;
       }
       if (s.k === 'drawer') {
+        // a real drawer, upside down: boards for a bottom, red paint on the front, two brass cups to pull it by
+        floor(b, 0.85, 1.03, ['#a8503a', '#b55a42', '#9a4633'], { n: 4, h: 0.07, bear: 0 });
         b.mt = 2;
-        b.box(1.7, 0.36, 2.1, '#a8503a', 0, -0.18, 0, [0, 0, 0], { vary: 0.05 });
+        for (const e of [-1, 1]) b.box(0.07, 0.3, 1.98, '#8c4230', e * 0.8, -0.215, 0.02);
+        b.box(1.66, 0.3, 0.07, '#8c4230', 0, -0.215, 0.98);
+        b.box(1.7, 0.34, 0.09, '#b9553d', 0, -0.2, -1.0);
+        b.box(1.36, 0.2, 0.03, '#8c3a2a', 0, -0.2, -1.05);
         b.mt = 4;
-        for (const e of [-1, 1]) b.box(1.76, 0.07, 0.1, BRASS, 0, e > 0 ? -0.03 : -0.33, -1.05);
+        for (const e of [-0.42, 0.42]) {
+          b.box(0.3, 0.09, 0.02, BRASS2, e, -0.17, -1.07);
+          b.add(new Ring(0.085, 0.018, 7, 16, Math.PI), BRASS, [e, -0.19, -1.085], [0.5, 0, Math.PI]);
+        }
         b.beam([0, -0.18, 1], [0, -0.18, 3.6], 0.13, IRON, { seg: 12 });
         return;
       }
@@ -550,7 +544,13 @@ export function makeTowers(X, M) {
       b.mt = 4;
       if (s.k === 'piston') {
         b.cyl(0.24, 0.24, 2.6, '#a8a294', 0, -1.45, 0, [0, 0, 0], { seg: 20 });
-        b.cyl(0.5, 0.3, 0.16, IRON, 0, -0.24, 0, [0, 0, 0], { seg: 22 });
+        b.cyl(0.5, 0.3, 0.16, IRON, 0, -0.27, 0, [0, 0, 0], { seg: 22 });
+        for (let i = 0; i < 6; i++)
+          b.cyl(0.035, 0.035, 0.05, BRASS, Math.cos(i * 1.047) * 0.4, -0.2, Math.sin(i * 1.047) * 0.4, [0, 0, 0], {
+            seg: 6
+          });
+        for (const y of [-0.52, -1.5, -2.5]) b.cyl(0.285, 0.285, 0.1, BRASS2, 0, y, 0, [0, 0, 0], { seg: 22 });
+        spring(b, 0, -1.42, -0.6, 0, 0.36, 5, '#8d8778', 0.032);
       } else {
         for (const e of [-1, 1]) {
           b.beam([e * 0.8, -0.05, 1.15], [0, 0.95, 1.35], 0.035, IRON);

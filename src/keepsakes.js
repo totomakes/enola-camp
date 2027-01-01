@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import K from './keepsakes.json';
 import { Build, S } from './models.js';
 import { U, NL, wx } from './world.js';
+import { Ring } from './look.js';
+import { at, board, floor } from './trim.js';
 const POSTER = ['When you allow yourself to wander, You eventually start making your way to find yourself.'],
   PAGE = [
     'One of the many pages found and collected by kidz. Every page contains 2 ink illustrations.',
@@ -206,35 +208,94 @@ export function makeKeepsakes(scene, W, aniso) {
     let lift = 0;
     if (stand === 'post') {
       lift = 0.95;
-      for (const s of [-1, 1])
-        b.cyl(
-          0.08,
+      // two poles cut in the woods, boards nailed across, a shelf, and rope where they cross
+      b.mt = 2;
+      for (const s of [-1, 1]) {
+        const X = s * (w / 2 + 0.12),
+          Z = -dz / 2 - 0.1,
+          top = 1.3 + hh + 0.15;
+        b.tube(
+          [0, 0.3, 0.62, 1].map((u, k) => [
+            X + s * 0.05 * (1 - u) + [0, 0.02, -0.025, 0.01][k],
+            -0.85 + u * (top + 0.85),
+            Z + [0, -0.015, 0.02, 0][k]
+          ]),
           0.1,
-          1.3 + hh + 1,
-          '#6f5a50',
-          s * (w / 2 + 0.12),
-          (1.3 + hh) / 2 - 0.35,
-          -dz / 2 - 0.1,
-          [0, 0, s * 0.02],
-          { seg: 6 }
+          0.075,
+          '#6f5a50'
         );
-      b.box(w + 0.5, 0.12, 0.3, '#8d7566', 0, 0.88, 0);
-      b.box(w + 0.55, 0.14, 0.16, '#8d7566', 0, 1.12 + hh, -dz / 2 - 0.08);
+        b.cyl(0.064, 0.07, 0.03, '#b89c80', X + 0.01, top + 0.005, Z, [0, 0, 0], { seg: 12 });
+        for (const y of [0.88, 1.12 + hh]) {
+          b.mt = 5;
+          for (let n = 0; n < 4; n++)
+            b.add(
+              new Ring(0.108, 0.02, 6, 16),
+              n % 2 ? '#b89f74' : '#cbb48a',
+              [X + 0.01, y + (n - 1.5) * 0.036, Z],
+              [Math.PI / 2 + (n % 2 ? 0.12 : -0.08), 0, 0]
+            );
+          b.mt = 2;
+        }
+      }
+      at(b, 0, 0.94, 0, 0, () => board(b, w + 0.5, 0.3, 0.1, '#8d7566', { split: 1 }));
+      at(b, 0, 1.12 + hh, -dz / 2 - 0.01, 0, () => board(b, w + 0.6, 0.15, 0.12, '#8d7566', { split: 1 }), Math.PI / 2);
       for (let j = 0; j < 4; j++)
-        b.box(
-          w + 0.16,
-          (hh / 4) * 0.94,
-          0.06,
-          j % 2 ? '#6f5a50' : '#7d675a',
+        at(
+          b,
           0,
           0.98 + (hh * (j + 0.5)) / 4,
-          -dz / 2 - 0.07
+          -dz / 2 - 0.035,
+          0,
+          () => board(b, w + 0.2, (hh / 4) * 0.95, 0.05, j % 2 ? '#6f5a50' : '#7d675a'),
+          Math.PI / 2
         );
     }
     if (stand === 'box') {
       lift = 0.8;
-      b.box(w * 0.8 + 0.4, 0.7, dz * 0.8 + 0.4, '#8d7566', 0, 0.35, 0);
-      for (const y of [0.06, 0.72]) b.box(w * 0.8 + 0.5, 0.13, dz * 0.8 + 0.5, '#6f5a50', 0, y, 0);
+      // a packing crate: slats with the dark showing between them, corner posts, a board nailed slantwise, rope to carry it by
+      const X = w * 0.4 + 0.2,
+        Z = dz * 0.4 + 0.2;
+      b.mt = 2;
+      b.box(X * 2 - 0.1, 0.68, Z * 2 - 0.1, '#3d3029', 0, 0.35, 0);
+      at(b, 0, 0.785, 0, 0, () =>
+        floor(b, X + 0.05, Z + 0.05, ['#8d7566', '#7d675a', '#9a8170'], { bear: 0, h: 0.07 })
+      );
+      for (const [len, out, a] of [
+        [X * 2, Z, 0],
+        [X * 2, Z, Math.PI],
+        [Z * 2, X, Math.PI / 2],
+        [Z * 2, X, -Math.PI / 2]
+      ])
+        at(b, 0, 0, 0, a, () => {
+          for (let j = 0; j < 3; j++)
+            at(
+              b,
+              0,
+              0.13 + j * 0.225,
+              out - 0.02,
+              0,
+              () => board(b, len, 0.2, 0.04, ['#8d7566', '#7d675a', '#93796a'][(j + Math.round(a)) % 3] || '#8d7566'),
+              Math.PI / 2
+            );
+          for (const e of [-1, 1])
+            at(b, e * (len / 2 - 0.05), 0.36, out + 0.012, 0, () =>
+              at(b, 0, 0, 0, 0, () => b.box(0.11, 0.7, 0.05, '#6f5a50'))
+            );
+          b.mt = 5;
+          if (len === Z * 2)
+            b.tube(
+              [
+                [-0.16, 0.52, out + 0.03],
+                [-0.12, 0.4, out + 0.09],
+                [0.12, 0.4, out + 0.09],
+                [0.16, 0.52, out + 0.03]
+              ],
+              0.022,
+              0.022,
+              '#cbb48a'
+            );
+          b.mt = 2;
+        });
     }
     if (stand !== 'none') {
       const f = b.finish(0.03);
