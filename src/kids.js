@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { grab, bakedMat, BONES } from './pack3d.js';
 import { WARP, fistUni } from './slingshot.js';
 import { U } from './world.js';
+import { makeActs, makePuffs, CH } from './acts.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z),
   Qt = () => new THREE.Quaternion(),
   damp = (k, dt) => 1 - Math.exp(-k * dt),
@@ -25,6 +26,7 @@ export const WHO = [
   ],
   TALL = { cat: 1.75, fox: 1.72, gas: 1.68 };
 const IDQ = Qt(),
+  t1k = V(),
   UP = [-1, 0, 1, 2, 3, 2, 5, 6, 2, 8, 9, 0, 11, 12, 0, 14, 15, 2],
   X = V(1, 0, 0),
   Y = V(0, 1, 0),
@@ -104,8 +106,35 @@ export function makeRig(P) {
     aim(k, sh);
     place(f);
   };
+  // shoulder to wrist: goal and elbow side in the rig's space. k: how much of it
+  const arms = {
+      5: [J[5].distanceTo(J[6]), J[6].distanceTo(J[7])],
+      8: [J[8].distanceTo(J[9]), J[9].distanceTo(J[10])]
+    },
+    a1 = V(),
+    a2 = V(),
+    a3 = V(),
+    aq = Qt();
+  const arm = (a, goal, pole, palm, k) => {
+    const [l1, l2] = arms[a];
+    a1.copy(goal).sub(at[a]);
+    const L = cl(a1.length(), Math.abs(l1 - l2) + 0.05, (l1 + l2) * 0.997);
+    a1.normalize();
+    const c = cl((l1 * l1 + L * L - l2 * l2) / (2 * l1 * L), -1, 1);
+    a2.copy(pole).addScaledVector(a1, -pole.dot(a1)).normalize();
+    a3.copy(a1)
+      .multiplyScalar(c)
+      .addScaledVector(a2, Math.sqrt(1 - c * c));
+    D[a].slerp(aq.setFromUnitVectors(bind[a], a3), k);
+    place(a + 1);
+    a2.copy(at[a]).addScaledVector(a1, L).sub(at[a].clone().addScaledVector(a3, l1)).normalize();
+    D[a + 1].slerp(aq.setFromUnitVectors(bind[a + 1], a2), k);
+    place(a + 2);
+    a2.y += palm;
+    D[a + 2].slerp(aq.setFromUnitVectors(bind[a + 2], a2.normalize()), k);
+  };
   const foot = Math.min(E.toeL.distanceTo(J[13]), E.toeR.distanceTo(J[16]));
-  return { foot, bones, D, at, J, bind, flat, ankle, ground, leg, reach, place, aim, bake, ik, E };
+  return { arm, foot, bones, D, at, J, bind, flat, ankle, ground, leg, reach, place, aim, bake, ik, E };
 }
 // s: how fast it goes over the ground, 0 to 1. air: 0 standing, 1 hanging from the light. ph: steps so far. All of them already eased
 export function poseKid(R, o) {
@@ -116,6 +145,9 @@ export function poseKid(R, o) {
     sw = Math.sin(ph),
     H = R.reach,
     br = Math.sin(T * 1.9),
+    act = o.acts && o.acts.on ? o.acts.c : null,
+    drag = o.acts ? o.acts.drag : null,
+    size = H / 1.08,
     q = Qt(),
     e = new THREE.Euler(),
     rot = (i, x, y, z, base) => {
@@ -140,11 +172,16 @@ export function poseKid(R, o) {
     crouch;
   at[0].z += g * s * H * mix(0.03, 0.05, run);
   at[0].x += o.sway * H + g * (1 - Math.min(1, s * 5)) * Math.sin(T * 0.55) * H * 0.05;
+  if (act) {
+    at[0].x += act[0] * size;
+    at[0].y += act[1] * size;
+    at[0].z += act[2] * size;
+  }
   const goals = [0, 1].map(n => {
     const t = F && F[n],
       i = n ? -1 : 1,
       G = t ? V(t.x, t.y, t.z) : V(i * Math.abs(J[14].x), R.ground + R.ankle, 0),
-      pt = t ? t.pitch : 0;
+      pt = (t ? t.pitch : 0) + (act ? act[CH.tt] : 0);
     if (pt > 0) {
       const fl = J[n ? 16 : 13].distanceTo(R.E[n ? 'toeR' : 'toeL']),
         y = R.flat.y,
@@ -153,6 +190,11 @@ export function poseKid(R, o) {
         q = Math.sin(pt);
       G.y += fl * (y - y * c + z * q);
       G.z += fl * (z - z * c - y * q);
+    }
+    if (act) {
+      const i0 = n ? CH.k : CH.f,
+        w = act[i0] * (1 - act[i0 + 4]);
+      if (w > 0) G.lerp(V(i * act[i0 + 1] * size, R.ground + R.ankle + act[i0 + 2] * size, act[i0 + 3] * size), w);
     }
     return G;
   }); // the heel turns about the toes, which stay put
@@ -175,26 +217,43 @@ export function poseKid(R, o) {
     g * (0.03 + s * mix(0.1, 0.3, run) + o.push * 0.18 + (o.crouch || 0) * 0.3) +
       air * (s * 0.62 + rise * 0.18) +
       o.land * g * 0.28 +
-      (o.jump || 0) * (0.1 - 0.16 * (o.vy || 0)),
-    g * s * sw * -0.15,
-    g * (-o.sway * 0.55 - Math.sin(T * 0.55) * 0.02 * (1 - s)) - lean * (0.1 + s * 0.2)
+      (o.jump || 0) * (0.1 - 0.16 * (o.vy || 0)) +
+      (act ? act[3] : 0),
+    g * s * sw * -0.15 + (act ? act[4] : 0),
+    g * (-o.sway * 0.55 - Math.sin(T * 0.55) * 0.02 * (1 - s)) - lean * (0.1 + s * 0.2) + (act ? act[5] : 0)
   );
   R.place(1);
-  rot(1, g * s * 0.04 + br * 0.012 - air * s * 0.1, g * s * sw * 0.12, g * o.sway * 0.5 + lean * 0.03, D[0]);
+  const tx = (act ? act[6] * 0.45 : 0) + (drag ? drag.z * 0.1 : 0),
+    ty = (act ? act[7] * 0.45 : 0) + (o.acts ? o.acts.S.twist * 0.35 : 0),
+    tz = (act ? act[8] * 0.45 : 0) - (drag ? drag.x * 0.1 : 0);
+  rot(
+    1,
+    g * s * 0.04 + br * 0.012 - air * s * 0.1 + tx,
+    g * s * sw * 0.12 + ty,
+    g * o.sway * 0.5 + lean * 0.03 + tz,
+    D[0]
+  );
   R.place(2);
-  rot(2, g * s * 0.02 + br * 0.022 - air * s * 0.12, g * s * sw * 0.3, g * o.sway * 0.45, D[1]);
+  rot(
+    2,
+    g * s * 0.02 + br * 0.022 - air * s * 0.12 + tx * 1.2,
+    g * s * sw * 0.3 + ty * 1.2,
+    g * o.sway * 0.45 + tz * 1.2,
+    D[1]
+  );
   R.place(3);
   // the head stays level and looks where you look
   const face = q
     .setFromEuler(
       e.set(
-        cl(head.x, -0.5, 0.55) + br * 0.012 + air * s * 0.12,
-        cl(head.y, -0.75, 0.75),
-        -lean * 0.05 + Math.sin(T * 0.7) * 0.015 * (1 - s),
+        cl(head.x, -0.5, 0.55) + br * 0.012 + air * s * 0.12 + (act ? act[9] : 0) + (drag ? drag.y * 0.12 : 0),
+        cl(head.y, -0.75, 0.75) + (act ? act[10] : 0),
+        -lean * 0.05 + Math.sin(T * 0.7) * 0.015 * (1 - s) + (act ? act[11] : 0) - (drag ? drag.x * 0.1 : 0),
         'YXZ'
       )
     )
     .clone();
+  if (act && act[CH.tk] > 0) face.slerp(D[2], cl(act[CH.tk]));
   D[3].copy(D[2]).slerp(face, 0.5);
   R.place(4);
   D[4].copy(face);
@@ -286,12 +345,47 @@ export function poseKid(R, o) {
       hd.lerp(V(-side * 0.25, 0.3 - t * 0.3, 1).normalize(), St);
     }
     const B = A > 0.01 ? D[2].clone().slerp(IDQ, A) : D[2];
+    if (drag && !A && !St) {
+      // loose: the hands trail behind whatever the body does, the fingers most
+      d.addScaledVector(drag, 0.2).normalize();
+      fd.normalize().addScaledVector(drag, 0.5);
+      hd.normalize().addScaledVector(drag, 1);
+    }
     R.place(a);
     R.aim(a, d, B);
     R.place(f);
     R.aim(f, fd.normalize(), B);
     R.place(h);
     R.aim(h, hd.normalize(), B);
+    const i0 = side > 0 ? CH.l : CH.r,
+      hold = act ? act[i0] * (1 - A) * (1 - St) : 0;
+    if (hold > 0.002) {
+      const x = side * act[i0 + 1],
+        g0 = act[i0 + 4],
+        t0 = act[i0 + 5],
+        goal = V(x, act[i0 + 2], act[i0 + 3]).multiplyScalar(size);
+      goal.applyQuaternion(D[2]);
+      goal
+        .add(
+          t1k
+            .set(0, (J[5].y + J[8].y) / 2, (J[5].z + J[8].z) / 2)
+            .sub(J[2])
+            .applyQuaternion(D[2])
+        )
+        .add(at[2]);
+      if (g0 > 0) goal.lerp(t1k.set(x * size, R.ground + act[i0 + 2] * size, act[i0 + 3] * size), g0);
+      if (t0 > 0) {
+        t1k.copy(o.acts.aim).sub(at[a]);
+        const l = t1k.length(),
+          hl = J[h].distanceTo(R.E[side > 0 ? 'tipL' : 'tipR']) * 0.8;
+        t1k.multiplyScalar(Math.max(0.3, l - hl) / l).add(at[a]);
+        goal.lerp(t1k, t0);
+      }
+      const e = act[i0 + 7];
+      t1k.set(side * (0.35 + e * 0.75), -1 + e * 0.9, -0.55).applyQuaternion(D[2]);
+      R.place(a);
+      R.arm(a, goal, t1k, act[i0 + 6], hold);
+    }
     // a stick in the hand stands upright: the wrist turns, and half of that comes from the forearm
     if (side > 0 && A * (o.grip || 0) > 0.01) {
       const k = A * o.grip;
@@ -334,19 +428,38 @@ export function poseKid(R, o) {
       goal.lerp(q, J1);
     }
     if (o.sit) goal.lerp(V(i * wide * 1.25, hip.y - H * 0.3, hip.z + H * 0.66), o.sit);
-    R.ik(a, k, f, R.leg[side], goal, V(i * 0.14, 0, 1).normalize());
+    const i0 = n ? CH.k : CH.f,
+      fw = act ? act[i0] : 0,
+      fb = fw * (act ? act[i0 + 4] : 0),
+      pole = V(i * 0.14, 0, 1);
+    if (fb > 0) {
+      const hipJ = J[a].clone().sub(J[0]).applyQuaternion(D[0]).add(at[0]),
+        q1 = V(i * act[i0 + 1] - J[a].x / size, act[i0 + 2], act[i0 + 3])
+          .multiplyScalar(size)
+          .applyQuaternion(D[0])
+          .add(hipJ);
+      goal.lerp(q1, fb);
+      pole.lerp(V(i * 0.2, 0, 1).applyQuaternion(D[0]), fb);
+    }
+    R.ik(a, k, f, R.leg[side], goal, pole.normalize());
     const pitch = mix(
       g * pt + air * mix(0.55, 1.15, s),
       i === lead ? mix(0.1, 0.45, sm(vy * 0.9 + 0.35)) : mix(0.25, 1.1, sm(vy * 0.9 + 0.35)),
       J1
     );
-    R.aim(
-      f,
-      V(i * 0.12, 0, 0)
+    const toe = V(i * 0.12, 0, 0)
+      .add(R.flat)
+      .normalize()
+      .applyAxisAngle(X, pitch + (act ? act[CH.tt] : 0));
+    if (fw > 0) {
+      const q1 = V(i * 0.12, 0, 0)
         .add(R.flat)
         .normalize()
-        .applyAxisAngle(X, pitch)
-    );
+        .applyAxisAngle(X, act[i0 + 5]);
+      if (fb > 0) q1.lerp(q1.clone().applyQuaternion(D[0]), cl(act[i0 + 4]));
+      toe.lerp(q1, fw);
+    }
+    R.aim(f, toe);
   }
   R.bake();
 }
@@ -416,7 +529,7 @@ function unmask(g, id) {
     if (g.index !== w) g.setIndex(w);
   };
 }
-export function makeKids({ scene, W, compile, step = () => {} }) {
+export function makeKids({ scene, W, compile, step = () => {}, splashy = null }) {
   const lift = { x: 0, y: 0, z: 0, t: 0 },
     fist = new THREE.Vector2(); // how far each hand is closed: left, right
   const kids = {},
@@ -472,6 +585,14 @@ export function makeKids({ scene, W, compile, step = () => {} }) {
       ty: 0,
       new: true
     }));
+  const acts = makeActs(),
+    puffs = makePuffs(scene),
+    env = { T: 0, v: 0, push: 0, swim: 0, wade: 0, fall: 0, air: 0, face: 0, u: 1, ph: 0, p: V(), vx: 0, vy: 0, vz: 0 };
+  let fallT = 0,
+    sunk = 0,
+    soaked = 0,
+    dry = 0,
+    strokeT = 0;
   spot.visible = false;
   scene.add(spot);
   let now = null,
@@ -612,7 +733,10 @@ export function makeKids({ scene, W, compile, step = () => {} }) {
         f.x = mix(f.fx, tx / u, e);
         f.z = f.fz * (2 * t3 - 3 * t2 + 1) + m * (t3 - 2 * t2 + t) + (lz / u) * (3 * t2 - 2 * t3) + m * (t3 - t2);
         const a = Math.pow(t, mix(0.72, 0.56, run)),
-          hop = Math.sin(Math.PI * a) ** 1.3 * R.reach * (go ? mix(0.12, 0.36, run) * cl(0.4 + v / 3) : 0.11);
+          hop =
+            Math.sin(Math.PI * a) ** 1.3 *
+            R.reach *
+            (go ? mix(0.12, 0.36, run) * cl(0.4 + v / 3) + Math.min(0.5, st.wade) * 0.5 : 0.11);
         f.y = mix(f.fy, base + (f.ty - st.y) / u, e) + hop;
         f.pitch = go
           ? mix(f.p0, mix(-0.3, -0.04, run) * cl(v / 1.2), sm((t - 0.15) / 0.8)) +
@@ -654,6 +778,7 @@ export function makeKids({ scene, W, compile, step = () => {} }) {
     return y;
   }
   // up and down for somebody with weight: a quick crouch, a real arc, a landing. Keep holding past the top of the jump and the light takes hold of you
+  let fell = null;
   const gear = { spring: 1, cloak: 0, twice: 0, hover: 0 };
   function move(dt, me, iy, o) {
     const off = kids_floor(),
@@ -684,8 +809,10 @@ export function makeKids({ scene, W, compile, step = () => {} }) {
         o.say?.('jump');
       },
       land = () => {
-        const hit = cl(-hop.vy / 11);
+        const hit = cl(-hop.vy / 11),
+          hard = -hop.vy;
         me.p.y = Math.max(me.p.y, g + off - 0.3);
+        fell = { hard, v: Math.hypot(me.v.x, me.v.z) };
         st.land = Math.max(st.land, 0.25 + hit * 0.75);
         hop.vy = 0;
         go('ground');
@@ -802,6 +929,31 @@ export function makeKids({ scene, W, compile, step = () => {} }) {
     wave() {
       st.wave = 1.6;
     },
+    acts,
+    puffs,
+    // do something with the body, if there is one: act('touch', { at, then }). then happens when the hand gets there, or right away without hands
+    act(name, o = {}) {
+      if (!now || this.seat || !acts.act(name, o)) {
+        o.then?.();
+        return false;
+      }
+      return true;
+    },
+    // what the hands do with the thing you chose, when it has no move of its own
+    meet(f) {
+      if (!f.p || /^(Dig|Cast)/.test(f.say || '') || acts.busy) return;
+      if (/^(Talk|Ask|Listen|Say)/.test(f.say || '')) return;
+      if (/^(Pick|Take|Grab|Collect)/.test(f.say || '')) this.grab(f.p);
+      else if (st.y !== null) {
+        const h = (f.p.y - st.y) / (TALL[now?.id] * big || 1);
+        this.act('touch', { at: f.p.clone().setY(st.y + cl(h, 0.35, 0.95) * (TALL[now?.id] * big || 1)) });
+      }
+    },
+    // the fitting move for a thing at p: down for it, up for it, or straight out
+    grab(p, then, how = null) {
+      const h = now && st.y !== null ? (p.y - st.y) / (TALL[now.id] * big) : 0.5;
+      return this.act(how || (h < 0.3 ? 'pick' : h > 0.95 ? 'high' : 'touch'), { at: p, then });
+    },
     async be(id) {
       want = id;
       if (id === 'wisp') {
@@ -886,6 +1038,7 @@ export function makeKids({ scene, W, compile, step = () => {} }) {
     tick(dt, T, me, shown, look) {
       if (!now) return;
       if (this.seat) {
+        acts.stop();
         const k = now,
           o = this.seat,
           u = k.h * big;
@@ -950,12 +1103,17 @@ export function makeKids({ scene, W, compile, step = () => {} }) {
         deep = wet && !wade && low < 0.13,
         hopping = hop.mode === 'jump' || hop.mode === 'fall',
         flying = hop.mode === 'glide' || deep || (!hopping && sole > low + 0.5),
-        to = flying ? Math.max(sole, low + (wet ? 0.22 : 0)) : hopping ? sole : low;
+        // where it is deep and you are down at the water, you are in it
+        swims = deep && flying && sole < low + 0.45 && me.v.y < 1.2;
+      sunk += ((swims ? 1 : 0) - sunk) * damp(swims ? 5 : 7, dt);
+      if (sunk < 0.002) sunk = 0;
+      const to = flying ? Math.max(sole, low + (wet ? 0.22 : 0)) : hopping ? sole : low;
       if (st.y === null || Math.abs(st.y - to) > 6) st.y = to;
       st.low = low;
       st.firm = !deep;
       st.wade += ((wade && low < 0.05 && !flying && !hopping ? -low : 0) - st.wade) * damp(6, dt);
-      const was = st.y;
+      const was = st.y,
+        v0 = Math.hypot(me.v.x, me.v.z);
       st.y += (to - st.y) * damp(hopping ? 60 : 16, dt);
       const up = flying || hopping ? 1 : 0;
       st.air += ((flying ? 1 : 0) - st.air) * damp(flying ? 5 : 11, dt);
@@ -963,6 +1121,33 @@ export function makeKids({ scene, W, compile, step = () => {} }) {
       st.crouch += ((hop.mode === 'crouch' ? 1 : 0) - st.crouch) * damp(hop.mode === 'crouch' ? 26 : 14, dt);
       st.vy1 += (hop.vy / VJ - st.vy1) * damp(14, dt);
       st.land += -st.land * damp(6.5, dt);
+      const wetNow = sunk > 0.5,
+        under = acts.look;
+      fallT = hop.mode === 'fall' || (hop.mode === 'jump' && hop.vy < 0) ? fallT + dt : 0;
+      if (fell) {
+        const { hard, v } = fell;
+        fell = null;
+        if (!acts.busy) {
+          if (hard > 14.5 && v > 2.2) acts.act('roll');
+          else if (hard > 11.5) acts.act('drop');
+        }
+        if (!wet)
+          puffs.puff(
+            'dust',
+            t1k.set(me.p.x, low, me.p.z),
+            Math.round(3 + cl((hard - 7) / 8) * 15),
+            0.7 + hard * 0.09,
+            0.5
+          );
+        else puffs.puff('drop', t1k.set(me.p.x, Math.max(low, 0), me.p.z), 14, 1.4, 3);
+      }
+      if (wetNow) ((soaked = Math.min(1, soaked + dt)), (dry = 0));
+      else if (soaked > 0.35 && !flying && !hopping && v0 < 0.6 && !acts.busy && st.wade < 0.08) {
+        if ((dry += dt) > 0.35) {
+          acts.act('shake');
+          soaked = dry = 0;
+        }
+      } else if (!wet) soaked = Math.max(0, soaked - dt * 0.05);
       st.aim += ((me.aim ? 1 : 0) - st.aim) * damp(11, dt);
       st.pull += ((me.pull || 0) - st.pull) * damp(me.pull ? 12 : 30, dt);
       st.tilt += (cl(me.pitch + 0.06, -1, 1) - st.tilt) * damp(14, dt);
@@ -977,7 +1162,11 @@ export function makeKids({ scene, W, compile, step = () => {} }) {
       st.vy = vy;
       st.pack = cl(st.pack + st.pv * dt, -1, 1);
       st.wave = Math.max(0, st.wave - dt);
-      if (me.aim || v > 0.5) {
+      if (under && (v < 1.2 || acts.legs)) {
+        const d = Math.atan2(under.x - me.p.x, under.z - me.p.z) - st.face;
+        st.face += Math.atan2(Math.sin(d), Math.cos(d)) * damp(11, dt);
+        st.lean += -st.lean * damp(6, dt);
+      } else if (me.aim || v > 0.5) {
         const a = me.aim ? (me.front ?? me.yaw + Math.PI - 0.1) : Math.atan2(me.v.x, me.v.z),
           d = Math.atan2(Math.sin(a - st.face), Math.cos(a - st.face));
         st.face += d * damp(me.aim ? 16 : 9, dt);
@@ -987,11 +1176,52 @@ export function makeKids({ scene, W, compile, step = () => {} }) {
         const a = look.yaw + Math.PI,
           d = Math.atan2(Math.sin(a - st.face), Math.cos(a - st.face)),
           c = Math.abs(d) < 1.9 ? cl(d, -0.75, 0.75) : 0;
-        st.hy += (c - st.hy) * damp(4, dt);
-        st.hx += (-look.pitch * 0.55 - st.hx) * damp(4, dt);
+        // the eyes go first: the head is there before the hand has started
+        if (under) {
+          const b = Math.atan2(under.x - me.p.x, under.z - me.p.z) - st.face,
+            y = Math.atan2(
+              st.y + tall * 0.66 - under.y,
+              Math.max(0.35, Math.hypot(under.x - me.p.x, under.z - me.p.z))
+            );
+          st.hy += (cl(Math.atan2(Math.sin(b), Math.cos(b)), -0.9, 0.9) - st.hy) * damp(16, dt);
+          st.hx += (cl(y * 0.7, -0.5, 0.55) - st.hx) * damp(14, dt);
+        } else {
+          st.hy += (c - st.hy) * damp(4, dt);
+          st.hx += (-look.pitch * 0.55 - st.hx) * damp(4, dt);
+        }
       }
       gait(dt, me, k, u, v, low, up);
       st.k += (1 - st.k) * damp(5, dt);
+      // in the water the chin stays dry: upright when slow, flat on top of it when fast
+      const plain = st.y - k.P.lo[1] * u,
+        J = k.R.J,
+        top = mix(plain, mix(0.36 - J[4].y * u, 0.15 - J[0].y * u, acts.S.fast), sunk);
+      env.T = T;
+      env.v = v;
+      env.push = Math.hypot(me.ix || 0, me.iz || 0);
+      env.swim = swims ? 1 : 0;
+      env.wade = st.wade;
+      env.fall = fallT;
+      env.air = hopping || flying ? 1 : 0;
+      env.face = st.face;
+      env.u = u;
+      env.ph = st.ph;
+      env.p.set(me.p.x, top, me.p.z);
+      env.vx = me.v.x;
+      env.vy = hopping ? hop.vy : 0;
+      env.vz = me.v.z;
+      acts.tick(dt, env);
+      if (sunk > 0.5 && (strokeT -= dt) < 0) {
+        const f = acts.S.fast;
+        strokeT = f > 0.5 ? 0.09 : 0.5;
+        t1k.set(me.p.x - Math.sin(st.face) * 0.72 * f, 0.03, me.p.z - Math.cos(st.face) * 0.72 * f);
+        puffs.puff('foam', t1k, f > 0.5 ? 2 : 1, 0.5, 0.5);
+        if (f > 0.5) puffs.puff('drop', t1k, 3, 1, 2.6);
+        else splashy?.(me.p.x, me.p.z, 0.9);
+      }
+      if (acts.name === 'shake' && acts.S.t > 0.25 && acts.S.t < 0.85 && Math.random() < 0.7)
+        puffs.puff('drop', t1k.set(me.p.x, st.y + tall * (0.45 + 0.4 * Math.random()), me.p.z), 2, 2.4, 1.2);
+      puffs.tick(dt, 0.35 + 0.65 * U.day.value);
       k.hands.fist.value.x += (fist.x - k.hands.fist.value.x) * damp(12, dt);
       k.hands.fist.value.y += (fist.y - k.hands.fist.value.y) * damp(14, dt);
       poseKid(k.R, {
@@ -1008,8 +1238,9 @@ export function makeKids({ scene, W, compile, step = () => {} }) {
         sway: st.sway,
         push: st.push,
         run: st.run,
-        s: st.s,
-        air: sm(st.air),
+        s: st.s * (1 - sunk),
+        air: sm(st.air) * (1 - sunk),
+        acts,
         ph: st.ph,
         T,
         lean: st.lean,
@@ -1031,7 +1262,7 @@ export function makeKids({ scene, W, compile, step = () => {} }) {
         );
       }
       k.m.visible = shown;
-      k.m.position.set(me.p.x, st.y - k.P.lo[1] * u, me.p.z);
+      k.m.position.set(me.p.x, top, me.p.z);
       k.m.rotation.y = st.face;
       k.m.scale.setScalar(u * (0.6 + 0.4 * sm(st.k)));
       const hgt = st.y - low;

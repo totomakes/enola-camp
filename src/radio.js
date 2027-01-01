@@ -105,6 +105,46 @@ export function makeRadio(X) {
   lb.mt = 1;
   lb.box(0.09, 0.05, 0.02, '#d9cfae', 0, 0.01, 0.445);
   const lid = mk(lb);
+  // a spade somebody made: half a broom, a flattened tin, and a lot of wire
+  const pb = new Build(8406);
+  pb.mt = 2;
+  pb.tube(
+    [
+      [0, 0, 0],
+      [0.006, -0.2, 0.004],
+      [-0.004, -0.46, -0.004]
+    ],
+    0.02,
+    0.017,
+    '#9a6a40',
+    { per: 3 }
+  );
+  pb.beam([-0.075, 0.005, 0], [0.075, -0.005, 0.004], 0.019, '#86593a', { seg: 9 });
+  pb.mt = 5;
+  for (let i = 0; i < 4; i++)
+    pb.cyl(0.027, 0.027, 0.016, i % 2 ? '#3f8f88' : '#e0c890', 0, -0.05 - i * 0.017, 0, [0.1 * (i - 1), 0, 0.12]);
+  pb.mt = 4;
+  {
+    const S = new THREE.Shape();
+    S.moveTo(-0.085, -0.42);
+    S.bezierCurveTo(-0.1, -0.52, -0.09, -0.6, -0.012, -0.665);
+    S.bezierCurveTo(0.075, -0.61, 0.1, -0.52, 0.08, -0.415);
+    S.lineTo(0.03, -0.4);
+    S.lineTo(-0.035, -0.405);
+    const g = new THREE.ExtrudeGeometry(S, {
+        depth: 0.012,
+        bevelSize: 0.003,
+        bevelThickness: 0.003,
+        bevelSegments: 1,
+        curveSegments: 6
+      }),
+      a = g.attributes.position;
+    for (let i = 0; i < a.count; i++) a.setZ(i, a.getZ(i) - 0.006 + (a.getX(i) / 0.09) ** 2 * 0.022);
+    pb.add(nx(g), '#c9583a', [0, 0, 0], [0, 0, 0], [1, 1, 1], 0, 0, 0.1);
+  }
+  for (let i = 0; i < 3; i++)
+    pb.cyl(0.026, 0.026, 0.01, '#a9a49a', 0, -0.405 - i * 0.02, 0.002, [0.15 - 0.1 * i, 0, 0]);
+  const spade = mk(pb);
   // loose soil where each one lies, and clods that fly
   const sb = new Build(8404);
   sb.mt = 3;
@@ -168,13 +208,21 @@ export function makeRadio(X) {
     }
     gain.gain.setTargetAtTime(v, T.A.currentTime, 0.08);
   };
-  const clods = (p, n) => {
+  const sl = V(),
+    sr = V(),
+    sd = V(),
+    fling = V();
+  const clods = (p, n, dir = null) => {
       for (let i = 0; i < n; i++) {
         const o = fly[ci++ % CN],
           a = Math.random() * 6.3,
           s = 0.8 + Math.random() * 1.6;
         o.p.set(p.x, p.y + 0.1, p.z);
-        o.v.set(Math.cos(a) * s, 2.2 + Math.random() * 2, Math.sin(a) * s);
+        if (dir)
+          o.v
+            .set(Math.cos(a) * 0.5, 2 + Math.random() * 1.6, Math.sin(a) * 0.5)
+            .addScaledVector(dir, 1 + Math.random() * 1.4);
+        else o.v.set(Math.cos(a) * s, 2.2 + Math.random() * 2, Math.sin(a) * s);
         o.t = 0;
       }
     },
@@ -218,7 +266,11 @@ export function makeRadio(X) {
       return null;
     },
     dig(s) {
-      if (!dig) dig = { s, n: 0, t: 0, up: 0 };
+      if (dig) return;
+      // down on one knee first, and close enough to reach it
+      const d = Math.max(0.2, Math.hypot(me.p.x - s.x, me.p.z - s.z));
+      dig = { s, n: 0, t: -0.35, up: 0, h: 1, x: (me.p.x - s.x) / d, z: (me.p.z - s.z) / d, age: 0 };
+      kids.act('dig', { at: sd.set(s.x, s.y + 0.12, s.z) });
     },
     tick(dt, T, go) {
       if (!kids.on) on = false;
@@ -259,12 +311,29 @@ export function makeRadio(X) {
         const s = dig.s;
         dig.t += dt;
         me.v.multiplyScalar(1 - damp(14, dt));
+        dig.age += dt;
+        {
+          const r = 0.52 * kids.tall,
+            k = damp(7, dt) * sm(1.2 - dig.age);
+          me.p.x += (s.x + dig.x * r - me.p.x) * k;
+          me.p.z += (s.z + dig.z * r - me.p.z) * k;
+        }
+        dig.h += (1 - dig.n * 0.24 - dig.h) * damp(12, dt);
+        if (dig.toss > 0 && (dig.toss -= dt) <= 0) {
+          const f = kids.face;
+          clods(
+            sd.set(s.x, s.y + 0.1, s.z),
+            9,
+            fling.set(-Math.cos(f) * 1 - Math.sin(f) * 0.25, 0, Math.sin(f) * 1 - Math.cos(f) * 0.25)
+          );
+        }
         if (dig.n < 3 && dig.t > 0.42) {
           dig.t = 0;
           dig.n++;
-          clods(s, 8);
+          dig.toss = 0.11;
+          kids.puffs.puff('earth', s, 7, 0.9, 2);
+          kids.puffs.puff('dust', s, 3, 0.5, 0.4);
           snd.thud ? snd.thud(0.4) : snd.snap(0.25);
-          kids.st.land = 0.9;
         } else if (dig.n === 3) {
           dig.up += dt;
           if (dig.up > 0.75 && !dig.pop) {
@@ -333,14 +402,14 @@ export function makeRadio(X) {
           d = Math.hypot(me.p.x - s.x, me.p.z - s.z);
         s.seen += ((d < 9 && (on || s.seen > 0.5) ? 1 : 0) - s.seen) * damp(3, dt);
         const w = gone ? 0 : sm(s.seen),
-          h = dig && dig.s === s ? 1 - dig.n * 0.1 : 1,
+          h = dig && dig.s === s ? dig.h : 1,
           wob = on && d < 3.5 ? 1 + Math.sin(T * 11) * 0.03 : 1;
         heap.setMatrixAt(
           i,
           m4.compose(
             tmp.set(s.x, s.y - 0.02, s.z),
             q.setFromAxisAngle(UP, i * 1.9),
-            t2.set(w * (2 - h) * wob || 1e-5, w * h * wob || 1e-5, w * (2 - h) * wob || 1e-5)
+            t2.set(w * (1.3 - 0.3 * h) * wob || 1e-5, w * h * wob || 1e-5, w * (1.3 - 0.3 * h) * wob || 1e-5)
           )
         );
       });
@@ -350,6 +419,38 @@ export function makeRadio(X) {
         clod.setMatrixAt(i, m4.compose(o.p, q.setFromEuler(e.set(o.t * 7 + i, i, o.t * 5)), t2.setScalar(s || 1e-5)));
       });
       clod.instanceMatrix.needsUpdate = true;
+      // the spade: both hands hold it, then it stands in the heap until you get up
+      const A = kids.acts.S,
+        digs = dig && kids.acts.name === 'dig' && kids.kid;
+      spade.visible = !!digs && A.t > 0.12 && A.t < 5;
+      if (spade.visible) {
+        X.hand(10, sr);
+        X.hand(7, sl);
+        const z = kids.tall / 1.75,
+          f = kids.face,
+          near = sm((A.t - 0.3) / 0.15),
+          rest = sm((A.t - 1.78) / 0.25) * (1 - sm((A.t - 4.6) / 0.3));
+        sd.copy(sl)
+          .sub(sr)
+          .normalize()
+          .lerp(t2.set(Math.sin(f) * 0.3, -1, Math.cos(f) * 0.3).normalize(), 1 - near)
+          .normalize();
+        spade.position.copy(sr);
+        q.setFromUnitVectors(t2.set(0, -1, 0), sd);
+        spade.quaternion.copy(q).multiply(q.setFromAxisAngle(UP, f));
+        if (rest > 0) {
+          spade.position.lerp(
+            tmp.set(
+              dig.s.x - Math.cos(f) * 0.5,
+              dig.s.y + 0.46 * z + Math.sin(rest * Math.PI) * 0.12,
+              dig.s.z + Math.sin(f) * 0.5
+            ),
+            rest
+          );
+          spade.quaternion.slerp(q.setFromEuler(e.set(0.12, f + 0.4, 0.2, 'YXZ')), rest);
+        }
+        spade.scale.setScalar(z * sm((A.t - 0.12) / 0.12) * sm((5 - A.t) / 0.2) || 1e-4);
+      }
       const open = dig && dig.n === 3;
       tin.visible = lid.visible = !!open;
       if (open) {

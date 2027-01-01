@@ -4060,6 +4060,7 @@ function act() {
   if (viewing && !panel) return;
   if (!playing || cine || !focus) return;
   const f = focus;
+  kids.meet(f);
   if (f.play === 'bells' && !panel) return play.start.bells();
   if (f.play) return showPlay();
   if (f.x) return f.x();
