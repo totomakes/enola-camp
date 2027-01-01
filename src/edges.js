@@ -31,7 +31,7 @@ export function edge(x, z, o, lim = 55.8) {
   if (o.pit) return pitOut(x, z) + 0.9;
   let d = box(x, z, lim);
   if (o.shut) return d;
-  if (x > 40 && z > -4) d = melt(d, jestEdge(x, z, o.jest));
+  if (x > 40 && z > (x > 238 ? -14 : -4)) d = melt(d, jestEdge(x, z, o.jest, o.rip));
   if (o.jest && x > 290 && z > 60) {
     d = melt(d, seg(x, z, FORTLANE[0], FORTLANE[1]) - FORTLANE[2] - 2);
     d = melt(d, Math.hypot(x - RING.x, z - RING.z) - RING.r - 2);

@@ -4454,9 +4454,10 @@ function step(dt) {
     // the First Camp when you turn towards its paths, and never both at once
     if (go && first.state === 0 && rip.state !== 1 && jest.state !== 1 && me.p.x > 50 && me.p.z < -20 && me.p.x < 175)
       first.load();
-    // Jesterday when you set out on the way east
-    if (go && jest.state === 0 && rip.state !== 1 && first.state !== 1 && me.p.x > 47 && me.p.z > 14) jest.load();
-    if (jest.state === 1 && me.p.x > 88 && me.p.z > 14) {
+    // Jesterday when you set out on the way east, or turn off the track behind Ripio
+    const byWheel = rip.ready && !kart.on && me.p.x > 244 && me.p.x < 275 && me.p.z > -2;
+    if (go && jest.state === 0 && rip.state !== 1 && first.state !== 1 && ((me.p.x > 47 && me.p.z > 14) || byWheel)) jest.load();
+    if (jest.state === 1 && ((me.p.x > 88 && me.p.z > 14) || byWheel)) {
       jest.hurry();
       if (go) once('jestwait', 'Mist over the way. Somewhere behind it a barrel organ is out of tune.', 5);
     }

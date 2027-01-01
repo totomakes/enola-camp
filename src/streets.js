@@ -6,6 +6,7 @@ import { YARD } from './yard.js';
 import { on, board, rope, tire, WOODS, TRUNK } from './kit.js';
 import { scrap } from './letters.js';
 import { CAB, lapOut, LHW } from './ripiomap.js';
+import { NORTHJ } from './jestmap.js';
 const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
   TAU = Math.PI * 2;
 export const HW = 1.95,
@@ -24,7 +25,8 @@ const round = P => {
   }
   return P;
 };
-export const LANES = D.lanes.map(round);
+// the last one is the back way to Jesterday, as far as Jesterday's own footpath begins
+export const LANES = [...D.lanes, NORTHJ.slice(0, 4)].map(round);
 // where a street opens out: the bus stop, Ginger's yard, the big store, the crane, the mango stand, the radio, the place they sleep
 export const SQUARES = [
   [255.2, -77.6, 5],
@@ -43,7 +45,7 @@ const X0 = 184,
   Z0 = -138,
   ST = 0.5,
   NX = 300,
-  NZ = 294;
+  NZ = 320;
 let F = null;
 const field = () => {
   if (F) return F;
@@ -283,7 +285,7 @@ export async function streets({ W, group, step, things, small, cast }) {
     wob = (x, z) => (ns(x * 0.55 + 3, z * 0.55) - 0.5) * 0.7 + (ns(x * 1.7, z * 1.7 + 8) - 0.5) * 0.28;
   const inside = (x, z, o) => Math.min(HW + o + wob(x, z) - street(x, z), lapOut(x, z) - LHW - 0.5);
   const nx = Math.ceil(146 / s),
-    nz = Math.ceil(144 / s),
+    nz = Math.ceil(148.6 / s),
     x0 = 187,
     z0 = -135,
     edge = [];

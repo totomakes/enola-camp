@@ -542,7 +542,7 @@ export async function makeWorld(scene, D, tick = () => {}) {
   const cell = (c, r) =>
     (c >= N - 7 && wx(r) < -36 && firstGround(wx(c + 0.5), wx(r + 0.5), ns)) ||
     (c >= N - 3 && wx(r) < 8 && wayOut(wx(c + 0.5), wx(r + 0.5)) < 2 && ripioGround(wx(c + 0.5), wx(r + 0.5), ns)) ||
-    (c >= N - 2 && wx(r) > 2 && jestOut(wx(c + 0.5), wx(r + 0.5)) < 8 && jestGround(wx(c + 0.5), wx(r + 0.5), ns)) ||
+    (c >= N - 2 && wx(r) > (wx(c) > 238 ? -9 : 2) && jestOut(wx(c + 0.5), wx(r + 0.5)) < 8 && jestGround(wx(c + 0.5), wx(r + 0.5), ns)) ||
     (c >= N && fortGround(wx(c + 0.5), wx(r + 0.5), ns)) ||
     (c < 0 && track(wx(c + 0.5), wx(r + 0.5))[0] < 1.1 + ns(wx(c + 0.5) * 0.5, wx(r + 0.5) * 0.5) && 'd') ||
     (r >= N && relicGround(wx(c + 0.5), wx(r + 0.5), ns)) ||

@@ -24,6 +24,7 @@ import {
   LHW
 } from './ripiomap.js';
 import { firstOut } from './firstmap.js';
+import { northJ, WAYJW } from './jestmap.js';
 import { bunks, OUT, PLACES } from './bunks.js';
 import { NIGHTKEEP } from './nights.js';
 import { street, streets, inTheWay, HW as SW, GONE } from './streets.js';
@@ -451,6 +452,7 @@ export function makeRipio(X) {
         ),
       grow = (k, x, z, s = 1) => {
         if (
+          northJ(x, z) < WAYJW + (/pine|spruce|oak|birch|dead/.test(k) ? 1.6 : 0.2) ||
           lapOut(x, z) < LHW + (/pine|spruce|oak|birch|dead/.test(k) ? 2.6 : 1.3) ||
           (Math.abs(x - 218.3) < 3.6 && z > -58.4 && z < -50.6) ||
           soft.some(q => Math.hypot(q[0] - x, q[1] - z) < q[2])
