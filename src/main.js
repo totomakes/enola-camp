@@ -41,6 +41,7 @@ import { TREE, meadow } from './treemap.js';
 import { hold, edge } from './edges.js';
 import { makeGaze } from './gaze.js';
 import { makeKart } from './ripkart.js';
+import { makeCraneRide } from './craneride.js';
 import { makeGinger, RIGS, MADE, COSTK, GARAGE } from './ginger.js';
 import { makeFinds, CASES } from './finds.js';
 import { makeTinker, PARTS, DOG, STOPS, KEEP } from './tinker.js';
@@ -1241,7 +1242,7 @@ const aimD = V(),
   wilds = makeWilds({
     bolts: () => junk.use('bolts'),
     kit: id => junk.use(id),
-    hands: () => fishing.on || kart.on || !!kids.seat || !!asks.carrying,
+    hands: () => fishing.on || kart.on || cab.on || !!kids.seat || !!asks.carrying,
     lost: () => finds.marks(),
     twice: () => stall.is('crown') || fishing.has('caps') || nights.has('luck'),
     extra: () => stall.is('chain'),
@@ -1272,6 +1273,7 @@ const aimD = V(),
       !mods.M.ghost &&
       !fishing.on &&
       !kart.on &&
+      !cab.on &&
       (!play.run || /night|kat|forty|heap/.test(play.run.kind)),
     // what else a seed can hit
     ping: k => {
@@ -1592,6 +1594,7 @@ const tinker = makeTinker(
     stops: () => showStops(),
     busy: () =>
       kart.on ||
+      cab.on ||
       !!(play.run && !play.run.over) ||
       !!cine ||
       house.clock !== null ||
@@ -1622,6 +1625,7 @@ const nightX = {
   },
   nights = makeNights(nightX, rip, junk);
 // features that live on their own in src/extras
+const cab = makeCraneRide({ ...climbX, small: touch, touch, bent: () => mods.bent() }, rip);
 const extras = makeExtras({
   ...climbX,
   rip,
@@ -2806,6 +2810,7 @@ const mods0 = {
         toastT = 0;
       }
       if (kart.on) kart.leave();
+      cab.off();
       if (play.run) play.stop(true);
       const f = $('#fade');
       f.classList.remove('go');
@@ -3075,7 +3080,7 @@ addEventListener('keydown', e => {
   if (e.repeat) return;
   if (MOVE[e.code]) tugs++;
   if (e.code === 'KeyE') act();
-  if (e.code === 'KeyF') find();
+  if (e.code === 'KeyF') cab.driving ? cab.start() : find();
   if (e.code === 'KeyR') freeing = 1;
   if (e.code === 'KeyQ') blink();
   if (e.code === 'KeyV') wilds.hold();
@@ -3085,7 +3090,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyN') panel ? closePanel() : showBook();
   if (e.code === 'KeyY') toggleMods();
   if (e.code === 'KeyG') panel ? closePanel() : showMine();
-  if (e.code === 'KeyX') play.stop();
+  if (e.code === 'KeyX') cab.driving ? cab.out() : play.stop();
   if (e.code === 'Escape') closePanel();
 });
 addEventListener('keyup', e => {
@@ -3262,6 +3267,7 @@ function busy() {
   const d = (x, z) => Math.hypot(me.p.x - x, me.p.z - z);
   if (
     kart.on ||
+    cab.on ||
     (play.run && play.run.kind !== 'forty') ||
     house.run ||
     (house.on && meadow(me.p.x, me.p.z) < 2) ||
@@ -3487,6 +3493,7 @@ $('#no').onclick = () => {
 };
 $('#yes').onclick = () => {
   if (kart.on) kart.leave();
+  cab.off();
   play.stop(true);
   G = fresh();
   fort.reset();
@@ -3517,6 +3524,7 @@ function ripMap() {
   x.translate(dx, 0);
   const P = rq.map(x, w);
   kart.map(x, P);
+  cab.map(x, P);
   junk.map(x, P);
   ginger.map(x, P);
   tinker.map(x, P);
@@ -3879,7 +3887,7 @@ function find() {
   hud();
 }
 function blink() {
-  if (!playing || cine) return;
+  if (!playing || cine || cab.on) return;
   if (kart.on && junk.use('horn')) {
     if (junk.honk() && kart.race) say('Honk! Nine-Bolt ducks.', 1.5);
     return;
@@ -4086,7 +4094,7 @@ function step(dt) {
   }
   const sy = Math.sin(me.yaw),
     cy = Math.cos(me.yaw),
-    walker = kids.on && go && !play.lock && !mods.M.ghost && !kart.on,
+    walker = kids.on && go && !play.lock && !mods.M.ghost && !kart.on && !cab.on,
     onFoot = kids.on && kids.hop.mode !== 'glide',
     push = Math.min(1, Math.hypot(ix, iz)),
     SP =
@@ -4154,6 +4162,10 @@ function step(dt) {
       me.yaw = a;
       me.pitch += (-0.24 - me.pitch) * damp(1.8, dt);
     }
+  } else if (cab.on) {
+    me.v.set(0, 0, 0);
+    cab.steer(dt, ix, iz, iy, go);
+    if (go) cab.look(dt, T - lookT);
   } else if (!walker) me.p.addScaledVector(me.v, dt);
   {
     const kind = play.run && play.run.kind,
@@ -4317,8 +4329,8 @@ function step(dt) {
       say: moved
     });
   } else if (kart.on) kart.sync(dt);
-  else if (!mods.M.ghost) W.collide(me.p, 0.42);
-  const gy = walker || kart.on ? -99 : floorHere() + kids.floor;
+  else if (!mods.M.ghost && !cab.on) W.collide(me.p, 0.42);
+  const gy = walker || kart.on || cab.on ? -99 : floorHere() + kids.floor;
   if (me.p.y < gy) {
     me.p.y += (gy - me.p.y) * damp(14, dt);
     me.v.y = Math.max(0, me.v.y);
@@ -4347,6 +4359,7 @@ function step(dt) {
   for (const c of climbs) c.tick(dt, T, go && !play.run, mods.bent());
   rq.tick(dt, T, go && !play.run);
   kart.tick(dt, go);
+  cab.tick(dt, T, go, !!play.run || kart.on);
   junk.tick(dt, go);
   ginger.tick(dt, go);
   finds.tick(dt, T, go);
@@ -4370,15 +4383,17 @@ function step(dt) {
     const t = asks.carrying,
       s = kart.clock
         ? kart.clock
-        : t
-          ? `Lantern berry: ${Math.ceil(t.left)} s`
-          : vanish.clock !== null
-            ? `Tower: ${vanish.clock.toFixed(1)} s`
-            : house.clock !== null
-              ? `Climb: ${house.clock.toFixed(1)} s`
-              : climbs.some(c => c.clock !== null)
-                ? `Climb: ${climbs.find(c => c.clock !== null).clock.toFixed(1)} s`
-                : '';
+        : cab.clock
+          ? cab.clock
+          : t
+            ? `Lantern berry: ${Math.ceil(t.left)} s`
+            : vanish.clock !== null
+              ? `Tower: ${vanish.clock.toFixed(1)} s`
+              : house.clock !== null
+                ? `Climb: ${house.clock.toFixed(1)} s`
+                : climbs.some(c => c.clock !== null)
+                  ? `Climb: ${climbs.find(c => c.clock !== null).clock.toFixed(1)} s`
+                  : '';
     if (s !== berryT) $('#berry').textContent = berryT = s;
   }
   {
@@ -4677,6 +4692,7 @@ function step(dt) {
     for (const c of climbs) for (const s of c.spots()) see(s.p, s.r, 0, { x: s.x, say: s.say, p: s.p });
     rq.see(see);
     kart.see(see);
+    if (!kart.on && !play.run) cab.see(see);
     junk.see(see);
     if (!kart.race) ginger.see(see);
     if (!kart.on && !play.run) {
@@ -4704,6 +4720,7 @@ function step(dt) {
   }
   if (radio.digging) focus = null;
   if (kart.on) focus = go ? kart.action() : null;
+  else if (cab.on) focus = go ? cab.action() : null;
   else if (fishing.on) focus = { x: () => {}, say: fishing.label, p: me.p };
   else if (!focus && fishing.water && go && !play.run) focus = { x: () => fishing.cast(), say: 'Cast a line', p: me.p };
   if (giving) {
@@ -5057,6 +5074,7 @@ function step(dt) {
   fort.draw(dot, cam.position);
   rq.draw(dot, T, cam.position);
   kart.draw(dot, T, cam.position);
+  cab.draw(dot, T, cam.position);
   junk.draw(dot, T, cam.position);
   ginger.draw(dot, T, cam.position);
   finds.draw(dot, T, cam.position);
@@ -5099,13 +5117,14 @@ function step(dt) {
   kids.size = mods.M.size;
   kids.head = mods.M.head ? 0.7 : 0;
   kart.show(cam.position);
+  cab.show(dt, T, cam.position);
   junk.show(dt, T, cam.position);
   ginger.show(dt, T, cam.position);
   finds.show(dt, T, cam.position);
   tinker.show(dt, T, cam.position);
   nights.show(dt, T, cam.position);
   extras.show(dt, T, cam.position);
-  kids.seat = kart.on ? kart.seat(seatO) : null;
+  kids.seat = kart.on ? kart.seat(seatO) : cab.seat();
   {
     const w = kart.on && !calmMotion ? kart.rush : 0,
       was = wideK;
@@ -5272,8 +5291,12 @@ function step(dt) {
   } else {
     U.near.value = 4.2;
     const own = play.view(),
-      c = own || chat.view(kat.view(sideView(camAt(), dt), dt));
-    gaze.pose(own ? 'game' : 'me', c.p, gaze.look(c.p, c.l, gq), T - beganT < 0.2 ? 2.4 : 1.4, dt);
+      drv = cab.driving && !own,
+      c =
+        own ||
+        (drv && cab.view(camAt(), gaze.yaw, gaze.pitch, innerWidth < innerHeight)) ||
+        chat.view(kat.view(sideView(camAt(), dt), dt));
+    gaze.pose(own ? 'game' : drv ? 'cab' : 'me', c.p, gaze.look(c.p, c.l, gq), T - beganT < 0.2 ? 2.4 : 1.4, dt);
   }
   if (stash) stash.update(cam.position);
   rip.show(cam.position);
@@ -5603,6 +5626,7 @@ if (new URLSearchParams(location.search).has('debug'))
       later = v;
     },
     kart,
+    cab,
     chat,
     junk,
     showJunk,
