@@ -49,6 +49,7 @@ import { CAMPWAYS } from './ways.js';
 import { along, ripioBounds, wayOut, RIP } from './ripiomap.js';
 import { TREE, meadow } from './treemap.js';
 import { hold, edge } from './edges.js';
+import { makeWorldMap } from './worldmap.js';
 import { makeGaze } from './gaze.js';
 import { makeKart } from './ripkart.js';
 import { makeCraneRide } from './craneride.js';
@@ -3831,9 +3832,31 @@ function ripMap() {
   mapMe(x, P);
   x.restore();
 }
+const world = makeWorldMap({
+  W,
+  me,
+  snd,
+  say,
+  close: () => closePanel(),
+  open() {
+    if (panel !== 'map') toggleMap();
+    world.tab(true);
+  },
+  // why you cannot leave just now, or nothing
+  held: () =>
+    cine
+      ? 'In a moment. Something is happening here.'
+      : play.run
+        ? 'Finish this first, or stop it.'
+        : kart.race
+          ? 'Finish the race first.'
+          : '',
+  travel: (p, look) => mods0.go(p, look)
+});
 function toggleMap() {
   if (panel === 'map') return closePanel();
   open('map');
+  world.tab(false);
   if (camp1.map($('#mapc'), $('#mapc').getContext('2d'), P => mapMe($('#mapc').getContext('2d'), P, 1.15))) return;
   if (jest.map($('#mapc'), $('#mapc').getContext('2d'), P => mapMe($('#mapc').getContext('2d'), P, 1.15))) return;
   if (rip.ready && me.p.x > 120 && me.p.z < 20) return ripMap();
@@ -4455,10 +4478,17 @@ function step(dt) {
     if (go && first.state === 0 && rip.state !== 1 && jest.state !== 1 && me.p.x > 50 && me.p.z < -20 && me.p.x < 175)
       first.load();
     // Jesterday when you set out on the way east, or turn off the track behind Ripio
-    const byWheel = rip.ready && !kart.on && me.p.x > 244 && me.p.x < 275 && me.p.z > -2;
-    if (go && jest.state === 0 && rip.state !== 1 && first.state !== 1 && ((me.p.x > 47 && me.p.z > 14) || byWheel)) jest.load();
-    if (jest.state === 1 && ((me.p.x > 88 && me.p.z > 14) || byWheel)) {
-      jest.hurry();
+    const roomy = !touch && !Q.slow,
+      byWheel =
+        rip.ready &&
+        !kart.on &&
+        me.p.x > (roomy ? 190 : 225) &&
+        me.p.x < (roomy ? 330 : 275) &&
+        me.p.z > (roomy ? -110 : -45);
+    if (go && jest.state === 0 && rip.state !== 1 && first.state !== 1 && ((me.p.x > 47 && me.p.z > 14) || byWheel))
+      jest.load();
+    if (jest.state === 1 && ((me.p.x > 88 && me.p.z > 14) || (byWheel && me.p.z > 2 && me.p.x > 250))) {
+      jest.hurry(true);
       if (go) once('jestwait', 'Mist over the way. Somewhere behind it a barrel organ is out of tune.', 5);
     }
     if (go && jest.ready && me.p.x > 126 && me.p.z > 20 && me.p.x < 290)
@@ -4984,6 +5014,7 @@ function step(dt) {
     if (!kart.on && !play.run) {
       finds.see(see);
       tinker.see(see);
+      world.see(see);
       nights.see(see);
       extras.see(see);
       camp1.see(see);
@@ -5971,6 +6002,7 @@ if (new URLSearchParams(location.search).has('debug'))
     junk,
     showJunk,
     edge: (x, z) => edge(x, z, EDGE),
+    world,
     stick,
     more: n => mods0.more(n),
     YARD,

@@ -234,7 +234,23 @@ export const POSTS = [
     [
       ['CRANE', 245, -28],
       ['BUS', 258, -56],
-      ['GINGER', 230, -43]
+      ['GINGER', 230, -43],
+      ['JESTERDAY', 244, -14]
+    ]
+  ],
+  // behind the south fence, where the back way to Jesterday leaves the track
+  [
+    [252.4, 0.4],
+    [
+      ['JESTERDAY', 262, 8],
+      ['RIPIO', 241, -18]
+    ]
+  ],
+  [
+    [255.6, 48.2],
+    [
+      ['RIPIO', 263, 34],
+      ['WHEEL', 246, 30]
     ]
   ],
   [
@@ -261,7 +277,7 @@ const post = (b, list, x, z) => {
   tire(b, 0, 0.07, 0, 0.3);
   list.forEach(([w, tx, tz], i) => {
     const a = Math.atan2(tx - x, tz - z) - Math.PI / 2,
-      h = 0.3,
+      h = w.length > 7 ? 0.22 : 0.3,
       L = w.length * h * 0.97 + 0.5,
       y = 2.16 - i * 0.46,
       flip = false;

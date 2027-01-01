@@ -691,8 +691,9 @@ export function makeJest(X) {
           throw e;
         })));
     },
-    hurry() {
-      kit.pace = 0;
+    // soft: you are walking towards it. Shorter rests, but still in small bites, so that nothing stutters
+    hurry(soft) {
+      kit.pace = soft ? Math.min(kit.pace, 2) : 0;
     },
     inside: p => p.x > 118 && p.x < 306 && p.z > 6,
     // for the notebook, and for the workshop
