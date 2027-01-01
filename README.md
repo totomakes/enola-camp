@@ -42,7 +42,7 @@ The 18 keepsakes are 3D models from Fort Gotten, reduced in size for the web and
   - **Six memories.** Shake the snow globe, set the three dials, plant the signs, and more. Each one brings back something that was missing: the boat on the pond, a house, a hut, a tower
   - **Four cold fires.** Light them all and the kids gather round. Roast a marshmallow, and take it out while it is golden
   - **The lamp line.** Sixteen folding shelves round the tower of cubes. A lamp opens each one, and it folds up again behind you
-  - **Play about.** Pump the tyre swing and let go at the top, take the slide, row round the pond against Captain Ploop's time, and turn the three foxes until they look at each other
+  - **Play about.** Pump the tyre swing and let go at the top, take the slide, row round the pond against Captain Ploop's time, and turn four stone foxes until they all agree which way to look
   - **Find the eight cubes**, tune the radio to 108.7, eat a hot dog, shop at GOODNEEDS, and lie down in any of four beds
   - **Three things to wear:** a fox mask for steep ground, a cube hat that bounces, and a scarf that gets you running at once
 - **Race juice karts.** Karts the kids nailed together from crates, bicycle wheels and bottles of juice, on a track round the edge of the junkyard that is made the same way: painted tins and tyres for kerbs, signs spelled in scrap, banked bends, ramps, and a full loop. Race Nine-Bolt for two laps. Hold the jump key in a bend to drift, let go for a push. Space hops on a mattress spring, held while steering it drifts, and Shift squeezes the jug for a burst of speed. Three more karts wait along the woods path to be borrowed.
