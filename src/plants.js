@@ -18,6 +18,8 @@ import {
   plate,
   blot,
   crack,
+  dice,
+  made,
   drips,
   tuftOf,
   moss,
@@ -27,7 +29,6 @@ import {
   stumpSeat,
   cloth,
   vineOn,
-  made,
   fuzz,
   mark
 } from './kit.js';
@@ -1328,40 +1329,70 @@ const rootStump = b => {
     );
   }
 };
-const hollowLog = (len, r) => b => {
-  const c = '#6d5145';
+// a hollow log: bark in ridges, a knot or two, and both ends torn open, so that the pale wood shows where the splinters stand out
+const hollowLog = (len, r) => b =>
   on(b, [0, r * 0.85, 0], [R90, 0, 0.04], () => {
-    b.add(new Tin(r * 0.95, r, len, 12, 3, true), c, [0, 0, 0], [0, 0, 0], [1, 1, 1], 0, 0, 0.14);
-    b.add(new Tin(r * 0.74, r * 0.74, len, 10, 1, true), '#3a2a24', [0, 0, 0]);
-    for (const s of [-1, 1]) {
-      b.add(new THREE.RingGeometry(r * 0.72, r * 0.98, 12), '#9c7a60', [0, (s * len) / 2, 0], [-s * R90, 0, 0]);
-      for (let i = 0; i < 6; i++) {
-        const a = i * 1.05;
-        b.add(
-          new Tip(r * 0.2, r * 0.5, 4),
-          c,
-          [Math.cos(a) * r * 0.85, s * (len / 2 + r * 0.15), Math.sin(a) * r * 0.85],
-          [s > 0 ? 0 : Math.PI, 0, 0]
+    const few = b.far ? 2 : b.constructor.lite ? 1 : 0,
+      N = [28, 20, 12][few],
+      M = [6, 3, 1][few],
+      R = dice(len, r),
+      roll = n => Array.from({ length: n }, R),
+      turn = roll(N),
+      high = roll(N * (M + 1)),
+      // long splinters here and there, short ones between them
+      tear = [-1, 1].map(() => roll(N).map((v, i) => r * (i % 3 ? 0.02 + v * 0.14 : 0.06 + v * v * 0.34))),
+      at = (i, q, y) => {
+        const a = ((i + (turn[i % N] - 0.5) * 0.4) / N) * TAU;
+        return [Math.cos(a) * q, y, Math.sin(a) * q];
+      },
+      bark = (i, j) => {
+        const e =
+          j === 0 ? -len / 2 - tear[0][i % N] * 0.8 : j === M ? len / 2 + tear[1][i % N] * 0.8 : (j / M - 0.5) * len;
+        return at(
+          i,
+          r * ((i % 2 ? 0.93 : 1) + (high[(i % N) * (M + 1) + j] - 0.5) * 0.05 + (j === 0 || j === M ? 0.03 : 0)),
+          e
         );
-      }
+      },
+      wrap = (rows, c, mt, vary, back) =>
+        made(b, mt, () => {
+          const a = [];
+          for (let j = 1; j < rows.length; j++)
+            for (let i = 0; i < N; i++) {
+              const [p, q, s, t] = [rows[j - 1](i), rows[j - 1](i + 1), rows[j](i + 1), rows[j](i)];
+              if (back) a.push(...p, ...q, ...s, ...p, ...s, ...t);
+              else a.push(...p, ...s, ...q, ...p, ...t, ...s);
+            }
+          raw(b, a, c, { vary });
+        });
+    wrap(
+      Array.from({ length: M + 1 }, (_, j) => i => bark(i, j)),
+      '#7a5a49',
+      2,
+      0.34
+    );
+    for (const s of [0, 1]) {
+      const d = s ? 1 : -1,
+        T = tear[s],
+        edge = (q, k, o) => i => at(i, r * q, d * (len / 2 + T[i % N] * k - o)),
+        out = i => bark(i, s ? M : 0);
+      wrap([out, edge(0.9, 1, 0)], '#b58d6a', 2, 0.3, !s);
+      wrap([edge(0.9, 1, 0), edge(0.73, 0.35, 0.05)], '#cba47c', 2, 0.26, !s);
+      wrap([edge(0.73, 0.35, 0.05), i => at(i, r * 0.7, d * len * 0.3)], '#6b4a38', 2, 0.24, !s);
+      wrap([i => at(i, r * 0.7, d * len * 0.3), i => at(i, r * 0.66, 0)], '#35241d', 2, 0.1, !s);
     }
-    b.cyl(r * 0.7, r * 0.7, 0.04, '#1d1614', 0, 0, 0, [0, 0, 0], { seg: 10 });
-    ink(b, 0, () => {
-      for (let i = 0; i < 14; i++) {
-        const a = b.R() * TAU;
-        b.box(
-          0.03,
-          rr(b, 0.4, 1.2),
-          0.03,
-          '#33251f',
-          Math.cos(a) * r * 0.985,
-          rr(b, -0.35, 0.35) * len,
-          Math.sin(a) * r * 0.985
-        );
-      }
-    });
+    made(b, 1, () => b.cyl(r * 0.68, r * 0.68, 0.04, '#1d1614', 0, 0, 0, [0, 0, 0], { seg: 10 }));
+    // where branches broke off
+    if (!b.far)
+      for (const [a, y] of [
+        [0.5, len * 0.27],
+        [2.9, -len * 0.19]
+      ])
+        on(b, [Math.cos(a) * r * 0.9, y, Math.sin(a) * r * 0.9], [0, -a, 0], () => {
+          b.beam([0, 0, 0], [r * 0.34, r * 0.1, 0], r * 0.2, '#7a5a49', { r2: r * 0.13, seg: 7, vary: 0.2 });
+          b.beam([r * 0.33, r * 0.097, 0], [r * 0.35, r * 0.103, 0], r * 0.1, '#cba47c', { seg: 7 });
+        });
   });
-};
 const logFern = b => {
   hollowLog(3, 0.5)(b);
   moss(b, 0.05, 0.95, 0.5, 0.42, 0.5, 0.35);

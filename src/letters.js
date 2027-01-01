@@ -1,7 +1,7 @@
 // Lettering. `word` is a brush; `scrap` is what the kids do when there is no paint: every letter is nailed, tied or screwed together out of whatever was lying about.
 import * as THREE from 'three';
 import { Ring } from './look.js';
-import { on, paint, board, WOODS, ROPE, TRUNK } from './kit.js';
+import { on, paint, brush, board, WOODS, ROPE, TRUNK } from './kit.js';
 const GLY = {
   J: [
     [0.7, 1],
@@ -231,6 +231,21 @@ export const word = (b, t, x, y, h, r, col, z = 0.012, step = 1.05) =>
       else p.push([x + i * h * step * 0.92 + q[0] * h * 0.85, y + q[1] * h + Math.sin(i * 2.3) * h * 0.04]);
     }
   });
+// the same letters with a brush: flat strokes, for signs. mid: x is the middle of the word
+export const wide = (t, h) => (t.length - 1) * h * 0.966 + h * 0.85;
+export const write = (b, t, x, y, h, r, col, z = 0.012, o = {}) => {
+  if (o.mid) x -= wide(t, h) / 2;
+  [...t].forEach((c, i) => {
+    let p = [];
+    for (const q of [...(GLY[c] || []), null]) {
+      if (q) p.push([x + i * h * 0.966 + q[0] * h * 0.85, y + q[1] * h + Math.sin(i * 2.3) * h * 0.04]);
+      else {
+        if (p.length > 1) brush(b, p, r, col, z, o);
+        p = [];
+      }
+    }
+  });
+};
 const rnd = s => () => (s = (s * 16807) % 2147483647) / 2147483647,
   HOT = ['#e2503c', '#f6c33c', '#3fa79d', '#fff0d2', '#f08a3c', '#8fbf5a', '#e58ab0'];
 // the strokes of a letter as lists of points, in letter space (0..1)
