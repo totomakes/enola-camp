@@ -146,20 +146,38 @@ await tick(0.84, 'Casting shadows');
 const RICH = { value: 1.45 },
   GRAIN = { value: 1 },
   DOTP = { value: 1 },
+  // Film grain, worked out once: even, fine specks with no clumps (every speck is measured against its neighbours), so it never reads as a texture laid over the picture
+  FILM = {
+    value: (() => {
+      const N = 256,
+        raw = Float32Array.from({ length: N * N }, Math.random),
+        px = new Uint8Array(N * N),
+        at = (x, y) => raw[((y + N) % N) * N + ((x + N) % N)];
+      for (let y = 0; y < N; y++)
+        for (let x = 0; x < N; x++) {
+          let near = 0;
+          for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) near += at(x + i, y + j);
+          px[y * N + x] = Math.round(255 * (0.5 + (at(x, y) - near / 9) * 0.55));
+        }
+      const t = new THREE.DataTexture(px, N, N, THREE.RedFormat);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.magFilter = t.minFilter = THREE.LinearFilter;
+      t.needsUpdate = true;
+      return t;
+    })()
+  },
   solidOut = () => {
     const o = new OutputPass();
     o.uniforms.rich = o.material.uniforms.rich = RICH;
     o.uniforms.time = o.material.uniforms.time = U.time;
     o.uniforms.grain = o.material.uniforms.grain = GRAIN;
     o.uniforms.dotp = o.material.uniforms.dotp = DOTP;
+    o.uniforms.film = o.material.uniforms.film = FILM;
     o.material.fragmentShader = o.material.fragmentShader
-      .replace(
-        'void main()',
-        'uniform float rich, time, grain, dotp;\nfloat gh(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }\nfloat gv(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(gh(i), gh(i + vec2(1., 0.)), f.x), mix(gh(i + vec2(0., 1.)), gh(i + vec2(1., 1.)), f.x), f.y); }\n\t\tvoid main()'
-      )
+      .replace('void main()', 'uniform float rich, time, grain, dotp; uniform sampler2D film;\nvoid main()')
       .replace(
         /}\s*$/,
-        '{vec3 c = gl_FragColor.rgb; float l = dot(c, vec3(.299, .587, .114)), m = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)); c = mix(vec3(l), c, rich * (1. + .25 * (1. - m))); c = mix(c, c * c * (3. - 2. * c), .3); if (grain > 0.) { float y = dot(c, vec3(.299, .587, .114)); c *= mix(vec3(1.), mix(vec3(.9, 1.02, 1.07), vec3(1.06, 1., .9), smoothstep(.08, .62, y)), .8 * grain); vec2 v = vUv - .5; c *= 1. - .5 * grain * smoothstep(.34, .86, length(v * vec2(1.05, 1.))); float k = floor(mod(time * 12., 64.)); vec2 o = vec2(gh(vec2(k, 3.1)), gh(vec2(k, 7.7))) * 400., p = gl_FragCoord.xy / dotp; float n = (gv(p * .8 + o) - .5) * .62 + (gh(floor(p) + o) - .5) * .3 + (gv(p * .31 + o.yx) - .5) * .42, w = (gv(p * vec2(.16, .05) + 9.) - .5) * .5 + (gv(p * vec2(.045, .15)) - .5) * .5; c += (n * (.05 + .1 * sqrt(y) * (1. - y)) + w * .035 * (1. - y * .5)) * grain * vec3(1.04, 1., .95); } gl_FragColor = vec4(clamp(c, 0., 1.), 1.); } }'
+        '{vec3 c = gl_FragColor.rgb; float l = dot(c, vec3(.299, .587, .114)), m = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)); c = mix(vec3(l), c, rich * (1. + .25 * (1. - m))); c = mix(c, c * c * (3. - 2. * c), .3); if (grain > 0.) { float y = dot(c, vec3(.299, .587, .114)); c *= mix(vec3(1.), mix(vec3(.9, 1.02, 1.07), vec3(1.06, 1., .9), smoothstep(.08, .62, y)), .8 * grain); vec2 v = vUv - .5; c *= 1. - .5 * grain * smoothstep(.34, .86, length(v * vec2(1.05, 1.))); float t = mod(time * 10., 64.), k = floor(t), f = t - k; f = f * f * (3. - 2. * f); vec2 p = gl_FragCoord.xy / dotp / 256., h = vec2(.7548777, .5698403); float n = mix(texture2D(film, p + floor(256. * fract(k * h)) / 256.).r, texture2D(film, p + floor(256. * fract(mod(k + 1., 64.) * h)) / 256.).r, f) - .5; n /= sqrt(f * f + (1. - f) * (1. - f)); c += n * (.018 + .22 * y * (1. - y)) * grain * vec3(1.04, 1., .95); } gl_FragColor = vec4(clamp(c, 0., 1.), 1.); } }'
       );
     return o;
   };
@@ -189,7 +207,7 @@ function size() {
   renderer.setSize(w, h, false);
   comp.setPixelRatio(pr);
   comp.setSize(w, h);
-  DOTP.value = Math.max(1, pr * 1.15);
+  DOTP.value = Math.max(1, pr);
   PM.uniforms.px.value = ((h * pr) / Math.tan((cam.fov * Math.PI) / 360)) * 0.5;
 }
 
