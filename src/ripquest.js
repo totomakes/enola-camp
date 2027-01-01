@@ -6,8 +6,11 @@ import { makeClimb } from './climb.js';
 import { flame, flameMat } from './fire.js';
 import { Ring, Turned, small as weak } from './look.js';
 import { on, made, rope } from './kit.js';
-import { word, tower4, deckOf, legs } from './yard.js';
+import { word, tower4, legs } from './yard.js';
+import { at as place, floor as boards, lash } from './trim.js';
 import { scrap } from './letters.js';
+import { car, tyre } from './cars.js';
+import { BELT, makeJunkLift } from './junklift.js';
 import { RIP, SIDE, PATH, at, along, Y as MAP } from './ripiomap.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z),
   cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
@@ -22,7 +25,7 @@ export const BARRELS = [
     [25, 14],
     [15.81, 22.46],
     [32, 8],
-    [13.84, 5.92],
+    [14.55, 6.1],
     [24, 25]
   ],
   COST = [8, 8, 9, 9, 10, 10, 25],
@@ -299,10 +302,7 @@ const press = (lo, hi, ph) => T => {
   return lo + (hi - lo) * e;
 };
 const pa = press(2.5, 4.1, 0),
-  pb = press(3.5, 5.3, 1.5),
-  BX = -4.5,
-  BY = 11.6,
-  SL = 0.25;
+  pb = press(3.5, 5.3, 1.5);
 export const COURSE = [
   S('deck', -10, 0.55, 9.4, 1.3, 1.1),
   S('deck', -7.4, 1.35, 9.1, 0.8, 0.8),
@@ -319,12 +319,12 @@ export const COURSE = [
     say: 'Cars on strings. They swing out of step.'
   }),
   ...[
-    [6.8, 7, -7.2, 0],
-    [3.7, 7.7, -8, 1.7],
-    [0.5, 8.4, -7.4, 3.1],
-    [-2.8, 9.05, -8.1, 4.6]
+    [6.4, 7, -7.2, 0],
+    [3.27, 7.7, -8, 1.7],
+    [0.13, 8.4, -7.4, 3.1],
+    [-3, 9.05, -8.1, 4.6]
   ].map(([x, y, z, p]) =>
-    S('car', x, y, z, 1.15, 0.78, {
+    S('car', x, y, z, 0.95, 1.25, {
       at: T => [x, y + 0.06 * Math.sin(T * 1.9 + p), z + Math.sin(T * 1.25 + p) * 1.3, 0, 1, 1]
     })
   ),
@@ -332,11 +332,15 @@ export const COURSE = [
     cp: 1,
     say: 'The other arm. Let go while it still moves and you fly further.'
   }),
-  S('deck', Math.cos(A1 - 0.17 + Math.PI) * R, 10.5, Math.sin(A1 - 0.17 + Math.PI) * R, 1.6, 1.3, {
+  S('deck', -10, 10.5, 5.4, 1.5, 1.3, {
     cp: 1,
     say: 'The belt runs the wrong way, and it is not empty.'
   }),
-  S('belt', BX, BY, 5, 3, 0.95, { sl: SL, vx: -2.5, at: () => [BX, BY, 5, 0, 1, 1] })
+  S('belt', BELT.x, BELT.y, BELT.z, BELT.hx, BELT.hz, {
+    sl: BELT.sl,
+    vx: -BELT.v,
+    at: () => [BELT.x, BELT.y, BELT.z, 0, 1, 1]
+  })
 ];
 const TOP = [0.4, 4.4, 1.5],
   H = 12.9,
@@ -863,34 +867,76 @@ export function makeRipQuest(X, rip) {
       IRON = '#57524c',
       gy = W.heightAt(cx, cz),
       g = (x, z) => W.heightAt(cx + x, cz + z) - gy - 0.15;
+    // what the yard kids mended each floor with: a sign, a number plate, a door, a strip of carpet, tyres along the edge
+    const WOOD = ['#a88a68', '#94785a', '#b39775', '#85694f'];
+    const SCRAP = ['#d8a62e', '#3f8f9a', '#c4553f', '#d9cdb4', '#7d9a5a', '#c77f92'];
+    const patch = (b, s) => {
+      const c = SCRAP[s.i % 6],
+        d = SCRAP[(s.i + 2) % 6],
+        t = ((s.i * 7) % 5) * 0.09 - 0.18,
+        y = s.y;
+      b.mt = 7;
+      on(b, [s.hx * 0.36, y, -s.hz * 0.3], t, () => {
+        b.box(s.hx * 0.78, 0.022, s.hz * 0.72, c, 0, 0.006, 0, [0, 0, 0], { vary: 0.06 });
+        b.box(s.hx * 0.6, 0.008, 0.07, '#f0e6cf', 0, 0.02, s.hz * 0.2);
+        b.box(s.hx * 0.6, 0.008, 0.07, '#f0e6cf', 0, 0.02, -s.hz * 0.2);
+      });
+      on(b, [-s.hx * 0.42, y, s.hz * 0.36], -t * 1.4, () => {
+        b.box(s.hx * 0.6, 0.02, s.hz * 0.44, d, 0, 0.005, 0, [0, 0, 0], { vary: 0.06 });
+        b.mt = 4;
+        for (const e of [-1, 1])
+          for (const f of [-1, 1])
+            b.cyl(0.035, 0.04, 0.02, '#4a4642', e * s.hx * 0.25, 0.018, f * s.hz * 0.17, [0, 0, 0], { seg: 9 });
+      });
+      // along the side nobody jumps from
+      const o = Math.sign(s.z) || 1;
+      for (let i = 0; i < 2; i++) tyre(b, (i - 0.5) * s.hx * 0.95, y - 0.2, o * (s.hz + 0.13), [0, 0, i * 2], 0.34);
+      for (const e of [-1, 1]) lash(b, e * s.hx * 0.82, y, -o * s.hz * 0.68, 0.16, 0.25, 3);
+    };
     const look = b => {
       for (const s of COURSE)
         if (s.k === 'deck') {
           on(b, [s.x, 0, s.z], 0, () => {
-            deckOf(b, s.hx, s.hz, s.y);
+            place(b, 0, s.y, 0, 0, () => boards(b, s.hx, s.hz, WOOD, { i: s.i, loose: 0.03 }));
+            patch(b, s);
             b.mt = 4;
             const gr = g(s.x, s.z);
-            for (const e of [-1, 1])
+            if (s.y < 3.5) {
+              for (const e of [-1, 1])
+                for (const f of [-1, 1])
+                  b.beam(
+                    [e * s.hx * 0.82, gr, f * s.hz * 0.82],
+                    [e * s.hx * 0.82, s.y - 0.15, f * s.hz * 0.82],
+                    0.07,
+                    '#8a5a44',
+                    { seg: 8 }
+                  );
+              return;
+            }
+            // the high ones stand on one stout pipe each, so there is air between them and you see where to go
+            const k = s.y - 1.7;
+            b.beam([0, gr, 0], [0, k, 0], 0.2, '#8a5a44', { seg: 16 });
+            for (let y = 1.6; y < k - 0.3; y += 2.3)
+              b.cyl(0.24, 0.24, 0.18, '#6a564e', 0, y, 0, [0, 0, 0], { seg: 16 });
+            b.cyl(0.27, 0.27, 0.3, IRON, 0, k, 0, [0, 0, 0], { seg: 16 });
+            for (const e of [-1, 1]) {
               for (const f of [-1, 1])
-                b.beam(
-                  [e * s.hx * 0.82, gr, f * s.hz * 0.82],
-                  [e * s.hx * 0.82, s.y - 0.15, f * s.hz * 0.82],
-                  s.y > 4 ? 0.09 : 0.07,
-                  '#8a5a44',
-                  { seg: 8 }
-                );
-            const n = Math.floor(s.y / 2.2);
-            for (let i = 0; i < n; i++)
-              for (const f of [-1, 1]) {
-                const y0 = i * 2.2 + 0.2,
-                  y1 = y0 + 2;
-                b.beam([-s.hx * 0.82, y0, f * s.hz * 0.82], [s.hx * 0.82, y1, f * s.hz * 0.82], 0.035, IRON, {
-                  seg: 6
+                b.beam([e * 0.1, k, f * 0.1], [e * s.hx * 0.8, s.y - 0.16, f * s.hz * 0.8], 0.075, '#9a5a42', {
+                  seg: 9
                 });
-                b.beam([f * s.hx * 0.82, y1, -s.hz * 0.82], [f * s.hx * 0.82, y0, s.hz * 0.82], 0.035, IRON, {
-                  seg: 6
-                });
-              }
+              b.beam(
+                [-s.hx * 0.88, s.y - 0.16, e * s.hz * 0.8],
+                [s.hx * 0.88, s.y - 0.16, e * s.hz * 0.8],
+                0.06,
+                IRON,
+                {
+                  seg: 7
+                }
+              );
+            }
+            tyre(b, 0, gr + 0.34, 0, [Math.PI / 2, 0, s.x], 0.66);
+            b.mt = 3;
+            b.cyl(0.4, 0.46, 0.4, '#9a9488', 0, gr + 0.2, 0, [0, 0, 0], { seg: 18 });
           });
         }
       // the mast, its feet and the driver's cab
@@ -906,7 +952,7 @@ export function makeRipQuest(X, rip) {
         b.mt = 3;
       }
       on(b, [TOP[0], 0, TOP[1]], 0, () => {
-        deckOf(b, TOP[2] * 0.95, TOP[2] * 0.95, H);
+        place(b, 0, H, 0, 0, () => boards(b, TOP[2] * 0.95, TOP[2] * 0.95, WOOD, { loose: 0.03 }));
         b.mt = 4;
         for (const e of [-1, 1]) {
           b.beam([e * 1.1, H - 0.25, 1], [e * 0.7 - TOP[0], H - 3.6, -TOP[1] + 0.8], 0.09, YEL, { seg: 9 });
@@ -926,39 +972,44 @@ export function makeRipQuest(X, rip) {
         [1.5, 8.7, 6.7],
         [4.4, 8.8, 7.9]
       ]) {
+        // the posts stand to the left and right of the way, never in it
         b.mt = 4;
         for (const e of [-1, 1]) {
-          b.box(0.26, h, 0.34, '#9a5a42', x + e * 1.28, h / 2 + g(x, z), z, [0, 0, 0], { vary: 0.06 });
-          b.box(0.5, 0.25, 0.9, '#6a564e', x + e * 1.28, 0.1, z);
+          b.box(0.34, h, 0.26, '#9a5a42', x, h / 2 + g(x, z), z + e * 1.42, [0, 0, 0], { vary: 0.06 });
+          b.box(0.9, 0.25, 0.5, '#6a564e', x, 0.1, z + e * 1.42);
+          b.beam([x, h - 1.1, z + e * 1.4], [x, h - 0.2, z + e * 0.7], 0.08, '#6a564e', { seg: 8 });
+          for (let y = 1; y < h - 0.6; y += 0.8)
+            for (const f of [-1, 1])
+              b.cyl(0.04, 0.04, 0.03, '#c9a26a', x + f * 0.1, y, z + e * 1.56, [Math.PI / 2, 0, 0], { seg: 8 });
         }
-        b.box(3, 0.55, 1.1, '#9a5a42', x, h, z, [0, 0, 0], { vary: 0.06, bevel: 0.03 });
+        b.box(1.1, 0.55, 3.3, '#9a5a42', x, h, z, [0, 0, 0], { vary: 0.06, bevel: 0.03 });
         b.cyl(0.34, 0.34, 1, '#a59a90', x, h + 0.5, z, [0, 0, 0], { seg: 20 });
+        b.cyl(0.4, 0.4, 0.12, '#6a564e', x, h + 0.95, z, [0, 0, 0], { seg: 20 });
         b.mt = 7;
-        for (let i = 0; i < 6; i++)
-          b.box(0.2, 0.5, 0.02, i % 2 ? '#2b2724' : '#d8a62e', x - 1 + i * 0.4, h, z + 0.56, [0, 0, 0.5]);
+        for (const e of [-1, 1])
+          for (let i = 0; i < 6; i++)
+            b.box(0.02, 0.5, 0.2, i % 2 ? '#2b2724' : '#d8a62e', x + e * 0.56, h, z - 1 + i * 0.4, [0.5, 0, 0]);
       }
       // the beam the cars hang from
+      // it is held from behind, by two posts that stand clear of the cars and of you
       b.mt = 4;
-      for (const x of [9.3, -4.9])
-        for (const e of [-1, 1])
-          b.beam([x, g(x, -7.8 + e * 1.7), -7.8 + e * 1.7], [x, 13.2, -7.8 + e * 0.15], 0.13, '#8a5a44', { seg: 10 });
-      b.box(14.8, 0.5, 0.34, '#9a5a42', 2.2, 13.3, -7.8, [0, 0, 0], { vary: 0.07 });
-      for (const y of [13.05, 13.55]) b.box(14.8, 0.08, 0.6, '#8a5040', 2.2, y, -7.8);
-      // the belt's frame, and where the junk comes from
-      const by = x => BY + (x - BX) * SL;
-      for (const z of [4, 6]) {
-        b.beam([-7.6, by(-7.6) - 0.25, z], [-1.4, by(-1.4) - 0.25, z], 0.12, '#a0623f', { seg: 10 });
-        for (const x of [-6.9, -4.5, -2]) b.beam([x, g(x, z), z], [x, by(x) - 0.3, z], 0.1, '#8a5a44', { seg: 9 });
+      for (const x of [8.7, -4.6]) {
+        const z = -11.2,
+          gr = g(x, z);
+        b.beam([x, gr, z], [x, 13.9, z], 0.2, '#8a5a44', { seg: 16 });
+        for (const y of [2, 4.6, 7.2, 9.8]) b.cyl(0.24, 0.24, 0.18, '#6a564e', x, y, z, [0, 0, 0], { seg: 16 });
+        b.beam([x, 13.75, z - 0.3], [x, 13.75, -7.5], 0.14, '#9a5a42', { seg: 12 });
+        b.beam([x, 11.4, z], [x, 13.65, -8.9], 0.11, '#9a5a42', { seg: 10 });
+        b.beam([x, 13.6, z], [x, g(x, z - 2), z - 2], 0.1, '#8a5a44', { seg: 10 });
+        b.mt = 3;
+        for (const q of [z, z - 2]) b.box(0.9, 0.5, 0.9, '#9a9488', x, g(x, q) + 0.15, q, [0, 0.3, 0], { vary: 0.05 });
+        b.mt = 4;
       }
-      for (const x of [-7.5, -1.5]) b.cyl(0.2, 0.2, 2, IRON, x, by(x) - 0.22, 5, [Math.PI / 2, 0, 0], { seg: 18 });
-      for (let i = 0; i < 5; i++) {
-        b.beam([-6.9 + (i % 2) * 4.9, i * 2, 4], [-2 - (i % 2) * 4.9, i * 2 + 2, 4], 0.04, IRON, { seg: 6 });
-      }
-      b.mt = 7;
-      b.box(1.1, 0.9, 1.9, '#a88471', -1.6, by(-1.6) + 2.45, 5.15, [0, 0, 0], { vary: 0.05, bevel: 0.03 });
+      b.box(14.8, 0.5, 0.34, '#9a5a42', 2.05, 13.3, -7.8, [0, 0, 0], { vary: 0.07 });
+      for (const y of [13.05, 13.55]) b.box(14.8, 0.08, 0.6, '#8a5040', 2.05, y, -7.8);
+      lift.look(b);
       b.mt = 4;
       b.beam([-8.75, 9.6, -9.35], [-8.75, 12.55, -9.35], 0.05, IRON, { seg: 8 });
-      for (const z of [4.2, 6.1]) b.beam([-1.3, by(-1.4) - 0.3, z], [-1.3, by(-1.6) + 2.1, z], 0.07, IRON, { seg: 8 });
       for (const [x, y, z, u, v, w] of LAMPS) {
         b.mt = 1;
         b.blob(0.16, '#ffcf7a', x, y, z, [1, 1.1, 1], { glow: 1.1, vary: 0 });
@@ -968,8 +1019,8 @@ export function makeRipQuest(X, rip) {
       }
     };
     const LAMPS = [
-      [-0.6, 5.9, 8.7, 0.22, 6.4, 8.7],
-      [9.3, 9.1, -6.5, 9.3, 9.6, -7.2],
+      [1.5, 5.3, 10.75, 1.5, 5.8, 10.2],
+      [8.7, 9.3, -10.2, 8.7, 9.8, -11.1],
       [-8.5, 12, -8.9, -8.75, 12.5, -9.35],
       [-1.6, 14.7, 1.2, -0.8, 15.2, 0.8]
     ];
@@ -978,45 +1029,56 @@ export function makeRipQuest(X, rip) {
       if (s.k === 'deck') return;
       if (s.k === 'press') {
         b.mt = 4;
-        b.box(2, 0.22, 2, '#8d8378', 0, -0.11, 0, [0, 0, 0], { bevel: 0.03, vary: 0.04 });
-        b.cyl(0.26, 0.26, 4.4, '#b5ada2', 0, -2.4, 0, [0, 0, 0], { seg: 18 });
+        b.box(2, 0.2, 2, '#8d8378', 0, -0.12, 0, [0, 0, 0], { bevel: 0.03, vary: 0.04 });
+        for (let i = 0; i < 9; i++)
+          for (let j = 0; j < 5; j++)
+            b.box(0.13, 0.012, 0.035, '#a79d90', -0.8 + i * 0.2, -0.018, -0.68 + j * 0.3 + (i % 2) * 0.15, [
+              0,
+              i % 2 ? 0.7 : -0.7,
+              0
+            ]);
+        for (const e of [-1, 1])
+          for (const f of [-1, 1]) b.cyl(0.06, 0.07, 0.035, '#5d554d', e * 0.9, -0.01, f * 0.9, [0, 0, 0], { seg: 6 });
+        b.cyl(0.26, 0.26, 4.4, '#b5ada2', 0, -2.6, 0, [0, 0, 0], { seg: 18 });
+        tyre(b, 0, -0.38, 0, [Math.PI / 2, 0, 0], 0.62);
+        tyre(b, 0.04, -0.7, 0.03, [Math.PI / 2, 0, 1], 0.55);
         b.mt = 7;
-        for (let i = 0; i < 5; i++)
-          b.box(0.2, 0.03, 0.24, i % 2 ? '#2b2724' : '#d8a62e', -0.8 + i * 0.4, 0.004, 0.86, [0, 0.5, 0]);
+        for (const f of [-1, 1])
+          for (let i = 0; i < 5; i++)
+            b.box(0.22, 0.17, 0.02, i % 2 ? '#2b2724' : '#d8a62e', -0.8 + i * 0.4, -0.12, f * 1.005, [0, 0, 0.3]);
+        b.box(0.8, 0.012, 0.3, s.i % 2 ? '#c4553f' : '#3f8f9a', 0.1, -0.008, 0.1, [0, 0.3, 0], { vary: 0.05 });
         return;
       }
       if (s.k === 'car') {
-        const c = ['#3f8f9a', '#c77f92', '#d8a62e', '#7d9a5a'][s.i % 4];
+        // the cars themselves are real ones, hung in below. This is the rack on the roof, and its chains
+        b.mt = 2;
+        for (let i = 0; i < 7; i++)
+          b.box(
+            1.86,
+            0.05,
+            0.29,
+            ['#a88a68', '#94785a', '#b39775', '#85694f'][(i * 3 + s.i) % 4],
+            0,
+            -0.03,
+            -1.05 + i * 0.35,
+            [0, (i % 3) * 0.02 - 0.02, 0],
+            { vary: 0.07 }
+          );
         b.mt = 7;
-        b.add(
-          new THREE.BoxGeometry(2.3, 0.09, 1.56, 6, 1, 4).toNonIndexed(),
-          c,
-          [0, -0.045, 0],
-          [0, 0, 0],
-          [1, 1, 1],
-          0,
-          0,
-          0.06
-        );
-        for (const e of [-1, 1])
-          for (const f of [-1, 1]) b.beam([e * 1.08, -0.05, f * 0.72], [e * 1.5, -0.62, f * 0.84], 0.05, c, { seg: 7 });
-        b.box(3.9, 0.42, 1.76, c, 0.1, -0.86, 0, [0, 0, 0], { bevel: 0.08, vary: 0.06 });
-        b.mt = 1;
-        for (const f of [-1, 1])
-          for (const e of [-1.15, 1.4])
-            b.cyl(0.33, 0.33, 0.22, '#37343a', e, -1.05, f * 0.82, [Math.PI / 2, 0, 0], { seg: 20 });
+        b.box(0.7, 0.014, 0.5, SCRAP[(s.i + 1) % 6], 0.2, 0, 0.3, [0, 0.3, 0], { vary: 0.05 });
         b.mt = 4;
-        for (const e of [-1, 1])
-          for (const f of [-1, 1]) b.beam([e * 1.05, 0, f * 0.7], [0, 1.9, 0], 0.025, IRON, { seg: 5 });
+        for (const e of [-1, 1]) {
+          b.beam([e * 0.84, -0.09, -1.28], [e * 0.84, -0.09, 1.28], 0.04, IRON, { seg: 8 });
+          for (const f of [-1, 1]) {
+            b.beam([e * 0.84, -0.09, f * 1.05], [e * 0.72, -0.34, f * 0.95], 0.03, IRON, { seg: 7 });
+            b.beam([e * 0.9, -0.05, f * 1.2], [0, 1.9, 0], 0.025, IRON, { seg: 5 });
+          }
+        }
         return;
       }
-      if (s.k === 'belt') {
-        b.mt = 5;
-        on(b, [0, 0, 0], [0, 0, Math.atan(SL)], () =>
-          b.box(6.2, 0.1, 1.9, '#3b3538', 0, -0.05, 0, [0, 0, 0], { vary: 0.05 })
-        );
-      }
     };
+    const loop = new THREE.Group(),
+      lift = makeJunkLift({ small, mat: W.lit, root: loop, g });
     Build.lite = small;
     climb = makeClimb(X, {
       id: 'crane',
@@ -1039,7 +1101,11 @@ export function makeRipQuest(X, rip) {
       on: () => true,
       look,
       skin,
-      core: [[0, 0, 1, 0, 15.6]],
+      core: [
+        [0, 0, 1, 0, 15.6],
+        [-3.05, 1.5, 0.95, 0, 3],
+        [-5.35, 5, 0.6, 0, 3]
+      ],
       hint: 'The old crane still turns. Presses, magnets, cars on strings, and a belt that wants you gone.',
       won: t => `The top of the crane, in ${t} seconds. The driver\u2019s hat is still on its hook.`,
       prize: () => X.own('hook'),
@@ -1051,10 +1117,7 @@ export function makeRipQuest(X, rip) {
           m.g.position.set(m.x, m.y, m.z);
           m.g.rotation.set(-m.tz, 0, m.tx);
         }
-        for (const c of mag.junk) {
-          c.g.position.set(c.x, c.y, c.z);
-          c.g.rotation.y = c.r;
-        }
+        lift.show(climb.T);
         for (const s of COURSE) if (s.k === 'car' && s.g) s.g.rotation.x = Math.cos(climb.T * 1.25 + s.i) * 0.05;
         for (const [i, r] of mag.ropes.entries()) {
           const s = COURSE[8 + i];
@@ -1175,23 +1238,42 @@ export function makeRipQuest(X, rip) {
         first: 1
       })),
       ropes: [0, 1, 2, 3].map(() => part(chain)),
-      junk: [0, 1, 2].map(i => ({
-        i,
-        x: 0,
-        y: 0,
-        z: 0,
-        r: 0,
-        g: part(b => {
-          b.mt = i === 1 ? 4 : 2;
-          if (i === 1) {
-            b.cyl(0.36, 0.36, 0.8, '#4f7d86', 0, 0.36, 0, [Math.PI / 2, 0, 0], { seg: 22 });
-          } else {
-            b.box(0.72, 0.72, 0.72, '#a87849', 0, 0.36, 0, [0, 0, 0], { bevel: 0.03, vary: 0.08 });
-            for (const s of [-1, 1]) b.box(0.76, 0.1, 0.76, '#7d5533', 0, 0.36 + s * 0.28, 0);
-          }
-        })
-      }))
+      lift
     };
+    climb.root.add(loop);
+    // two old cars, each of them hung twice
+    for (const [i, o] of [
+      { col: '#d8a62e', two: '#d9cdb4', wheels: [1, 0, 2, 1], rust: 9, glass: 0.6 },
+      {
+        L: 2.1,
+        col: '#3f8f9a',
+        two: '#3f8f9a',
+        H: 1.5,
+        cab: [-1.98, 0.85, -1.45, 0.28],
+        posts: [-0.35],
+        ax: [-1.3, 1.3],
+        belt: 0.97,
+        hood: 0.86,
+        trunk: 0.97,
+        seams: [-0.35, 0.7],
+        grips: [-0.18],
+        wheels: [2, 1, 1, 0],
+        rust: 7,
+        glass: 0.8
+      }
+    ].entries()) {
+      const b = new Build(9981 + i);
+      on(b, [0, -1.78, 0.5], [0, Math.PI / 2, 0], () => car(b, o));
+      const geo = b.finish().geo;
+      for (const [k, s] of COURSE.filter(s => s.k === 'car').entries()) {
+        if (k % 2 !== i) continue;
+        const m = new THREE.Mesh(geo, W.lit);
+        m.castShadow = true;
+        m.userData.always = true;
+        m.rotation.y = k > 1 ? Math.PI : 0;
+        s.g.add(m);
+      }
+    }
     Build.lite = false;
     climb.root.traverse(o => {
       if (o.isMesh) o.userData.casts = o.parent === climb.root && !o.userData.moves;
@@ -1209,6 +1291,7 @@ export function makeRipQuest(X, rip) {
       a = A0 + (A1 - A0) * k;
     mag.a = a;
     mag.k = k;
+    mag.lift.tick(T, () => snd.clunk(0.35 * cl(1 - climb.near() / 40)));
     const px = me.p.x - climb.x,
       pz = me.p.z - climb.z,
       py = me.p.y - climb.gy,
@@ -1308,25 +1391,20 @@ export function makeRipQuest(X, rip) {
         }
       }
     }
-    for (const c of mag.junk) {
-      const u = (T * 0.115 + c.i / 3) % 1;
-      c.x = -1.7 - u * 6.6;
-      c.z = 5 + [0.46, -0.46, 0.46][(c.i + Math.floor(T * 0.115 + c.i / 3)) % 3];
-      c.y = c.x > -7.5 ? BY + (c.x - BX) * SL : BY - 3 * SL - (-7.5 - c.x) * 7;
-      c.r = c.i * 0.4 + (c.x < -7.5 ? (-7.5 - c.x) * 3 : 0);
+    for (const c of mag.lift.items)
       if (
         go &&
         kids.on &&
-        Math.hypot(px - c.x, pz - c.z) < 0.72 &&
-        Math.abs(py - kids.floor - c.y) < 0.6 &&
+        mag.lift.hits(c) &&
+        Math.hypot(px - c.p.x, pz - c.p.z) < 0.72 &&
+        Math.abs(py - kids.floor - c.p.y) < 0.6 &&
         kids.hop.mode === 'ground'
       ) {
         kids.fling(4);
         me.v.x = -7;
-        snd.thud(0.7);
+        snd.clunk(0.9);
         X.jolt(0.4);
       }
-    }
   }
 
   // ---- living

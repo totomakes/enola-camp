@@ -47,11 +47,13 @@ import { TREE, meadow } from './treemap.js';
 import { hold, edge } from './edges.js';
 import { makeGaze } from './gaze.js';
 import { makeKart } from './ripkart.js';
+import { makeCraneRide } from './craneride.js';
 import { makeGinger, RIGS, MADE, COSTK, GARAGE } from './ginger.js';
 import { makeFinds, CASES } from './finds.js';
 import { makeTinker, PARTS, DOG, STOPS, KEEP } from './tinker.js';
 import { makeExtras } from './extras.js';
 import { LOOKS } from './kartlooks.js';
+import { BODIES, SLOTS, STATS, slotOf, deal } from './karts.js';
 import { makeNights, DRINKS, LIGHTS, DISCS } from './nights.js';
 import { makeJunk, JUNK, TIP, KILO } from './junk.js';
 import { heap } from './heap.js';
@@ -1284,7 +1286,7 @@ const aimD = V(),
   wilds = makeWilds({
     bolts: () => junk.use('bolts'),
     kit: id => junk.use(id),
-    hands: () => fishing.on || kart.on || !!kids.seat || !!asks.carrying,
+    hands: () => fishing.on || kart.on || cab.on || !!kids.seat || !!asks.carrying,
     lost: () => finds.marks(),
     twice: () => stall.is('crown') || fishing.has('caps') || nights.has('luck'),
     extra: () => stall.is('chain'),
@@ -1315,6 +1317,7 @@ const aimD = V(),
       !mods.M.ghost &&
       !fishing.on &&
       !kart.on &&
+      !cab.on &&
       (!play.run || /night|kat|forty|heap/.test(play.run.kind)),
     // what else a seed can hit
     ping: k => {
@@ -1635,6 +1638,7 @@ const tinker = makeTinker(
     stops: () => showStops(),
     busy: () =>
       kart.on ||
+      cab.on ||
       !!(play.run && !play.run.over) ||
       !!cine ||
       house.clock !== null ||
@@ -1665,6 +1669,7 @@ const nightX = {
   },
   nights = makeNights(nightX, rip, junk);
 // features that live on their own in src/extras
+const cab = makeCraneRide({ ...climbX, small: touch, touch, bent: () => mods.bent() }, rip);
 const extras = makeExtras({
   ...climbX,
   rip,
@@ -1985,10 +1990,32 @@ function showCook() {
 const isOff = id => (G.off || []).includes(id),
   flipOff = id => {
     G.off = isOff(id) ? G.off.filter(k => k !== id) : [...(G.off || []), id];
+    if (!isOff(id)) alone(id);
     snd.clunk(0.5);
     kart.fresh();
     dress();
   };
+// two things cannot sit in the same place on a kart: the new one goes on, the other one waits
+function alone(id) {
+  const S = SLOTS.find(q => q[0] === slotOf(id));
+  if (!S) return;
+  const rest = S[2].map(q => q[0]).filter(k => k !== id);
+  G.off = [
+    ...new Set([
+      ...(G.off || []).filter(k => k !== id),
+      ...rest.filter(k => junk.has(k) || ginger.rig(k) || ginger.gear(k))
+    ])
+  ];
+}
+// which kart you drive: one of Ginger's bodies, the juice kart as she painted it, or just the juice kart
+function takeKart(id) {
+  const s = ginger.st();
+  s.body = BODIES[id] ? id : 0;
+  if (!s.body) s.plain = id === 'plain' ? 1 : 0;
+  snd.clunk(0.7);
+  ginger.bring();
+  kart.fresh();
+}
 function myThings() {
   const r = G.rip || {},
     list = [],
@@ -2006,11 +2033,16 @@ function myThings() {
   if (r.glove) gear('Pockets', 'glove', 'Magnet glove', 'Scrap comes to you from further away.');
   const who = kids.on ? kids.id : 'wisp';
   if (ginger.has(who))
-    add('Kart', 'look', LOOKS[who].n, LOOKS[who].p, !ginger.st().plain, () => {
-      ginger.st().plain = ginger.st().plain ? 0 : 1;
-      snd.clunk(0.7);
-      kart.fresh();
-    });
+    add('Kart', 'look', LOOKS[who].n, LOOKS[who].p, !ginger.st().plain && !ginger.st().body, () =>
+      takeKart(ginger.st().plain || ginger.st().body ? who : 'plain')
+    );
+  for (const id in BODIES)
+    if (ginger.has(id))
+      add('Kart', id, BODIES[id].n, BODIES[id].p, ginger.st().body === id, () =>
+        takeKart(ginger.st().body === id ? (ginger.st().plain ? 'plain' : who) : id)
+      );
+  for (const [, , L] of SLOTS)
+    for (const [id, n, how] of L) if (n && ginger.gear(id)) gear('Kart', id, n, `${how} ${deal(id)}.`);
   for (const [id, n, how] of RIGS) if (ginger.rig(id)) gear('Kart', id, n, how);
   for (const [id, n, how] of DOG) if (tinker.has(id)) gear('The dog', id, n, how);
   return list;
@@ -2294,6 +2326,7 @@ function forSale(where, row, btn, again) {
           k ? (s.scrap -= cost) : (G.caps -= cost);
           s.junk.push(id);
           if (where === 'slings') wilds.parade();
+          if (k) alone(id);
           if (k) kart.fresh();
           junk.sold();
           snd.chord([2, 5, 7, 9], 0.08, 0.08);
@@ -2468,6 +2501,7 @@ function showDiscs() {
   });
   sideShop(btn);
 }
+let stand = null;
 // Ginger's garage: scrap in, a kart of your own out
 function showGinger(line) {
   const el = (t, c, x) => {
@@ -2518,67 +2552,94 @@ function showGinger(line) {
     junk.state().scrap -= n;
     snd.tink(1);
   };
-  for (const id of [me1, ...['cat', 'fox', 'gas', 'wisp'].filter(k => k !== me1)]) {
-    const L = LOOKS[id],
+  // four bars: how it drives
+  const bars = (v, n) => {
+      const d = el('div', 'kb');
+      if (n) d.append(el('b', '', n));
+      STATS.forEach(([, name], i) => {
+        const t = el('span', '', name),
+          m = el('i');
+        m.style.setProperty('--v', Math.round((v[i] / 8) * 100) + '%');
+        m.setAttribute('role', 'img');
+        m.setAttribute('aria-label', `${name} ${Math.round(v[i])} of 8`);
+        d.append(t, m);
+      });
+      return d;
+    },
+    now = s.body && ginger.has(s.body) ? s.body : ginger.has(me1) && !s.plain ? me1 : 'plain',
+    name = now === 'plain' ? 'The juice kart' : (BODIES[now] || LOOKS[now]).n,
+    under = x => box.lastChild.firstChild.append(x);
+  box.append(bars(kart.bars(), `${name}, as it stands`));
+  box.append(el('h3', 'wg', 'Karts'));
+  row(
+    'The juice kart',
+    'The crate that started it. Good at everything, best at nothing.',
+    btn(now === 'plain' ? 'You drive this' : 'Drive this one', () => (takeKart('plain'), redo()), now !== 'plain')
+  );
+  under(bars(kart.bars('plain')));
+  for (const id of [me1, ...Object.keys(BODIES), ...['cat', 'fox', 'gas', 'wisp'].filter(k => k !== me1)]) {
+    const B = BODIES[id],
+      L = B || LOOKS[id],
       has = ginger.has(id),
-      mine = id === me1,
-      worn = has && !s.plain;
+      cost = B ? B.cost : COSTK;
     row(
       L.n,
-      L.p,
-      !mine
+      B ? L.p : id === me1 ? `The juice kart, done up for you. ${L.p}` : L.p,
+      !B && id !== me1
         ? btn(has ? `Waits for ${L.who}` : `For ${L.who}`, () => {}, false)
         : has
-          ? btn(
-              worn ? 'Take it all off again' : 'Put it back on',
-              () => {
-                s.plain = worn ? 1 : 0;
-                snd.clunk(0.7);
-                kart.fresh();
-                redo();
-              },
-              true,
-              !worn
-            )
+          ? btn(now === id ? 'You drive this' : 'Drive this one', () => (takeKart(id), redo()), now !== id)
           : btn(
-              `${COSTK} scrap`,
+              `${cost} scrap`,
               () => {
-                if (junk.state().scrap < COSTK || ginger.has(id)) return;
-                pay(COSTK);
+                if (junk.state().scrap < cost || ginger.has(id)) return;
+                pay(cost);
                 closePanel();
                 ginger.make(id);
                 store();
                 hud();
               },
-              bits >= COSTK
+              bits >= cost
             )
     );
+    if (B || id === me1) under(bars(kart.bars(id)));
   }
-  for (const [id, n, how, cost] of RIGS) {
-    const has = ginger.rig(id);
-    row(
-      n,
-      how,
-      btn(
-        has ? (isOff(id) ? 'Put it on' : 'Take it off') : `${cost} scrap`,
-        () => {
-          if (ginger.rig(id)) {
-            flipOff(id);
-            return redo();
-          }
-          if (junk.state().scrap < cost) return;
-          pay(cost);
-          ginger.bolt(id);
-          kart.fresh();
-          redo();
-        },
-        has || bits >= cost,
-        has ? isOff(id) : bits >= cost
-      )
-    );
+  box.append(el('h3', 'wg', 'Parts'), el('p', 'sm', 'They fit every kart. One in each place.'));
+  for (const [slot, title, L] of SLOTS) {
+    box.append(el('h4', 'ks', title));
+    for (const [id, n0, how0, cost0] of L) {
+      const old = JUNK.find(q => q[0] === id) || RIGS.find(q => q[0] === id),
+        [, n, how, cost] = n0 ? [id, n0, how0, cost0] : old,
+        own = () => junk.has(id) || ginger.rig(id) || ginger.gear(id),
+        has = own(),
+        on = has && !isOff(id);
+      row(
+        n,
+        how,
+        btn(
+          has ? (on ? 'Take it off' : 'Put it on') : `${cost} scrap`,
+          () => {
+            if (own()) flipOff(id);
+            else {
+              if (junk.state().scrap < cost) return;
+              pay(cost);
+              if (JUNK.includes(old)) junk.state().junk.push(id);
+              ginger.bolt(id);
+              alone(id);
+              kart.fresh();
+            }
+            ginger.bring();
+            redo();
+          },
+          has || bits >= cost,
+          has ? !on : bits >= cost
+        )
+      );
+      if (deal(id)) under(el('p', 'sm', deal(id)));
+    }
   }
-  forSale('kart', row, btn, redo);
   $('#plr').replaceChildren(btn('Back to the yard', closePanel, true));
+  if (!stand && ginger.bring()) stand = { t: 0 };
   if (panel !== 'play') open('play');
   $('#play').classList.add('side');
 }
@@ -2914,6 +2975,7 @@ const mods0 = {
         toastT = 0;
       }
       if (kart.on) kart.leave();
+      cab.off();
       if (play.run) play.stop(true);
       const f = $('#fade');
       f.classList.remove('go');
@@ -2984,6 +3046,9 @@ const mods0 = {
         const s = ginger.st();
         s.karts = ['cat', 'fox', 'gas', 'wisp'];
         s.rigs = RIGS.map(r => r[0]);
+        s.bodies = Object.keys(BODIES);
+        s.gear = SLOTS.flatMap(q => q[2].filter(p => p[1]).map(p => p[0]));
+        for (const [, , L] of SLOTS) alone(L[junk.has(L[0][0]) || !L[1] ? 0 : 1][0]);
         s.plain = 0;
         kart.fresh();
         store();
@@ -3183,7 +3248,7 @@ addEventListener('keydown', e => {
   if (e.repeat) return;
   if (MOVE[e.code]) tugs++;
   if (e.code === 'KeyE') act();
-  if (e.code === 'KeyF') find();
+  if (e.code === 'KeyF') cab.driving ? cab.start() : find();
   if (e.code === 'KeyR') freeing = 1;
   if (e.code === 'KeyQ') blink();
   if (e.code === 'KeyV') wilds.hold();
@@ -3193,7 +3258,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyN') panel ? closePanel() : showBook();
   if (e.code === 'KeyY') toggleMods();
   if (e.code === 'KeyG') panel ? closePanel() : showMine();
-  if (e.code === 'KeyX') play.stop();
+  if (e.code === 'KeyX') cab.driving ? cab.out() : play.stop();
   if (e.code === 'Escape') closePanel();
 });
 addEventListener('keyup', e => {
@@ -3370,6 +3435,7 @@ function busy() {
   const d = (x, z) => Math.hypot(me.p.x - x, me.p.z - z);
   if (
     kart.on ||
+    cab.on ||
     (play.run && play.run.kind !== 'forty') ||
     house.run ||
     (house.on && meadow(me.p.x, me.p.z) < 2) ||
@@ -3464,6 +3530,7 @@ function closePanel() {
   if (tour) {
     tour = null;
   }
+  stand = null;
   if (fit) {
     fit = null;
   }
@@ -3600,6 +3667,7 @@ $('#no').onclick = () => {
 };
 $('#yes').onclick = () => {
   if (kart.on) kart.leave();
+  cab.off();
   play.stop(true);
   G = fresh();
   fort.reset();
@@ -3648,6 +3716,7 @@ function ripMap() {
   x.translate(dx, 0);
   const P = rq.map(x, w);
   kart.map(x, P);
+  cab.map(x, P);
   junk.map(x, P);
   ginger.map(x, P);
   tinker.map(x, P);
@@ -4023,7 +4092,7 @@ function find() {
   hud();
 }
 function blink() {
-  if (!playing || cine) return;
+  if (!playing || cine || cab.on) return;
   if (kart.on && junk.use('horn')) {
     if (junk.honk() && kart.race) say('Honk! Nine-Bolt ducks.', 1.5);
     return;
@@ -4233,7 +4302,7 @@ function step(dt) {
   }
   const sy = Math.sin(me.yaw),
     cy = Math.cos(me.yaw),
-    walker = kids.on && go && !play.lock && !mods.M.ghost && !kart.on,
+    walker = kids.on && go && !play.lock && !mods.M.ghost && !kart.on && !cab.on,
     onFoot = kids.on && kids.hop.mode !== 'glide',
     push = Math.min(1, Math.hypot(ix, iz)),
     SP =
@@ -4305,6 +4374,10 @@ function step(dt) {
       me.yaw = a;
       me.pitch += (-0.24 - me.pitch) * damp(1.8, dt);
     }
+  } else if (cab.on) {
+    me.v.set(0, 0, 0);
+    cab.steer(dt, ix, iz, iy, go);
+    if (go) cab.look(dt, T - lookT);
   } else if (!walker) me.p.addScaledVector(me.v, dt);
   {
     const kind = play.run && play.run.kind,
@@ -4493,8 +4566,8 @@ function step(dt) {
       say: moved
     });
   } else if (kart.on) kart.sync(dt);
-  else if (!mods.M.ghost) W.collide(me.p, 0.42);
-  const gy = walker || kart.on ? -99 : floorHere() + kids.floor;
+  else if (!mods.M.ghost && !cab.on) W.collide(me.p, 0.42);
+  const gy = walker || kart.on || cab.on ? -99 : floorHere() + kids.floor;
   if (me.p.y < gy) {
     me.p.y += (gy - me.p.y) * damp(14, dt);
     me.v.y = Math.max(0, me.v.y);
@@ -4523,6 +4596,7 @@ function step(dt) {
   for (const c of climbs) c.tick(dt, T, go && !play.run, mods.bent());
   rq.tick(dt, T, go && !play.run);
   kart.tick(dt, go);
+  cab.tick(dt, T, go, !!play.run || kart.on);
   junk.tick(dt, go);
   ginger.tick(dt, go);
   finds.tick(dt, T, go);
@@ -4549,15 +4623,17 @@ function step(dt) {
     const t = asks.carrying,
       s = kart.clock
         ? kart.clock
-        : t
-          ? `Lantern berry: ${Math.ceil(t.left)} s`
-          : vanish.clock !== null
-            ? `Tower: ${vanish.clock.toFixed(1)} s`
-            : house.clock !== null
-              ? `Climb: ${house.clock.toFixed(1)} s`
-              : climbs.some(c => c.clock !== null)
-                ? `Climb: ${climbs.find(c => c.clock !== null).clock.toFixed(1)} s`
-                : camp1.clock;
+        : cab.clock
+          ? cab.clock
+          : t
+            ? `Lantern berry: ${Math.ceil(t.left)} s`
+            : vanish.clock !== null
+              ? `Tower: ${vanish.clock.toFixed(1)} s`
+              : house.clock !== null
+                ? `Climb: ${house.clock.toFixed(1)} s`
+                : climbs.some(c => c.clock !== null)
+                  ? `Climb: ${climbs.find(c => c.clock !== null).clock.toFixed(1)} s`
+                  : camp1.clock;
     if (s !== berryT) $('#berry').textContent = berryT = s;
   }
   {
@@ -4856,6 +4932,7 @@ function step(dt) {
     for (const c of climbs) for (const s of c.spots()) see(s.p, s.r, 0, { x: s.x, say: s.say, p: s.p });
     rq.see(see);
     kart.see(see);
+    if (!kart.on && !play.run) cab.see(see);
     junk.see(see);
     if (!kart.race) ginger.see(see);
     if (!kart.on && !play.run) {
@@ -4885,6 +4962,7 @@ function step(dt) {
   if (radio.digging) focus = null;
   if (camp1.on) focus = go ? camp1.action() : null;
   if (kart.on) focus = go ? kart.action() : null;
+  else if (cab.on) focus = go ? cab.action() : null;
   else if (fishing.on) focus = { x: () => {}, say: fishing.label, p: me.p };
   else if (!focus && !camp1.on && fishing.water && go && !play.run)
     focus = { x: () => fishing.cast(), say: 'Cast a line', p: me.p };
@@ -5249,6 +5327,7 @@ function step(dt) {
   fort.draw(dot, cam.position);
   rq.draw(dot, T, cam.position);
   kart.draw(dot, T, cam.position);
+  cab.draw(dot, T, cam.position);
   junk.draw(dot, T, cam.position);
   ginger.draw(dot, T, cam.position);
   finds.draw(dot, T, cam.position);
@@ -5293,6 +5372,7 @@ function step(dt) {
   kids.size = mods.M.size;
   kids.head = mods.M.head ? 0.7 : 0;
   kart.show(cam.position);
+  cab.show(dt, T, cam.position);
   junk.show(dt, T, cam.position);
   ginger.show(dt, T, cam.position);
   finds.show(dt, T, cam.position);
@@ -5300,7 +5380,7 @@ function step(dt) {
   nights.show(dt, T, cam.position);
   extras.show(dt, T, cam.position);
   camp1.show(dt, T, cam.position);
-  kids.seat = kart.on ? kart.seat(seatO) : camp1.seat;
+  kids.seat = kart.on ? kart.seat(seatO) : cab.seat() || camp1.seat;
   {
     const w = kart.on && !calmMotion ? kart.rush : 0,
       was = wideK;
@@ -5442,6 +5522,24 @@ function step(dt) {
     }
     U.near.value = 0.3;
     gaze.pose('fit', tmp, gaze.look(tmp, t2, gq), 1.4, dt);
+  } else if (stand) {
+    // while you choose, you look at your kart and not at the back of your own head
+    stand.t += dt;
+    const a = 0.3 + (calmMotion ? 0 : Math.sin(stand.t * 0.35) * 0.65),
+      tall = innerWidth < innerHeight,
+      r = tall ? 7.2 : 5.2,
+      p = kart.at;
+    tmp.set(p.x + Math.sin(a) * r, p.y + (tall ? 3 : 2), p.z + Math.cos(a) * r);
+    t2.copy(p).setY(p.y + (tall ? -0.9 : 0.95));
+    if (!tall) {
+      t2.x -= Math.cos(a) * 1.25;
+      t2.z += Math.sin(a) * 1.25;
+    }
+    U.near.value = 0.3;
+    gaze.pose('stand', tmp, gaze.look(tmp, t2, gq), 1.6, dt);
+    U.me.value.copy(p).setY(p.y + 3.4);
+    body.visible = body.visible && stand.t < 0.4;
+    pts.visible = true;
   } else if (tour) {
     // back away from the pile, then drift all the way round it
     tour.t += dt;
@@ -5467,8 +5565,12 @@ function step(dt) {
   } else {
     U.near.value = 4.2;
     const own = play.view(),
-      c = own || chat.view(kat.view(sideView(camAt(), dt), dt));
-    gaze.pose(own ? 'game' : 'me', c.p, gaze.look(c.p, c.l, gq), T - beganT < 0.2 ? 2.4 : 1.4, dt);
+      drv = cab.driving && !own,
+      c =
+        own ||
+        (drv && cab.view(camAt(), gaze.yaw, gaze.pitch, innerWidth < innerHeight)) ||
+        chat.view(kat.view(sideView(camAt(), dt), dt));
+    gaze.pose(own ? 'game' : drv ? 'cab' : 'me', c.p, gaze.look(c.p, c.l, gq), T - beganT < 0.2 ? 2.4 : 1.4, dt);
   }
   if (stash) stash.update(cam.position);
   rip.show(cam.position, first.show(cam.position) || jest.mine(cam.position));
@@ -5812,6 +5914,7 @@ if (new URLSearchParams(location.search).has('debug'))
       later = v;
     },
     kart,
+    cab,
     chat,
     junk,
     showJunk,

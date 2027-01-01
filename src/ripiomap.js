@@ -9,6 +9,8 @@ export const Y = D,
   RIP = { x: 190, z: -131, s: 3.6, n: 38 },
   SIDE = RIP.s * RIP.n,
   at = (c, r) => [RIP.x + c * RIP.s, RIP.z + r * RIP.s];
+// the old crane in the north that you can drive
+export const CAB = { x: RIP.x + 44.93, z: RIP.z + 24.21 };
 export const PATH = [
     [43, -29.6],
     [55, -30.6],

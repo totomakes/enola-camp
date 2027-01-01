@@ -6,6 +6,7 @@ import { on, board, cloth, rope, coil, pail, tire, stormLamp, plate } from './ki
 import { corr } from './yard.js';
 import { scrap } from './letters.js';
 import { LOOKS } from './kartlooks.js';
+import { BODIES, PART } from './karts.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z),
   TAU = Math.PI * 2,
   cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
@@ -60,6 +61,8 @@ export function makeGinger(X, rip, kart) {
       const r = (G().rip ||= {});
       r.karts ||= [];
       r.rigs ||= [];
+      r.bodies ||= [];
+      r.gear ||= [];
       return r;
     };
   const mesh = (fn, seed) => {
@@ -990,7 +993,8 @@ export function makeGinger(X, rip, kart) {
     get busy() {
       return S.w > 0;
     },
-    has: id => (G().rip?.karts || []).includes(id),
+    has: id => (G().rip?.[BODIES[id] ? 'bodies' : 'karts'] || []).includes(id),
+    gear: id => (G().rip?.gear || []).includes(id),
     rig: id => (G().rip?.rigs || []).includes(id),
     hello() {
       const r = st();
@@ -999,11 +1003,13 @@ export function makeGinger(X, rip, kart) {
     },
     make(id) {
       const r = st();
-      if (!r.karts.includes(id)) r.karts.push(id);
-      r.plain = 0;
+      const list = BODIES[id] ? r.bodies : r.karts;
+      if (!list.includes(id)) list.push(id);
+      if (BODIES[id]) r.body = id;
+      else r.body = r.plain = 0;
       S.w = 3.4;
       S.who = id;
-      kart.put(at.x + 1.4, at.z + 6.2, Math.PI / 2);
+      kart.put(at.x - 1.5, at.z + 10.6, 1.25);
       kart.hide = 1;
       if (show) {
         root.remove(show);
@@ -1015,9 +1021,16 @@ export function makeGinger(X, rip, kart) {
       root.add(show);
       snd.charge(0.6);
     },
+    // the kart rolls up in front of the garage, so that you see what you get
+    bring() {
+      const near = !!at && !kart.on && !kart.race && me.p.distanceTo(root.position) < 30;
+      if (near) kart.put(at.x - 1.5, at.z + 10.6, 1.25);
+      return near;
+    },
     bolt(id) {
-      const r = st();
-      if (!r.rigs.includes(id)) r.rigs.push(id);
+      const r = st(),
+        list = RIGS.some(q => q[0] === id) ? r.rigs : PART[id]?.n ? r.gear : null;
+      if (list && !list.includes(id)) list.push(id);
       S.nod = 1;
       S.tool = 1.4;
       snd.clunk(0.8);
@@ -1070,8 +1083,8 @@ export function makeGinger(X, rip, kart) {
           S.nod = 1;
           S.wave = 1.8;
           kart.fresh();
-          const n = st().karts.length;
-          say(`${LOOKS[S.who].say} ${BUILT[n % 3]}`, 6);
+          const n = st().karts.length + st().bodies.length;
+          say(`${(BODIES[S.who] || LOOKS[S.who]).say} ${BUILT[n % 3]}`, 6);
           X.later(6.5, () => say(NEXT, 3));
           X.store();
         }
