@@ -1,86 +1,1549 @@
 // Trees, water plants, rocks and logs, shaped after their paintings.
-import { sculpt, cap, chain } from './sculpt.js'; import { Ring, Tin, Tip } from './look.js';
+import { sculpt, cap, chain } from './sculpt.js';
+import { Ring, Tin, Tip } from './look.js';
 import * as THREE from 'three';
 import { TILE, MT } from './look.js';
-import { TAU, V, MOSS, MOSS2, IVY2, INK, pick, rr, on, ink, raw, plate, blot, crack, drips, tuftOf, moss, leafCloud, frondFern, flower5, stumpSeat, cloth, vineOn, made, fuzz, mark } from './kit.js';
-const R90 = Math.PI / 2, BK = '#5b463d', BK2 = '#77655c';
+import {
+  TAU,
+  V,
+  MOSS,
+  MOSS2,
+  IVY2,
+  INK,
+  pick,
+  rr,
+  on,
+  ink,
+  raw,
+  plate,
+  blot,
+  crack,
+  drips,
+  tuftOf,
+  moss,
+  leafCloud,
+  frondFern,
+  flower5,
+  stumpSeat,
+  cloth,
+  vineOn,
+  made,
+  fuzz,
+  mark
+} from './kit.js';
+const R90 = Math.PI / 2,
+  BK = '#5b463d',
+  BK2 = '#77655c';
 // a limb that bends through points, tapering
-export const limb = (b, pts, r0, r1, col, seg = 6) => { if (b.mt === undefined) return made(b, MT.BARK, () => limb(b, pts, r0, r1, col, seg)); const at = b.R() * 9; b.seam = [at, at, at]; b.tube(pts, r0, r1, col); b.seam = null; };
-const curve = (a, c, bend, n = 4) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, k = Math.sin(t * Math.PI); return a.map((v, j) => v + (c[j] - v) * t + bend[j] * k); });
-const flare = (b, r, h, n, col, out = 1.9) => { if (b.mt === undefined) return made(b, MT.BARK, () => flare(b, r, h, n, col, out)); for (let i = 0; i < n; i++) { const a = i / n * TAU + b.R() * .3; const c = Math.cos(a), t = Math.sin(a), at = (q, y) => [c * r * q, y, t * r * q]; b.tube([at(.45, h * 1.15), at(.8, h * .5), at(1 + (out - 1) * .45, h * .14), at(out * 1.12, -.2)], r * .44, r * .13, col); } };
-const bark = (b, r, h, n = 5) => 0 && ink(b, 0, () => { for (let i = 0; i < n; i++) { const a = b.R() * TAU, y = rr(b, .1, .6) * h, l = h * rr(b, .12, .3); b.beam([Math.cos(a) * r, y, Math.sin(a) * r], [Math.cos(a) * r * .97, y + l, Math.sin(a) * r * .97], .02, '#2b2220', { seg: 3 }); } });
+export const limb = (b, pts, r0, r1, col, seg = 6) => {
+  if (b.mt === undefined) return made(b, MT.BARK, () => limb(b, pts, r0, r1, col, seg));
+  const at = b.R() * 9;
+  b.seam = [at, at, at];
+  b.tube(pts, r0, r1, col);
+  b.seam = null;
+};
+const curve = (a, c, bend, n = 4) =>
+  Array.from({ length: n + 1 }, (_, i) => {
+    const t = i / n,
+      k = Math.sin(t * Math.PI);
+    return a.map((v, j) => v + (c[j] - v) * t + bend[j] * k);
+  });
+const flare = (b, r, h, n, col, out = 1.9) => {
+  if (b.mt === undefined) return made(b, MT.BARK, () => flare(b, r, h, n, col, out));
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * TAU + b.R() * 0.3;
+    const c = Math.cos(a),
+      t = Math.sin(a),
+      at = (q, y) => [c * r * q, y, t * r * q];
+    b.tube(
+      [at(0.45, h * 1.15), at(0.8, h * 0.5), at(1 + (out - 1) * 0.45, h * 0.14), at(out * 1.12, -0.2)],
+      r * 0.44,
+      r * 0.13,
+      col
+    );
+  }
+};
+const bark = (b, r, h, n = 5) =>
+  0 &&
+  ink(b, 0, () => {
+    for (let i = 0; i < n; i++) {
+      const a = b.R() * TAU,
+        y = rr(b, 0.1, 0.6) * h,
+        l = h * rr(b, 0.12, 0.3);
+      b.beam(
+        [Math.cos(a) * r, y, Math.sin(a) * r],
+        [Math.cos(a) * r * 0.97, y + l, Math.sin(a) * r * 0.97],
+        0.02,
+        '#2b2220',
+        { seg: 3 }
+      );
+    }
+  });
 // clump of leaves: a dark heart, then leafy sprigs laid like shingles from the crown down
-export const clump = (b, x, y, z, r, c, dk, o = {}) => { const f = o.flat ?? .8, tone = (a, k) => h => a + k * Math.min(1, Math.max(0, ((h - y) / f + r) / (2 * r))), few = b.far ? .27 : r < .85 ? 1.1 : .8, g0 = b.p.length / 3, tile = o.tile ?? TILE.sprig;
-  b.shade = tone(.16, .26); for (let i = 0, M = b.far ? 5 : 8; i < M; i++) { const t = i / M * Math.PI * 2, u = (i % 3 - 1) * .8, D = [Math.cos(t) * Math.cos(u), Math.sin(u), Math.sin(t) * Math.cos(u)], q = r * .85; b.strip(tile, [[x - D[0] * q * .7, y - D[1] * q * f * .7, z - D[2] * q * .7], [x, y, z], [x + D[0] * q * .7, y + D[1] * q * f * .7, z + D[2] * q * .7]], [-Math.sin(t), .3, Math.cos(t)], r * 1.5, dk, p => [p[0] - x, p[1] - y + .3, p[2] - z], { sway: .25, vary: .1, stiff: 1 }); }
-  const N = Math.round((13 + r * 15) * few * (o.dense ?? 1)), size = Math.min(1.25, .34 + r * .5) * (b.far ? 1.62 : 1) * (o.big ?? 1);
-  b.shade = tone(.5, .66); for (let i = 0; i < N; i++) { const v = 1 - 1.9 * (i + .5) / N, a = i * 2.39996 + b.R() * .5, q = Math.sqrt(1 - v * v), d = [Math.cos(a) * q, v, Math.sin(a) * q], D = V(d[0] * (.7 + .5 * Math.max(0, v)) + (b.R() - .5) * .5, d[1] * .45 - .32 * q + (b.R() - .5) * .3, d[2] * (.7 + .5 * Math.max(0, v)) + (b.R() - .5) * .5).normalize(), l = size * rr(b, .8, 1.25), S = V(d[0] + (b.R() - .5) * .8, d[1] + (b.R() - .5) * .8, d[2] + (b.R() - .5) * .8).cross(D).normalize(), k = r * (b.far ? .52 : .4), P = [x + d[0] * k, y + d[1] * k * f, z + d[2] * k], e = l * .95;
-    b.strip(tile, [P, [P[0] + D.x * e * .55 + d[0] * .06, P[1] + D.y * e * .55 + .09 * l, P[2] + D.z * e * .55 + d[2] * .06], [P[0] + D.x * e, P[1] + D.y * e - .06 * l, P[2] + D.z * e]], S.toArray(), l * .82, i % 4 === 3 ? dk : c, p => [p[0] - x, (p[1] - y) / f + r * .55, p[2] - z], { sway: .25, vary: .14, stiff: r > .85 }); }
-  b.shade = null; (b.groups = b.groups || []).push([g0, b.p.length / 3, x, y, z, r * 1.2]); };
+export const clump = (b, x, y, z, r, c, dk, o = {}) => {
+  const f = o.flat ?? 0.8,
+    tone = (a, k) => h => a + k * Math.min(1, Math.max(0, ((h - y) / f + r) / (2 * r))),
+    few = b.far ? 0.27 : r < 0.85 ? 1.1 : 0.8,
+    g0 = b.p.length / 3,
+    tile = o.tile ?? TILE.sprig;
+  b.shade = tone(0.16, 0.26);
+  for (let i = 0, M = b.far ? 5 : 8; i < M; i++) {
+    const t = (i / M) * Math.PI * 2,
+      u = ((i % 3) - 1) * 0.8,
+      D = [Math.cos(t) * Math.cos(u), Math.sin(u), Math.sin(t) * Math.cos(u)],
+      q = r * 0.85;
+    b.strip(
+      tile,
+      [
+        [x - D[0] * q * 0.7, y - D[1] * q * f * 0.7, z - D[2] * q * 0.7],
+        [x, y, z],
+        [x + D[0] * q * 0.7, y + D[1] * q * f * 0.7, z + D[2] * q * 0.7]
+      ],
+      [-Math.sin(t), 0.3, Math.cos(t)],
+      r * 1.5,
+      dk,
+      p => [p[0] - x, p[1] - y + 0.3, p[2] - z],
+      { sway: 0.25, vary: 0.1, stiff: 1 }
+    );
+  }
+  const N = Math.round((13 + r * 15) * few * (o.dense ?? 1)),
+    size = Math.min(1.25, 0.34 + r * 0.5) * (b.far ? 1.62 : 1) * (o.big ?? 1);
+  b.shade = tone(0.5, 0.66);
+  for (let i = 0; i < N; i++) {
+    const v = 1 - (1.9 * (i + 0.5)) / N,
+      a = i * 2.39996 + b.R() * 0.5,
+      q = Math.sqrt(1 - v * v),
+      d = [Math.cos(a) * q, v, Math.sin(a) * q],
+      D = V(
+        d[0] * (0.7 + 0.5 * Math.max(0, v)) + (b.R() - 0.5) * 0.5,
+        d[1] * 0.45 - 0.32 * q + (b.R() - 0.5) * 0.3,
+        d[2] * (0.7 + 0.5 * Math.max(0, v)) + (b.R() - 0.5) * 0.5
+      ).normalize(),
+      l = size * rr(b, 0.8, 1.25),
+      S = V(d[0] + (b.R() - 0.5) * 0.8, d[1] + (b.R() - 0.5) * 0.8, d[2] + (b.R() - 0.5) * 0.8)
+        .cross(D)
+        .normalize(),
+      k = r * (b.far ? 0.52 : 0.4),
+      P = [x + d[0] * k, y + d[1] * k * f, z + d[2] * k],
+      e = l * 0.95;
+    b.strip(
+      tile,
+      [
+        P,
+        [P[0] + D.x * e * 0.55 + d[0] * 0.06, P[1] + D.y * e * 0.55 + 0.09 * l, P[2] + D.z * e * 0.55 + d[2] * 0.06],
+        [P[0] + D.x * e, P[1] + D.y * e - 0.06 * l, P[2] + D.z * e]
+      ],
+      S.toArray(),
+      l * 0.82,
+      i % 4 === 3 ? dk : c,
+      p => [p[0] - x, (p[1] - y) / f + r * 0.55, p[2] - z],
+      { sway: 0.25, vary: 0.14, stiff: r > 0.85 }
+    );
+  }
+  b.shade = null;
+  (b.groups = b.groups || []).push([g0, b.p.length / 3, x, y, z, r * 1.2]);
+};
 // ragged curtain of moss hanging under a line
-const curtain = (b, a, c, len, n, col = '#8d8a68') => { n = Math.ceil(n * (b.far ? .5 : .8)); const G = new THREE.Color(col).lerp(new THREE.Color('#77854f'), .35), path = Array.isArray(a[0]) ? new THREE.CatmullRomCurve3(a.map(p => V(...p)), false, 'centripetal') : null, A = path ? path.getPoint(c) : V(...a), C = path ? path.getPoint(1) : V(...c), L = Math.max(.5, A.distanceTo(C)), dir = C.clone().sub(A).normalize(), wide = V(-dir.z, 0, dir.x).normalize();
-  for (let i = 0; i < n; i++) { const t = (i + b.R()) / n, P = path ? path.getPoint(c + (1 - c) * t) : A.clone().lerp(C, t), l = len * rr(b, .35, 1.2) * (.55 + .45 * Math.sin(t * 3)), w = Math.min(1.1, L / n * 1.7 + .3), s = dir.clone().setY(0).normalize().applyAxisAngle(V(0, 1, 0), (b.R() - .5) * 1.5), sd = i % 2 ? 1 : -1, r = path ? .17 * (1.4 - t) : .05, q = (x, y) => [P.x + wide.x * x * sd, P.y + y, P.z + wide.z * x * sd], k = (b.R() - .5) * .3;
+const curtain = (b, a, c, len, n, col = '#8d8a68') => {
+  n = Math.ceil(n * (b.far ? 0.5 : 0.8));
+  const G = new THREE.Color(col).lerp(new THREE.Color('#77854f'), 0.35),
+    path = Array.isArray(a[0])
+      ? new THREE.CatmullRomCurve3(
+          a.map(p => V(...p)),
+          false,
+          'centripetal'
+        )
+      : null,
+    A = path ? path.getPoint(c) : V(...a),
+    C = path ? path.getPoint(1) : V(...c),
+    L = Math.max(0.5, A.distanceTo(C)),
+    dir = C.clone().sub(A).normalize(),
+    wide = V(-dir.z, 0, dir.x).normalize();
+  for (let i = 0; i < n; i++) {
+    const t = (i + b.R()) / n,
+      P = path ? path.getPoint(c + (1 - c) * t) : A.clone().lerp(C, t),
+      l = len * rr(b, 0.35, 1.2) * (0.55 + 0.45 * Math.sin(t * 3)),
+      w = Math.min(1.1, (L / n) * 1.7 + 0.3),
+      s = dir
+        .clone()
+        .setY(0)
+        .normalize()
+        .applyAxisAngle(V(0, 1, 0), (b.R() - 0.5) * 1.5),
+      sd = i % 2 ? 1 : -1,
+      r = path ? 0.17 * (1.4 - t) : 0.05,
+      q = (x, y) => [P.x + wide.x * x * sd, P.y + y, P.z + wide.z * x * sd],
+      k = (b.R() - 0.5) * 0.3;
     // over the branch and down the other side, so it has something to hang from
-    b.strip(TILE.strand, [q(-r, -r * .5), q(0, r + .04), q(r + .05, -r * .4), q(r + .08 + k * .4, -l * .5), q(r + .02 + k, -l)], s.toArray(), u => w * (1 - .35 * u), '#' + G.getHexString(), [wide.x * sd, .35, wide.z * sd], { sway: .25, vary: .3, v0: 1, v1: 0 }); } };
+    b.strip(
+      TILE.strand,
+      [q(-r, -r * 0.5), q(0, r + 0.04), q(r + 0.05, -r * 0.4), q(r + 0.08 + k * 0.4, -l * 0.5), q(r + 0.02 + k, -l)],
+      s.toArray(),
+      u => w * (1 - 0.35 * u),
+      '#' + G.getHexString(),
+      [wide.x * sd, 0.35, wide.z * sd],
+      { sway: 0.25, vary: 0.3, v0: 1, v1: 0 }
+    );
+  }
+};
 
 // a tree of drooping needle branches round a trunk
-const conifer = (h, w, bare, rows, per, c1, c2, o = {}) => b => { made(b, MT.BARK, () => b.cyl(.05, o.trunk ?? .32, h * .97, BK, 0, h * .46, 0, [0, 0, 0], { seg: 8 })); b.post(.45, h * .5); flare(b, (o.trunk ?? .32), .5, 5, BK, 2.1); const far = b.far ? .6 : 1; rows = Math.round(rows * (b.far ? .62 : 1)); per = Math.round(per * far);
-  for (let i = 0; i < rows; i++) { const t = i / (rows - 1), y = h * (bare + (.97 - bare) * Math.pow(t, .92)), r = (w * Math.pow(1 - t, .86) + .28) * (i ? 1 : .8), g0 = b.p.length / 3, n = Math.max(4, Math.round(per * (1 - t * .45)));
-    for (let k = 0; k < n; k++) { const a = (k + (i % 2) * .5 + (b.R() - .5) * .45) / n * TAU, l = r * rr(b, .78, 1.18), c = Math.cos(a), s = Math.sin(a), lift = .1 + t * .5, dr = (o.droop ?? .42) * (1 - t * .6), at = q => [c * l * q, y + l * (lift * q - dr * q * q) , s * l * q], kk = .72 + .3 * t; b.shade = () => kk * (k % 3 ? 1 : .8); const roll = (b.R() - .5) * .7; b.strip(TILE.fir, b.far ? [at(0), at(1)] : [at(0), at(.5), at(1)], [-s, roll, c], q => l * (b.far ? 1.02 : .72) * (1 - .14 * q), (k + i) % 3 ? c1 : c2, p => [p[0], r * .9, p[2]], { sway: .1 + t * .2, vary: .14 }); }
-    (b.groups = b.groups || []).push([g0, b.p.length / 3, 0, y, 0, r]); }
-  b.shade = null; for (let k = 0; k < 3; k++) { const a = k / 3 * Math.PI; b.strip(TILE.fir, [[0, h * .9, 0], [0, h * 1.06, 0]], [Math.cos(a), 0, Math.sin(a)], .5, c1, [Math.cos(a), 1, 0], { sway: .3 }); } };
-const pine = (h, w, tiers, bare, c1, c2) => conifer(h, w * 1.12, bare, Math.round(tiers * 1.7), 9, c1, c2, { droop: .5 });
-const spruce = (h, w, tiers, per, c1, c2) => conifer(h, w * 1.05, .14, Math.round(tiers * 1.7), per + 2, c1, c2, { trunk: h * .025, droop: .36 });
-const oak = (h, c1, c2, dk) => b => { const T = '#7d6d63', w = h * .33; flare(b, .5, .9, 6, T, 2); limb(b, [[0, -.2, 0], [.05, h * .2, 0], [0, h * .38, .05]], .55, .42, T, 8); b.post(.65, h * .5); bark(b, .5, h * .4, 7); for (let i = 0; i < 5; i++) { const a = i / 5 * TAU + .4; limb(b, curve([0, h * .34, 0], [Math.cos(a) * w * .8, h * (.58 + (i % 2) * .1), Math.sin(a) * w * .8], [0, .25, 0], 3), .24, .1, T, 6); } for (let i = 0; i < 13; i++) { const L = i < 7 ? 0 : i < 12 ? 1 : 2, a = i * 2.4 + L, r = [w * 1.0, w * .62, 0][L], y = h * [.54, .76, .88][L] + (i % 2) * .4; clump(b, Math.cos(a) * r, y, Math.sin(a) * r, w * [.5, .56, .6][L] * rr(b, .9, 1.12), i % 3 ? c1 : c2, dk, { n: 13 }); } };
-const birch = b => { const W = '#dedad0', h = 8.2; limb(b, [[0, -.3, 0], [.08, 2.4, 0], [-.05, 4.6, .05], [.05, 6.8, 0]], .23, .09, W, 7); b.post(.35, 6); flare(b, .2, .35, 4, '#3a3230', 2); const br = []; for (let i = 0; i < 5; i++) { const a = i * 2.3, e = [Math.cos(a) * 1.5, 5 + i * .55, Math.sin(a) * 1.5]; limb(b, curve([0, 3.4 + i * .55, 0], e, [0, .2, 0], 2), .09, .04, W, 5); br.push(e); } ink(b, 0, () => { for (let i = 0; i < 20; i++) { const a = b.R() * TAU, y = .2 + b.R() ** 1.4 * 5.5, r = .235 - y * .018; b.box(rr(b, .1, .26), rr(b, .04, .11), .03, '#2f2927', Math.cos(a) * r + .03, y, Math.sin(a) * r, [0, -a + R90, (b.R() - .5) * .4]); } }); for (const [x, y, z, r] of [...br.map(e => [e[0], e[1] + .1, e[2], .98]), [0, 7.7, 0, 1.1], [.7, 6.9, -.6, .95], [-.8, 6.6, .5, .95]]) { clump(b, x, y, z, r, pick(b, ['#64938f', '#548580']), '#3d6b6c', { n: 14, leaf: .42 }); curtain(b, [x - r * .7, y - r * .4, z], [x + r * .7, y - r * .4, z + r * .4], 1.0, 8, '#4d7d7b'); } };
-const deadPine = b => { const h = 7.2; limb(b, [[0, -.3, 0], [.08, 2.4, 0], [-.04, 5, 0], [.03, h, 0]], .36, .03, BK2, 7); b.post(.45, h); flare(b, .34, .6, 6, BK2, 2.4); bark(b, .32, 5, 7); for (let i = 0; i < 13; i++) { const a = i * 2.4, y = 1.7 + i * .38, l = (2 - i * .11) * rr(b, .75, 1.2), c = Math.cos(a), s = Math.sin(a), P = [[0, y, 0], [c * l * .45, y + (i % 3 ? .05 : -.15), s * l * .45], [c * l * .8, y + .12, s * l * .8], [c * l * 1.05, y + (i % 2 ? .42 : -.12), s * l * 1.05]]; ink(b, .7, () => { limb(b, P, .095, .02, BK2, 5); for (const k of [1, 2]) b.beam(P[k], [P[k][0] + c * .3 - s * .32, P[k][1] + .3, P[k][2] + s * .3 + c * .32], .035, BK2, { r2: .01, seg: 4 }); }); } };
-const deadCurl = b => { const T = '#7a6a60', P = [[-.1, -.3, 0], [.32, .7, .05], [.3, 1.5, 0], [-.25, 2.3, .1], [-.2, 3.1, 0]]; limb(b, P, .5, .27, T, 8); b.post(.5, 3); flare(b, .48, .7, 6, T, 2.4); bark(b, .42, 2, 6); const B = (a, l, up, y0, r = .2) => { const c = Math.cos(a), s = Math.sin(a), p = [[-.2, y0, 0], [c * l * .4 - .2, y0 + up * .2, s * l * .4], [c * l * .65 - .2, y0 + up * .65, s * l * .65], [c * l * .95 - .2, y0 + up * .75, s * l * .95], [c * l * 1.1 - .2, y0 + up, s * l * 1.1]]; ink(b, .8, () => { limb(b, p, r, .035, T, 6); b.beam(p[2], [p[2][0] - s * .55 + c * .1, p[2][1] + .6, p[2][2] + c * .55], .07, T, { r2: .015 }); b.beam(p[3], [p[3][0] + s * .5 + c * .3, p[3][1] - .1, p[3][2] - c * .5 + s * .3], .05, T, { r2: .012 }); }); }; B(.1, 1.9, 1.5, 3); B(2.4, 1.7, 2.1, 3); B(4.2, 1.5, 1.7, 2.9); B(3.3, 1.9, .5, 2.4, .14); B(5.6, 1.3, 2.4, 3.05, .16); };
-const snag = b => { const T = '#a29aa3', h = 11; limb(b, [[0, -.4, 0], [.05, 3, 0], [-.05, 7, 0], [.02, 9.6, 0]], .95, .55, T, 9); b.mt = MT.BARK; for (const [x, z, y] of [[.3, .1, 11.4], [-.25, .2, 10.8], [0, -.3, 12], [-.3, -.2, 10.3]]) b.add(new Tip(.24, y - 9, 4), T, [x, (y + 9) / 2, z]); b.post(.9, h); flare(b, .9, 1.4, 7, T, 1.6); ink(b, 0, () => { }); for (const [a, y, q] of [[1.1, 6.6, .2], [.1, 4.9, .16], [2.6, 3.4, .15]]) { const r = .95 - y * .042; on(b, [Math.cos(a) * r, y, Math.sin(a) * r], [0, R90 - a, 0], () => { b.add(new Ring(q * 1.15, q * .42), T, [0, 0, -.02], [0, 0, 0], [1, 1.45, .8]); made(b, MT.PLAIN, () => b.blob(q, '#17120f', 0, 0, -.03, [1, 1.4, .35], { rough: .05 })); }); } for (const [a, y, l, u] of [[.2, 5.2, 3.4, 1.4], [2.9, 5.8, 3.6, 1.5], [1.6, 8, 2.6, 2.4], [3.9, 8.6, 2.7, 2.6], [5.3, 8.2, 2.7, 2.7], [4.6, 5.4, 2.8, 1]]) { const c = Math.cos(a), s = Math.sin(a), p = curve([c * .5, y, s * .5], [c * l, y + u, s * l], [0, -.45, 0], 4); limb(b, p, .3, .05, T, 6); b.beam(p[2], [p[2][0] + c * .5 - s * .6, p[2][1] + .9, p[2][2] + s * .5 + c * .6], .1, T, { r2: .02 }); curtain(b, p, .2, 2.6, 15); } b.mt = undefined; };
-const pad = (b, x, y, z, r, c, dk) => { clump(b, x, y, z, r, c, dk, { flat: .42, tile: TILE.feather, dense: 1.15 }); };
-const cypress = (c1, c2, dk, T) => b => { const h = 15; limb(b, [[0, -.4, 0], [.05, 5, 0], [-.05, 9, .05], [0, 12.4, 0]], .62, .34, T, 9); b.post(.95, h * .75); for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; limb(b, [[Math.cos(a) * .3, 6.2 + b.R() * 1.4, Math.sin(a) * .3], [Math.cos(a) * .4, 4, Math.sin(a) * .4], [Math.cos(a) * .62, 1.8, Math.sin(a) * .62], [Math.cos(a) * 1.25, -.5, Math.sin(a) * 1.25]], .06, .36, T, 6); } b.tube([[0, -.5, 0], [0, .5, 0], [0, 2.2, 0], [0, 4.6, 0]], 1.05, .42, T, { vary: .02 }); bark(b, .55, 11, 9);
-  for (const [a, y, l, u, r] of [[.3, 9.6, 3.0, 1.3, 1.5], [2.8, 9.9, 3.3, 1.1, 1.65], [1.5, 8.2, 2.7, .7, 1.1], [4.5, 9.0, 2.9, 1.2, 1.4], [5.6, 7.6, 2.6, .5, 1.0]]) { const c = Math.cos(a), s = Math.sin(a), p = curve([0, y - .9, 0], [c * l, y + u, s * l], [0, -.15, 0], 3); limb(b, p, .24, .1, T, 6); pad(b, p[3][0], p[3][1] + .35, p[3][2], r, c1, dk); curtain(b, p, .3, 2.8, 14); } for (const a of [3.6, .9]) limb(b, [[0, 6.3, 0], [Math.cos(a) * 1.3, 6.8, Math.sin(a) * 1.3], [Math.cos(a) * 2, 7.4, Math.sin(a) * 2]], .13, .03, T, 5); curtain(b, [-.4, 6.7, -.2], [-1.6, 6.9, -.8], 1.8, 7);
-  for (const [x, z, y, r] of [[0, 0, 14.2, 2.0], [1.4, .7, 13.4, 1.5], [-1.4, .4, 13.5, 1.5], [.2, -1.5, 13.3, 1.5]]) { limb(b, [[0, 11.6, 0], [x * .8, y - .5, z * .8]], .22, .1, T, 5); clump(b, x, y, z, r, c2, dk, { flat: .55, tile: TILE.feather, dense: 1.1 }); } };
-const cypressBig = (c1, c2, dk, T) => b => { const h = 12.5; b.post(1.5, h * .6); limb(b, [[0, -.4, 0], [0, 2.4, 0], [.05, 5, 0], [0, 7.4, 0]], 1.5, .7, T, 12); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, k = 1 + (i % 2) * .2; limb(b, [[Math.cos(a) * .5, 7 + b.R() * 1.2, Math.sin(a) * .5], [Math.cos(a) * .72, 5.2, Math.sin(a) * .72], [Math.cos(a) * 1.0, 3.2, Math.sin(a) * 1.0], [Math.cos(a) * 1.5 * k, 1.1, Math.sin(a) * 1.5 * k], [Math.cos(a) * 2.3 * k, -.5, Math.sin(a) * 2.3 * k]], .08, .5, T, 7); } b.tube([[0, -.6, 0], [0, 1.2, 0], [0, 3.4, 0], [0, 5.6, 0]], 1.95, .66, T, { vary: .02 }); bark(b, 1.0, 7, 12);
-  for (const [a, y, l, u, r] of [[.1, 7.4, 4.4, 1.6, 1.7], [1.1, 7.8, 3.8, 2.6, 1.6], [2.2, 7.6, 4.0, 2.2, 1.6], [3.1, 7.0, 4.6, 1.5, 1.8], [4.1, 7.9, 3.9, 2.6, 1.6], [5.2, 7.5, 4.2, 2.0, 1.6], [2.7, 5.2, 4.0, .9, 1.25], [.5, 5.0, 3.9, .7, 1.2], [4.8, 5.3, 3.7, .8, 1.15]]) { const c = Math.cos(a), s = Math.sin(a), p = curve([c * .4, y - .8, s * .4], [c * l, y + u, s * l], [0, .3, 0], 4); limb(b, p, .4, .12, T, 6); pad(b, p[4][0], p[4][1] + .3, p[4][2], r, c1, dk); curtain(b, p, .4, 3, 17); } for (const [x, z, y, r] of [[0, 0, 11.6, 2.4], [1.9, 1.2, 10.8, 1.7], [-1.8, 1.0, 10.9, 1.7], [.3, -2, 10.7, 1.7]]) { limb(b, [[0, 7, 0], [x * .4, 9, z * .4], [x, y - .3, z]], .4, .14, T, 6); clump(b, x, y, z, r, c2, dk, { flat: .45, tile: TILE.feather, dense: 1.1 }); } };
-const cypressSapling = b => { const T = '#8a8450', h = 5.8; limb(b, [[0, -.3, 0], [.05, 2.5, 0], [0, h, 0]], .24, .06, T, 7); b.post(.3, 3); flare(b, .2, .5, 5, T, 1.7); for (const [a, y, l, r] of [[0, 2.1, 1.1, .62], [2.1, 2.3, 1.15, .66], [4.2, 2.2, 1.1, .62], [1, 3.3, 1.05, .62], [3.1, 3.4, 1.05, .64], [5.2, 3.35, 1, .6], [.4, 4.4, .55, .5], [2.6, 4.5, .55, .5], [4.7, 4.4, .55, .5]]) { const p = [Math.cos(a) * l, y + .45, Math.sin(a) * l]; b.beam([0, y, 0], p, .07, T, { r2: .03 }); clump(b, ...p, r, pick(b, ['#8b9a4c', '#9aa656']), '#5f7038', { flat: .6, tile: TILE.feather, dense: .7 }); if (y < 3) curtain(b, [p[0] * .5, p[1] - .2, p[2] * .5], [p[0] * 1.3, p[1] - .2, p[2] * 1.3], .9, 6, '#a3935f'); } clump(b, 0, 5.5, 0, .5, '#9aa656', '#5f7038', { flat: 1.3, tile: TILE.feather, dense: .8 }); };
-const mangrove = b => { const T = '#7a4d47', h = 11.5; limb(b, [[0, 3.1, 0], [.1, 4.6, 0], [0, 6.6, 0]], .42, .32, T, 8); b.post(1, h * .6); for (let i = 0; i < 15; i++) { const a = i / 15 * TAU + b.R() * .2, r = rr(b, 1.9, 3.7), c = Math.cos(a), s = Math.sin(a), y = rr(b, 2.9, 4.4); limb(b, [[c * .15, y, s * .15], [c * r * .4, y - .9, s * r * .4], [c * r * .78, y - 2.4, s * r * .78], [c * r, -1.3, s * r]], .2, .12, T, 5); if (i % 3 === 0) limb(b, [[c * r * .4, y - .9, s * r * .4], [c * r * .7 - s * .5, .9, s * r * .7 + c * .5], [c * r * .72 - s * .6, -1.3, s * r * .72 + c * .6]], .12, .09, T, 5); } for (let i = 0; i < 7; i++) { const a = i * 2.4; limb(b, curve([0, 6.1, 0], [Math.cos(a) * 2.3, 8.1 + (i % 3) * .5, Math.sin(a) * 2.3], [0, .2, 0], 3), .2, .07, T, 5); } for (let i = 0; i < 12; i++) { const L = i < 7 ? 0 : i < 11 ? 1 : 2, a = i * 2.4 + L, r = [2.7, 1.6, 0][L]; clump(b, Math.cos(a) * r, [8.0, 9.5, 10.4][L] + (i % 2) * .4, Math.sin(a) * r, [1.35, 1.5, 1.6][L], i % 3 ? '#4b6f4c' : '#3f6045', '#2b4738', { flat: .68, n: 15 }); } curtain(b, [-2, 7.4, 1], [2.2, 7.4, -1], 1.8, 9, '#5d6a4c'); };
-const willow = b => { const T = '#6d5146'; limb(b, [[0, -.4, 0], [-.35, 1.5, 0], [-1.3, 3.4, .1], [-2.1, 5.3, .1], [-2.5, 6.8, 0]], .72, .22, T, 9); flare(b, .6, .8, 7, T, 2.2); b.post(.7, 2.8); b.post(.5, 5, -1.4); bark(b, .6, 2, 5); const tops = [[-2.6, 8.7, 0, 1.5], [-.6, 8.0, .9, 1.35], [-4.3, 7.6, .7, 1.35], [-2.2, 8.2, -1.6, 1.35], [-3.0, 7.9, 1.9, 1.3], [.3, 6.9, -.6, 1.15], [-5.2, 6.4, -.6, 1.1]]; tops.forEach(([x, y, z, r], i) => { limb(b, curve([-1.5 - (i % 3) * .4, 3.8 + (i % 3) * .9, .1], [x, y - .3, z], [0, .5, 0], 3), .22, .08, T, 5); clump(b, x, y, z, r, i % 2 ? '#a09a5e' : '#918b52', '#6d6b3e', { flat: .55, n: 12, w: .2 }); const n = 9; for (let k = 0; k < n; k++) { const a = k / n * TAU, c = Math.cos(a), s = Math.sin(a), q = [x + c * r * .88, y - .1, z + s * r * .88]; curtain(b, [q[0] - s * .3, q[1], q[2] + c * .3], [q[0] + s * .3, q[1], q[2] - c * .3], y * .55, 6, k % 2 ? '#a39c60' : '#857f49'); } }); };
+const conifer =
+  (h, w, bare, rows, per, c1, c2, o = {}) =>
+  b => {
+    made(b, MT.BARK, () => b.cyl(0.05, o.trunk ?? 0.32, h * 0.97, BK, 0, h * 0.46, 0, [0, 0, 0], { seg: 8 }));
+    b.post(0.45, h * 0.5);
+    flare(b, o.trunk ?? 0.32, 0.5, 5, BK, 2.1);
+    const far = b.far ? 0.6 : 1;
+    rows = Math.round(rows * (b.far ? 0.62 : 1));
+    per = Math.round(per * far);
+    for (let i = 0; i < rows; i++) {
+      const t = i / (rows - 1),
+        y = h * (bare + (0.97 - bare) * Math.pow(t, 0.92)),
+        r = (w * Math.pow(1 - t, 0.86) + 0.28) * (i ? 1 : 0.8),
+        g0 = b.p.length / 3,
+        n = Math.max(4, Math.round(per * (1 - t * 0.45)));
+      for (let k = 0; k < n; k++) {
+        const a = ((k + (i % 2) * 0.5 + (b.R() - 0.5) * 0.45) / n) * TAU,
+          l = r * rr(b, 0.78, 1.18),
+          c = Math.cos(a),
+          s = Math.sin(a),
+          lift = 0.1 + t * 0.5,
+          dr = (o.droop ?? 0.42) * (1 - t * 0.6),
+          at = q => [c * l * q, y + l * (lift * q - dr * q * q), s * l * q],
+          kk = 0.72 + 0.3 * t;
+        b.shade = () => kk * (k % 3 ? 1 : 0.8);
+        const roll = (b.R() - 0.5) * 0.7;
+        b.strip(
+          TILE.fir,
+          b.far ? [at(0), at(1)] : [at(0), at(0.5), at(1)],
+          [-s, roll, c],
+          q => l * (b.far ? 1.02 : 0.72) * (1 - 0.14 * q),
+          (k + i) % 3 ? c1 : c2,
+          p => [p[0], r * 0.9, p[2]],
+          { sway: 0.1 + t * 0.2, vary: 0.14 }
+        );
+      }
+      (b.groups = b.groups || []).push([g0, b.p.length / 3, 0, y, 0, r]);
+    }
+    b.shade = null;
+    for (let k = 0; k < 3; k++) {
+      const a = (k / 3) * Math.PI;
+      b.strip(
+        TILE.fir,
+        [
+          [0, h * 0.9, 0],
+          [0, h * 1.06, 0]
+        ],
+        [Math.cos(a), 0, Math.sin(a)],
+        0.5,
+        c1,
+        [Math.cos(a), 1, 0],
+        { sway: 0.3 }
+      );
+    }
+  };
+const pine = (h, w, tiers, bare, c1, c2) =>
+  conifer(h, w * 1.12, bare, Math.round(tiers * 1.7), 9, c1, c2, { droop: 0.5 });
+const spruce = (h, w, tiers, per, c1, c2) =>
+  conifer(h, w * 1.05, 0.14, Math.round(tiers * 1.7), per + 2, c1, c2, { trunk: h * 0.025, droop: 0.36 });
+const oak = (h, c1, c2, dk) => b => {
+  const T = '#7d6d63',
+    w = h * 0.33;
+  flare(b, 0.5, 0.9, 6, T, 2);
+  limb(
+    b,
+    [
+      [0, -0.2, 0],
+      [0.05, h * 0.2, 0],
+      [0, h * 0.38, 0.05]
+    ],
+    0.55,
+    0.42,
+    T,
+    8
+  );
+  b.post(0.65, h * 0.5);
+  bark(b, 0.5, h * 0.4, 7);
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * TAU + 0.4;
+    limb(
+      b,
+      curve(
+        [0, h * 0.34, 0],
+        [Math.cos(a) * w * 0.8, h * (0.58 + (i % 2) * 0.1), Math.sin(a) * w * 0.8],
+        [0, 0.25, 0],
+        3
+      ),
+      0.24,
+      0.1,
+      T,
+      6
+    );
+  }
+  for (let i = 0; i < 13; i++) {
+    const L = i < 7 ? 0 : i < 12 ? 1 : 2,
+      a = i * 2.4 + L,
+      r = [w * 1.0, w * 0.62, 0][L],
+      y = h * [0.54, 0.76, 0.88][L] + (i % 2) * 0.4;
+    clump(b, Math.cos(a) * r, y, Math.sin(a) * r, w * [0.5, 0.56, 0.6][L] * rr(b, 0.9, 1.12), i % 3 ? c1 : c2, dk, {
+      n: 13
+    });
+  }
+};
+const birch = b => {
+  const W = '#dedad0',
+    h = 8.2;
+  limb(
+    b,
+    [
+      [0, -0.3, 0],
+      [0.08, 2.4, 0],
+      [-0.05, 4.6, 0.05],
+      [0.05, 6.8, 0]
+    ],
+    0.23,
+    0.09,
+    W,
+    7
+  );
+  b.post(0.35, 6);
+  flare(b, 0.2, 0.35, 4, '#3a3230', 2);
+  const br = [];
+  for (let i = 0; i < 5; i++) {
+    const a = i * 2.3,
+      e = [Math.cos(a) * 1.5, 5 + i * 0.55, Math.sin(a) * 1.5];
+    limb(b, curve([0, 3.4 + i * 0.55, 0], e, [0, 0.2, 0], 2), 0.09, 0.04, W, 5);
+    br.push(e);
+  }
+  ink(b, 0, () => {
+    for (let i = 0; i < 20; i++) {
+      const a = b.R() * TAU,
+        y = 0.2 + b.R() ** 1.4 * 5.5,
+        r = 0.235 - y * 0.018;
+      b.box(rr(b, 0.1, 0.26), rr(b, 0.04, 0.11), 0.03, '#2f2927', Math.cos(a) * r + 0.03, y, Math.sin(a) * r, [
+        0,
+        -a + R90,
+        (b.R() - 0.5) * 0.4
+      ]);
+    }
+  });
+  for (const [x, y, z, r] of [
+    ...br.map(e => [e[0], e[1] + 0.1, e[2], 0.98]),
+    [0, 7.7, 0, 1.1],
+    [0.7, 6.9, -0.6, 0.95],
+    [-0.8, 6.6, 0.5, 0.95]
+  ]) {
+    clump(b, x, y, z, r, pick(b, ['#64938f', '#548580']), '#3d6b6c', { n: 14, leaf: 0.42 });
+    curtain(b, [x - r * 0.7, y - r * 0.4, z], [x + r * 0.7, y - r * 0.4, z + r * 0.4], 1.0, 8, '#4d7d7b');
+  }
+};
+const deadPine = b => {
+  const h = 7.2;
+  limb(
+    b,
+    [
+      [0, -0.3, 0],
+      [0.08, 2.4, 0],
+      [-0.04, 5, 0],
+      [0.03, h, 0]
+    ],
+    0.36,
+    0.03,
+    BK2,
+    7
+  );
+  b.post(0.45, h);
+  flare(b, 0.34, 0.6, 6, BK2, 2.4);
+  bark(b, 0.32, 5, 7);
+  for (let i = 0; i < 13; i++) {
+    const a = i * 2.4,
+      y = 1.7 + i * 0.38,
+      l = (2 - i * 0.11) * rr(b, 0.75, 1.2),
+      c = Math.cos(a),
+      s = Math.sin(a),
+      P = [
+        [0, y, 0],
+        [c * l * 0.45, y + (i % 3 ? 0.05 : -0.15), s * l * 0.45],
+        [c * l * 0.8, y + 0.12, s * l * 0.8],
+        [c * l * 1.05, y + (i % 2 ? 0.42 : -0.12), s * l * 1.05]
+      ];
+    ink(b, 0.7, () => {
+      limb(b, P, 0.095, 0.02, BK2, 5);
+      for (const k of [1, 2])
+        b.beam(P[k], [P[k][0] + c * 0.3 - s * 0.32, P[k][1] + 0.3, P[k][2] + s * 0.3 + c * 0.32], 0.035, BK2, {
+          r2: 0.01,
+          seg: 4
+        });
+    });
+  }
+};
+const deadCurl = b => {
+  const T = '#7a6a60',
+    P = [
+      [-0.1, -0.3, 0],
+      [0.32, 0.7, 0.05],
+      [0.3, 1.5, 0],
+      [-0.25, 2.3, 0.1],
+      [-0.2, 3.1, 0]
+    ];
+  limb(b, P, 0.5, 0.27, T, 8);
+  b.post(0.5, 3);
+  flare(b, 0.48, 0.7, 6, T, 2.4);
+  bark(b, 0.42, 2, 6);
+  const B = (a, l, up, y0, r = 0.2) => {
+    const c = Math.cos(a),
+      s = Math.sin(a),
+      p = [
+        [-0.2, y0, 0],
+        [c * l * 0.4 - 0.2, y0 + up * 0.2, s * l * 0.4],
+        [c * l * 0.65 - 0.2, y0 + up * 0.65, s * l * 0.65],
+        [c * l * 0.95 - 0.2, y0 + up * 0.75, s * l * 0.95],
+        [c * l * 1.1 - 0.2, y0 + up, s * l * 1.1]
+      ];
+    ink(b, 0.8, () => {
+      limb(b, p, r, 0.035, T, 6);
+      b.beam(p[2], [p[2][0] - s * 0.55 + c * 0.1, p[2][1] + 0.6, p[2][2] + c * 0.55], 0.07, T, { r2: 0.015 });
+      b.beam(p[3], [p[3][0] + s * 0.5 + c * 0.3, p[3][1] - 0.1, p[3][2] - c * 0.5 + s * 0.3], 0.05, T, { r2: 0.012 });
+    });
+  };
+  B(0.1, 1.9, 1.5, 3);
+  B(2.4, 1.7, 2.1, 3);
+  B(4.2, 1.5, 1.7, 2.9);
+  B(3.3, 1.9, 0.5, 2.4, 0.14);
+  B(5.6, 1.3, 2.4, 3.05, 0.16);
+};
+const snag = b => {
+  const T = '#a29aa3',
+    h = 11;
+  limb(
+    b,
+    [
+      [0, -0.4, 0],
+      [0.05, 3, 0],
+      [-0.05, 7, 0],
+      [0.02, 9.6, 0]
+    ],
+    0.95,
+    0.55,
+    T,
+    9
+  );
+  b.mt = MT.BARK;
+  for (const [x, z, y] of [
+    [0.3, 0.1, 11.4],
+    [-0.25, 0.2, 10.8],
+    [0, -0.3, 12],
+    [-0.3, -0.2, 10.3]
+  ])
+    b.add(new Tip(0.24, y - 9, 4), T, [x, (y + 9) / 2, z]);
+  b.post(0.9, h);
+  flare(b, 0.9, 1.4, 7, T, 1.6);
+  ink(b, 0, () => {});
+  for (const [a, y, q] of [
+    [1.1, 6.6, 0.2],
+    [0.1, 4.9, 0.16],
+    [2.6, 3.4, 0.15]
+  ]) {
+    const r = 0.95 - y * 0.042;
+    on(b, [Math.cos(a) * r, y, Math.sin(a) * r], [0, R90 - a, 0], () => {
+      b.add(new Ring(q * 1.15, q * 0.42), T, [0, 0, -0.02], [0, 0, 0], [1, 1.45, 0.8]);
+      made(b, MT.PLAIN, () => b.blob(q, '#17120f', 0, 0, -0.03, [1, 1.4, 0.35], { rough: 0.05 }));
+    });
+  }
+  for (const [a, y, l, u] of [
+    [0.2, 5.2, 3.4, 1.4],
+    [2.9, 5.8, 3.6, 1.5],
+    [1.6, 8, 2.6, 2.4],
+    [3.9, 8.6, 2.7, 2.6],
+    [5.3, 8.2, 2.7, 2.7],
+    [4.6, 5.4, 2.8, 1]
+  ]) {
+    const c = Math.cos(a),
+      s = Math.sin(a),
+      p = curve([c * 0.5, y, s * 0.5], [c * l, y + u, s * l], [0, -0.45, 0], 4);
+    limb(b, p, 0.3, 0.05, T, 6);
+    b.beam(p[2], [p[2][0] + c * 0.5 - s * 0.6, p[2][1] + 0.9, p[2][2] + s * 0.5 + c * 0.6], 0.1, T, { r2: 0.02 });
+    curtain(b, p, 0.2, 2.6, 15);
+  }
+  b.mt = undefined;
+};
+const pad = (b, x, y, z, r, c, dk) => {
+  clump(b, x, y, z, r, c, dk, { flat: 0.42, tile: TILE.feather, dense: 1.15 });
+};
+const cypress = (c1, c2, dk, T) => b => {
+  const h = 15;
+  limb(
+    b,
+    [
+      [0, -0.4, 0],
+      [0.05, 5, 0],
+      [-0.05, 9, 0.05],
+      [0, 12.4, 0]
+    ],
+    0.62,
+    0.34,
+    T,
+    9
+  );
+  b.post(0.95, h * 0.75);
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * TAU;
+    limb(
+      b,
+      [
+        [Math.cos(a) * 0.3, 6.2 + b.R() * 1.4, Math.sin(a) * 0.3],
+        [Math.cos(a) * 0.4, 4, Math.sin(a) * 0.4],
+        [Math.cos(a) * 0.62, 1.8, Math.sin(a) * 0.62],
+        [Math.cos(a) * 1.25, -0.5, Math.sin(a) * 1.25]
+      ],
+      0.06,
+      0.36,
+      T,
+      6
+    );
+  }
+  b.tube(
+    [
+      [0, -0.5, 0],
+      [0, 0.5, 0],
+      [0, 2.2, 0],
+      [0, 4.6, 0]
+    ],
+    1.05,
+    0.42,
+    T,
+    { vary: 0.02 }
+  );
+  bark(b, 0.55, 11, 9);
+  for (const [a, y, l, u, r] of [
+    [0.3, 9.6, 3.0, 1.3, 1.5],
+    [2.8, 9.9, 3.3, 1.1, 1.65],
+    [1.5, 8.2, 2.7, 0.7, 1.1],
+    [4.5, 9.0, 2.9, 1.2, 1.4],
+    [5.6, 7.6, 2.6, 0.5, 1.0]
+  ]) {
+    const c = Math.cos(a),
+      s = Math.sin(a),
+      p = curve([0, y - 0.9, 0], [c * l, y + u, s * l], [0, -0.15, 0], 3);
+    limb(b, p, 0.24, 0.1, T, 6);
+    pad(b, p[3][0], p[3][1] + 0.35, p[3][2], r, c1, dk);
+    curtain(b, p, 0.3, 2.8, 14);
+  }
+  for (const a of [3.6, 0.9])
+    limb(
+      b,
+      [
+        [0, 6.3, 0],
+        [Math.cos(a) * 1.3, 6.8, Math.sin(a) * 1.3],
+        [Math.cos(a) * 2, 7.4, Math.sin(a) * 2]
+      ],
+      0.13,
+      0.03,
+      T,
+      5
+    );
+  curtain(b, [-0.4, 6.7, -0.2], [-1.6, 6.9, -0.8], 1.8, 7);
+  for (const [x, z, y, r] of [
+    [0, 0, 14.2, 2.0],
+    [1.4, 0.7, 13.4, 1.5],
+    [-1.4, 0.4, 13.5, 1.5],
+    [0.2, -1.5, 13.3, 1.5]
+  ]) {
+    limb(
+      b,
+      [
+        [0, 11.6, 0],
+        [x * 0.8, y - 0.5, z * 0.8]
+      ],
+      0.22,
+      0.1,
+      T,
+      5
+    );
+    clump(b, x, y, z, r, c2, dk, { flat: 0.55, tile: TILE.feather, dense: 1.1 });
+  }
+};
+const cypressBig = (c1, c2, dk, T) => b => {
+  const h = 12.5;
+  b.post(1.5, h * 0.6);
+  limb(
+    b,
+    [
+      [0, -0.4, 0],
+      [0, 2.4, 0],
+      [0.05, 5, 0],
+      [0, 7.4, 0]
+    ],
+    1.5,
+    0.7,
+    T,
+    12
+  );
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * TAU,
+      k = 1 + (i % 2) * 0.2;
+    limb(
+      b,
+      [
+        [Math.cos(a) * 0.5, 7 + b.R() * 1.2, Math.sin(a) * 0.5],
+        [Math.cos(a) * 0.72, 5.2, Math.sin(a) * 0.72],
+        [Math.cos(a) * 1.0, 3.2, Math.sin(a) * 1.0],
+        [Math.cos(a) * 1.5 * k, 1.1, Math.sin(a) * 1.5 * k],
+        [Math.cos(a) * 2.3 * k, -0.5, Math.sin(a) * 2.3 * k]
+      ],
+      0.08,
+      0.5,
+      T,
+      7
+    );
+  }
+  b.tube(
+    [
+      [0, -0.6, 0],
+      [0, 1.2, 0],
+      [0, 3.4, 0],
+      [0, 5.6, 0]
+    ],
+    1.95,
+    0.66,
+    T,
+    { vary: 0.02 }
+  );
+  bark(b, 1.0, 7, 12);
+  for (const [a, y, l, u, r] of [
+    [0.1, 7.4, 4.4, 1.6, 1.7],
+    [1.1, 7.8, 3.8, 2.6, 1.6],
+    [2.2, 7.6, 4.0, 2.2, 1.6],
+    [3.1, 7.0, 4.6, 1.5, 1.8],
+    [4.1, 7.9, 3.9, 2.6, 1.6],
+    [5.2, 7.5, 4.2, 2.0, 1.6],
+    [2.7, 5.2, 4.0, 0.9, 1.25],
+    [0.5, 5.0, 3.9, 0.7, 1.2],
+    [4.8, 5.3, 3.7, 0.8, 1.15]
+  ]) {
+    const c = Math.cos(a),
+      s = Math.sin(a),
+      p = curve([c * 0.4, y - 0.8, s * 0.4], [c * l, y + u, s * l], [0, 0.3, 0], 4);
+    limb(b, p, 0.4, 0.12, T, 6);
+    pad(b, p[4][0], p[4][1] + 0.3, p[4][2], r, c1, dk);
+    curtain(b, p, 0.4, 3, 17);
+  }
+  for (const [x, z, y, r] of [
+    [0, 0, 11.6, 2.4],
+    [1.9, 1.2, 10.8, 1.7],
+    [-1.8, 1.0, 10.9, 1.7],
+    [0.3, -2, 10.7, 1.7]
+  ]) {
+    limb(
+      b,
+      [
+        [0, 7, 0],
+        [x * 0.4, 9, z * 0.4],
+        [x, y - 0.3, z]
+      ],
+      0.4,
+      0.14,
+      T,
+      6
+    );
+    clump(b, x, y, z, r, c2, dk, { flat: 0.45, tile: TILE.feather, dense: 1.1 });
+  }
+};
+const cypressSapling = b => {
+  const T = '#8a8450',
+    h = 5.8;
+  limb(
+    b,
+    [
+      [0, -0.3, 0],
+      [0.05, 2.5, 0],
+      [0, h, 0]
+    ],
+    0.24,
+    0.06,
+    T,
+    7
+  );
+  b.post(0.3, 3);
+  flare(b, 0.2, 0.5, 5, T, 1.7);
+  for (const [a, y, l, r] of [
+    [0, 2.1, 1.1, 0.62],
+    [2.1, 2.3, 1.15, 0.66],
+    [4.2, 2.2, 1.1, 0.62],
+    [1, 3.3, 1.05, 0.62],
+    [3.1, 3.4, 1.05, 0.64],
+    [5.2, 3.35, 1, 0.6],
+    [0.4, 4.4, 0.55, 0.5],
+    [2.6, 4.5, 0.55, 0.5],
+    [4.7, 4.4, 0.55, 0.5]
+  ]) {
+    const p = [Math.cos(a) * l, y + 0.45, Math.sin(a) * l];
+    b.beam([0, y, 0], p, 0.07, T, { r2: 0.03 });
+    clump(b, ...p, r, pick(b, ['#8b9a4c', '#9aa656']), '#5f7038', { flat: 0.6, tile: TILE.feather, dense: 0.7 });
+    if (y < 3)
+      curtain(b, [p[0] * 0.5, p[1] - 0.2, p[2] * 0.5], [p[0] * 1.3, p[1] - 0.2, p[2] * 1.3], 0.9, 6, '#a3935f');
+  }
+  clump(b, 0, 5.5, 0, 0.5, '#9aa656', '#5f7038', { flat: 1.3, tile: TILE.feather, dense: 0.8 });
+};
+const mangrove = b => {
+  const T = '#7a4d47',
+    h = 11.5;
+  limb(
+    b,
+    [
+      [0, 3.1, 0],
+      [0.1, 4.6, 0],
+      [0, 6.6, 0]
+    ],
+    0.42,
+    0.32,
+    T,
+    8
+  );
+  b.post(1, h * 0.6);
+  for (let i = 0; i < 15; i++) {
+    const a = (i / 15) * TAU + b.R() * 0.2,
+      r = rr(b, 1.9, 3.7),
+      c = Math.cos(a),
+      s = Math.sin(a),
+      y = rr(b, 2.9, 4.4);
+    limb(
+      b,
+      [
+        [c * 0.15, y, s * 0.15],
+        [c * r * 0.4, y - 0.9, s * r * 0.4],
+        [c * r * 0.78, y - 2.4, s * r * 0.78],
+        [c * r, -1.3, s * r]
+      ],
+      0.2,
+      0.12,
+      T,
+      5
+    );
+    if (i % 3 === 0)
+      limb(
+        b,
+        [
+          [c * r * 0.4, y - 0.9, s * r * 0.4],
+          [c * r * 0.7 - s * 0.5, 0.9, s * r * 0.7 + c * 0.5],
+          [c * r * 0.72 - s * 0.6, -1.3, s * r * 0.72 + c * 0.6]
+        ],
+        0.12,
+        0.09,
+        T,
+        5
+      );
+  }
+  for (let i = 0; i < 7; i++) {
+    const a = i * 2.4;
+    limb(
+      b,
+      curve([0, 6.1, 0], [Math.cos(a) * 2.3, 8.1 + (i % 3) * 0.5, Math.sin(a) * 2.3], [0, 0.2, 0], 3),
+      0.2,
+      0.07,
+      T,
+      5
+    );
+  }
+  for (let i = 0; i < 12; i++) {
+    const L = i < 7 ? 0 : i < 11 ? 1 : 2,
+      a = i * 2.4 + L,
+      r = [2.7, 1.6, 0][L];
+    clump(
+      b,
+      Math.cos(a) * r,
+      [8.0, 9.5, 10.4][L] + (i % 2) * 0.4,
+      Math.sin(a) * r,
+      [1.35, 1.5, 1.6][L],
+      i % 3 ? '#4b6f4c' : '#3f6045',
+      '#2b4738',
+      { flat: 0.68, n: 15 }
+    );
+  }
+  curtain(b, [-2, 7.4, 1], [2.2, 7.4, -1], 1.8, 9, '#5d6a4c');
+};
+const willow = b => {
+  const T = '#6d5146';
+  limb(
+    b,
+    [
+      [0, -0.4, 0],
+      [-0.35, 1.5, 0],
+      [-1.3, 3.4, 0.1],
+      [-2.1, 5.3, 0.1],
+      [-2.5, 6.8, 0]
+    ],
+    0.72,
+    0.22,
+    T,
+    9
+  );
+  flare(b, 0.6, 0.8, 7, T, 2.2);
+  b.post(0.7, 2.8);
+  b.post(0.5, 5, -1.4);
+  bark(b, 0.6, 2, 5);
+  const tops = [
+    [-2.6, 8.7, 0, 1.5],
+    [-0.6, 8.0, 0.9, 1.35],
+    [-4.3, 7.6, 0.7, 1.35],
+    [-2.2, 8.2, -1.6, 1.35],
+    [-3.0, 7.9, 1.9, 1.3],
+    [0.3, 6.9, -0.6, 1.15],
+    [-5.2, 6.4, -0.6, 1.1]
+  ];
+  tops.forEach(([x, y, z, r], i) => {
+    limb(b, curve([-1.5 - (i % 3) * 0.4, 3.8 + (i % 3) * 0.9, 0.1], [x, y - 0.3, z], [0, 0.5, 0], 3), 0.22, 0.08, T, 5);
+    clump(b, x, y, z, r, i % 2 ? '#a09a5e' : '#918b52', '#6d6b3e', { flat: 0.55, n: 12, w: 0.2 });
+    const n = 9;
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * TAU,
+        c = Math.cos(a),
+        s = Math.sin(a),
+        q = [x + c * r * 0.88, y - 0.1, z + s * r * 0.88];
+      curtain(
+        b,
+        [q[0] - s * 0.3, q[1], q[2] + c * 0.3],
+        [q[0] + s * 0.3, q[1], q[2] - c * 0.3],
+        y * 0.55,
+        6,
+        k % 2 ? '#a39c60' : '#857f49'
+      );
+    }
+  });
+};
 
-const shrub = (r, c1, c2, dk, o = {}) => b => { if (o.stems) for (let i = 0; i < 7; i++) { const a = i / 7 * TAU; b.beam([Math.cos(a) * .15, 0, Math.sin(a) * .15], [Math.cos(a) * r * .6, r * .6, Math.sin(a) * r * .6], .05, BK, { r2: .03 }); } for (let i = 0; i < 6; i++) { const a = i / 5 * TAU, k = i < 5; clump(b, k ? Math.cos(a) * r * .48 : 0, r * (k ? .5 : .82) + (o.stems ? .12 : 0), k ? Math.sin(a) * r * .48 : 0, r * .58, i % 2 ? c1 : c2, dk, { flat: .85, n: o.n ?? 18, leaf: o.leaf ?? .42, w: o.w ?? .42 }); } if (o.fl) for (let i = 0; i < 12; i++) { const a = i * 2.4, t = rr(b, .15, 1.45), d = [Math.cos(a) * Math.sin(t), Math.cos(t), Math.sin(a) * Math.sin(t)]; flower5(b, d[0] * r * .98, r * .5 + d[1] * r * .72, d[2] * r * .98, .19, pick(b, ['#e56f9f', '#d95a8c', '#f08fb8']), d); } };
-const padLeaf = (b, x, y, z, r, c, dk, a) => { const p = [], n = 32, cut = .42, u = []; for (let i = 0; i < n; i++) { const t = a + cut / 2 + (TAU - cut) * i / n, t2 = a + cut / 2 + (TAU - cut) * (i + 1) / n, R = r, k = 1; (i % 8 < 4 ? p : u).push(x, y, z, x + Math.cos(t2) * R, y + .025, z + Math.sin(t2) * R, x + Math.cos(t) * R, y + .025, z + Math.sin(t) * R); } raw(b, p, c, { vary: .05 }); raw(b, u, c, { vary: .05 }); ink(b, 0, () => { for (let i = 1; i < 7; i++) { const t = a + cut / 2 + (TAU - cut) * i / 7; b.beam([x + Math.cos(t) * r * .12, y + .018, z + Math.sin(t) * r * .12], [x + Math.cos(t) * r * .8, y + .034, z + Math.sin(t) * r * .8], .007, '#6c8a4c', { seg: 3 }); } }); b.add(new Tin(r, r * .95, .035, n, 1, true, R90 - a - cut / 2 - (TAU - cut), TAU - cut), dk, [x, y + .005, z]); };
-const lotus = (b, x, y, z, r, c, c2, n = [8, 7, 5]) => ink(b, .35, () => { mark(b, [x, y, z, r], [0, 1, 0], () => n.forEach((m, L) => { for (let i = 0; i < m; i++) { const t = (i + L * .5) / m * TAU, k = [1, .8, .5][L] * r, up = [.35, .8, 1.15][L] * r, C = Math.cos(t), S = Math.sin(t), P = (q, h) => [x + C * k * q, y + up * h, z + S * k * q]; b.strip(TILE.petal, [P(.02, 0), P(.5, .22), P(.86, .6), P(.98, 1.05)], [-S, 0, C], r * 1.05, L ? c : c2, [C * .3, 1, S * .3], { vary: .05, glow: .12, sway: 0, pure: 1, cup: -.2 }); } })); b.blob(r * .22, '#e9c24f', x, y + r * .55, z, [1, .8, 1], { d: 0, glow: .3 }); });
-const pads = (list, cols, dk) => b => { for (const [x, z, r, a, k = 0] of list) padLeaf(b, x, .05 + b.R() * .05, z, r, cols[k % cols.length], dk, a); };
-const G1 = ['#7d9f58', '#6d8f4f', '#8fab5f'], GD = '#3f5a35';
-const blades = (n, h, cols, heads, o = {}) => b => { tuftOf(b, 0, -.15, 0, n, h, cols, { r: o.r ?? .5, w: o.w ?? .05, lean: o.lean ?? .4, sway: .7 }); for (let i = 0; i < heads; i++) { const a = i * 2.4, r = rr(b, .1, .42), e = [Math.cos(a) * r * 1.9, h * rr(b, .95, 1.25), Math.sin(a) * r * 1.9]; ink(b, .5, () => { b.beam([Math.cos(a) * r, -.2, Math.sin(a) * r], e, .024, cols[1], { seg: 4, sway: .7 }); const t = [(Math.sin(a) * r) / h, 0, -(Math.cos(a) * r) / h]; b.cyl(.075, .085, .46, '#9a6642', e[0], e[1], e[2], t, { seg: 7, sway: .75 }); b.beam([e[0], e[1] + .2, e[2]], [e[0] + .02, e[1] + .48, e[2]], .012, cols[0], { seg: 3, sway: .8 }); }); } };
-const spike = (b, x, y, z, h, cols, r = .16) => { const n = Math.round(h * 24); for (let i = 0; i < n; i++) { const t = i / n, a = i * 2.4, q = r * (1 - t * .7); flower5(b, x + Math.cos(a) * q, y + t * h, z + Math.sin(a) * q, .15 * (1 - t * .45), cols[i % cols.length], [Math.cos(a), .35 + t, Math.sin(a)], { sway: .5 }); } };
-const flowersPink = b => { ink(b, .35, () => { for (let i = 0; i < 11; i++) { const a = i / 11 * TAU, l = rr(b, .7, 1.1), c = Math.cos(a), s = Math.sin(a); cloth(b, (u, v) => [c * l * v * .8 - s * (u - .5) * .15 * Math.sin(v * 2.7 + .35), l * (1.1 * v - .95 * v * v) + .02, s * l * v * .8 + c * (u - .5) * .15 * Math.sin(v * 2.7 + .35)], 1, 5, i % 3 ? '#5d6a4a' : '#6f7d50', { sway: .3, th: .01 }); } }); for (const [x, z, h, l] of [[0, 0, 1.15, .75], [-.42, .15, .8, .55], [.42, -.12, .95, .6], [.1, .4, .6, .45], [-.3, -.35, .55, .32], [.45, .32, .5, .3]]) { b.beam([x * .3, 0, z * .3], [x, h, z], .035, '#55613f', { sway: .5 }); b.beam([x, h, z], [x, h + l * .9, z], .08, '#d9829f', { r2: .03, sway: .5 }); spike(b, x, h, z, l, ['#e88fae', '#dc7a9f', '#f2a9c2'], .11); } };
-const marshFlowers = b => { tuftOf(b, 0, 0, 0, 74, 1.5, ['#8f9a4c', '#6f7d3d', '#a5a95c'], { r: .4, w: .04, lean: .75 }); for (let i = 0; i < 5; i++) { const a = i * 2.4, e = [Math.cos(a) * .5, 1.45 + b.R() * .5, Math.sin(a) * .5]; b.beam([Math.cos(a) * .1, .2, Math.sin(a) * .1], e, .022, '#8f9a4c', { seg: 4, sway: .7 }); ink(b, .35, () => { for (let k = 0; k < 5; k++) { const q = k * 2.4 + i, u = .5 + b.R() * .5; flower5(b, e[0] + Math.cos(q) * .13, e[1] + k * .06 - .2, e[2] + Math.sin(q) * .13, .13, k % 3 ? '#f1ecc4' : '#e6dc92', [Math.cos(q), u, Math.sin(q)], { sway: .7 }); } }); } };
-const hyacinthRaft = b => { for (let i = 0; i < 5; i++) { const z = -.92 + i * .46; b.beam([-1.25 + b.R() * .15, .1, z], [1.25 - b.R() * .15, .1, z + rr(b, -.04, .04)], .22, pick(b, ['#8d6c58', '#7a5c4a', '#9c7a63']), { seg: 8 }); ink(b, 0, () => { for (const s of [-1, 1]) for (const [r, c] of [[.17, '#c2a182'], [.09, '#94735a']]) b.cyl(r, r, .02, c, s * (1.27 + (.2 - r) * .02), .1, z, [0, 0, R90], { seg: 8 }); }); } ink(b, .5, () => { for (const x of [-.85, .85]) b.beam([x, .32, -1.1], [x, .32, 1.1], .05, '#b3966b', { seg: 5 }); }); for (const [x, z, h] of [[-.55, .3, .75], [.05, -.45, 1.0], [.6, .1, .8], [.1, .55, .65], [-.45, -.5, .6]]) { ink(b, .35, () => leafCloud(b, 9, .55, '#5f7d45', i => { const a = i / 9 * TAU + x; return [[x, .3, z], [Math.cos(a), .45 + (i % 3) * .25, Math.sin(a)]]; }, { w: .4, sway: .25 })); b.beam([x, .25, z], [x, h + .48, z], .07, '#a68cc0', { r2: .03, sway: .4 }); spike(b, x, h - .1, z, .62, ['#b79ad0', '#c9b0de', '#a184c0'], .13); } };
-const lilyBig = b => { for (const [x, z, r, a, k] of [[0, -.95, .72, 1, 1], [-1.0, -.4, .68, 2, 1], [1.0, -.45, .58, .4, 2], [-.15, -.05, .62, 3.4, 1], [-1.2, .55, .52, 1.4, 3], [1.25, .4, .56, 5, 1], [.15, .85, .72, 2.4, 0], [1.0, 1.05, .5, .8, 3], [-.55, 1.2, .45, 4, 0]]) padLeaf(b, x, .05 + b.R() * .07, z, r, ['#5f8a5a', '#4b8577', '#86944a', '#a59a55'][k], '#2f5247', a); lotus(b, -.35, .16, -.15, .36, '#f6f1e2', '#e6e0cc'); lotus(b, .8, .16, .55, .4, '#f6f1e2', '#e6e0cc'); lotus(b, .8, .1, -.5, .26, '#f6f1e2', '#e9e2c0', [6, 5, 3]); for (const [x, z, h] of [[-.6, -.9, .7], [.75, -.95, .8], [-1.0, .35, .5]]) { b.beam([x, 0, z], [x, h, z], .025, '#6d8f4f', { seg: 4, sway: .2 }); b.add(new Tip(.12, .34, 6), '#efe9c8', [x, h + .15, z], [0, 0, 0], [1, 1, 1], .2, .1); ink(b, .4, () => b.add(new Tip(.13, .2, 5), '#8f9a4c', [x, h + .02, z], [Math.PI, 0, 0], [1, 1, 1], .2)); } };
-const lilyDrift = b => { for (let i = 0; i < 27; i++) { const a = i * 2.4, r = .3 * Math.sqrt(i); padMini(b, Math.cos(a) * r * 1.05, .04 + (i % 4) * .015, Math.sin(a) * r * .95, rr(b, .17, .3), pick(b, G1), b.R() * 6); } }, padMini = (b, x, y, z, r, c, a) => { const p = [], n = 18; for (let i = 0; i < n; i++) { const t = a + .25 + 5.8 * i / n, t2 = a + .25 + 5.8 * (i + 1) / n; p.push(x, y, z, x + Math.cos(t2) * r, y + .015, z + Math.sin(t2) * r, x + Math.cos(t) * r, y + .015, z + Math.sin(t) * r); } raw(b, p, c, { vary: .07 }); };
+const shrub =
+  (r, c1, c2, dk, o = {}) =>
+  b => {
+    if (o.stems)
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 7) * TAU;
+        b.beam(
+          [Math.cos(a) * 0.15, 0, Math.sin(a) * 0.15],
+          [Math.cos(a) * r * 0.6, r * 0.6, Math.sin(a) * r * 0.6],
+          0.05,
+          BK,
+          { r2: 0.03 }
+        );
+      }
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 5) * TAU,
+        k = i < 5;
+      clump(
+        b,
+        k ? Math.cos(a) * r * 0.48 : 0,
+        r * (k ? 0.5 : 0.82) + (o.stems ? 0.12 : 0),
+        k ? Math.sin(a) * r * 0.48 : 0,
+        r * 0.58,
+        i % 2 ? c1 : c2,
+        dk,
+        { flat: 0.85, n: o.n ?? 18, leaf: o.leaf ?? 0.42, w: o.w ?? 0.42 }
+      );
+    }
+    if (o.fl)
+      for (let i = 0; i < 12; i++) {
+        const a = i * 2.4,
+          t = rr(b, 0.15, 1.45),
+          d = [Math.cos(a) * Math.sin(t), Math.cos(t), Math.sin(a) * Math.sin(t)];
+        flower5(
+          b,
+          d[0] * r * 0.98,
+          r * 0.5 + d[1] * r * 0.72,
+          d[2] * r * 0.98,
+          0.19,
+          pick(b, ['#e56f9f', '#d95a8c', '#f08fb8']),
+          d
+        );
+      }
+  };
+const padLeaf = (b, x, y, z, r, c, dk, a) => {
+  const p = [],
+    n = 32,
+    cut = 0.42,
+    u = [];
+  for (let i = 0; i < n; i++) {
+    const t = a + cut / 2 + ((TAU - cut) * i) / n,
+      t2 = a + cut / 2 + ((TAU - cut) * (i + 1)) / n,
+      R = r,
+      k = 1;
+    (i % 8 < 4 ? p : u).push(
+      x,
+      y,
+      z,
+      x + Math.cos(t2) * R,
+      y + 0.025,
+      z + Math.sin(t2) * R,
+      x + Math.cos(t) * R,
+      y + 0.025,
+      z + Math.sin(t) * R
+    );
+  }
+  raw(b, p, c, { vary: 0.05 });
+  raw(b, u, c, { vary: 0.05 });
+  ink(b, 0, () => {
+    for (let i = 1; i < 7; i++) {
+      const t = a + cut / 2 + ((TAU - cut) * i) / 7;
+      b.beam(
+        [x + Math.cos(t) * r * 0.12, y + 0.018, z + Math.sin(t) * r * 0.12],
+        [x + Math.cos(t) * r * 0.8, y + 0.034, z + Math.sin(t) * r * 0.8],
+        0.007,
+        '#6c8a4c',
+        { seg: 3 }
+      );
+    }
+  });
+  b.add(new Tin(r, r * 0.95, 0.035, n, 1, true, R90 - a - cut / 2 - (TAU - cut), TAU - cut), dk, [x, y + 0.005, z]);
+};
+const lotus = (b, x, y, z, r, c, c2, n = [8, 7, 5]) =>
+  ink(b, 0.35, () => {
+    mark(b, [x, y, z, r], [0, 1, 0], () =>
+      n.forEach((m, L) => {
+        for (let i = 0; i < m; i++) {
+          const t = ((i + L * 0.5) / m) * TAU,
+            k = [1, 0.8, 0.5][L] * r,
+            up = [0.35, 0.8, 1.15][L] * r,
+            C = Math.cos(t),
+            S = Math.sin(t),
+            P = (q, h) => [x + C * k * q, y + up * h, z + S * k * q];
+          b.strip(
+            TILE.petal,
+            [P(0.02, 0), P(0.5, 0.22), P(0.86, 0.6), P(0.98, 1.05)],
+            [-S, 0, C],
+            r * 1.05,
+            L ? c : c2,
+            [C * 0.3, 1, S * 0.3],
+            { vary: 0.05, glow: 0.12, sway: 0, pure: 1, cup: -0.2 }
+          );
+        }
+      })
+    );
+    b.blob(r * 0.22, '#e9c24f', x, y + r * 0.55, z, [1, 0.8, 1], { d: 0, glow: 0.3 });
+  });
+const pads = (list, cols, dk) => b => {
+  for (const [x, z, r, a, k = 0] of list) padLeaf(b, x, 0.05 + b.R() * 0.05, z, r, cols[k % cols.length], dk, a);
+};
+const G1 = ['#7d9f58', '#6d8f4f', '#8fab5f'],
+  GD = '#3f5a35';
+const blades =
+  (n, h, cols, heads, o = {}) =>
+  b => {
+    tuftOf(b, 0, -0.15, 0, n, h, cols, { r: o.r ?? 0.5, w: o.w ?? 0.05, lean: o.lean ?? 0.4, sway: 0.7 });
+    for (let i = 0; i < heads; i++) {
+      const a = i * 2.4,
+        r = rr(b, 0.1, 0.42),
+        e = [Math.cos(a) * r * 1.9, h * rr(b, 0.95, 1.25), Math.sin(a) * r * 1.9];
+      ink(b, 0.5, () => {
+        b.beam([Math.cos(a) * r, -0.2, Math.sin(a) * r], e, 0.024, cols[1], { seg: 4, sway: 0.7 });
+        const t = [(Math.sin(a) * r) / h, 0, -(Math.cos(a) * r) / h];
+        b.cyl(0.075, 0.085, 0.46, '#9a6642', e[0], e[1], e[2], t, { seg: 7, sway: 0.75 });
+        b.beam([e[0], e[1] + 0.2, e[2]], [e[0] + 0.02, e[1] + 0.48, e[2]], 0.012, cols[0], { seg: 3, sway: 0.8 });
+      });
+    }
+  };
+const spike = (b, x, y, z, h, cols, r = 0.16) => {
+  const n = Math.round(h * 24);
+  for (let i = 0; i < n; i++) {
+    const t = i / n,
+      a = i * 2.4,
+      q = r * (1 - t * 0.7);
+    flower5(
+      b,
+      x + Math.cos(a) * q,
+      y + t * h,
+      z + Math.sin(a) * q,
+      0.15 * (1 - t * 0.45),
+      cols[i % cols.length],
+      [Math.cos(a), 0.35 + t, Math.sin(a)],
+      { sway: 0.5 }
+    );
+  }
+};
+const flowersPink = b => {
+  ink(b, 0.35, () => {
+    for (let i = 0; i < 11; i++) {
+      const a = (i / 11) * TAU,
+        l = rr(b, 0.7, 1.1),
+        c = Math.cos(a),
+        s = Math.sin(a);
+      cloth(
+        b,
+        (u, v) => [
+          c * l * v * 0.8 - s * (u - 0.5) * 0.15 * Math.sin(v * 2.7 + 0.35),
+          l * (1.1 * v - 0.95 * v * v) + 0.02,
+          s * l * v * 0.8 + c * (u - 0.5) * 0.15 * Math.sin(v * 2.7 + 0.35)
+        ],
+        1,
+        5,
+        i % 3 ? '#5d6a4a' : '#6f7d50',
+        { sway: 0.3, th: 0.01 }
+      );
+    }
+  });
+  for (const [x, z, h, l] of [
+    [0, 0, 1.15, 0.75],
+    [-0.42, 0.15, 0.8, 0.55],
+    [0.42, -0.12, 0.95, 0.6],
+    [0.1, 0.4, 0.6, 0.45],
+    [-0.3, -0.35, 0.55, 0.32],
+    [0.45, 0.32, 0.5, 0.3]
+  ]) {
+    b.beam([x * 0.3, 0, z * 0.3], [x, h, z], 0.035, '#55613f', { sway: 0.5 });
+    b.beam([x, h, z], [x, h + l * 0.9, z], 0.08, '#d9829f', { r2: 0.03, sway: 0.5 });
+    spike(b, x, h, z, l, ['#e88fae', '#dc7a9f', '#f2a9c2'], 0.11);
+  }
+};
+const marshFlowers = b => {
+  tuftOf(b, 0, 0, 0, 74, 1.5, ['#8f9a4c', '#6f7d3d', '#a5a95c'], { r: 0.4, w: 0.04, lean: 0.75 });
+  for (let i = 0; i < 5; i++) {
+    const a = i * 2.4,
+      e = [Math.cos(a) * 0.5, 1.45 + b.R() * 0.5, Math.sin(a) * 0.5];
+    b.beam([Math.cos(a) * 0.1, 0.2, Math.sin(a) * 0.1], e, 0.022, '#8f9a4c', { seg: 4, sway: 0.7 });
+    ink(b, 0.35, () => {
+      for (let k = 0; k < 5; k++) {
+        const q = k * 2.4 + i,
+          u = 0.5 + b.R() * 0.5;
+        flower5(
+          b,
+          e[0] + Math.cos(q) * 0.13,
+          e[1] + k * 0.06 - 0.2,
+          e[2] + Math.sin(q) * 0.13,
+          0.13,
+          k % 3 ? '#f1ecc4' : '#e6dc92',
+          [Math.cos(q), u, Math.sin(q)],
+          { sway: 0.7 }
+        );
+      }
+    });
+  }
+};
+const hyacinthRaft = b => {
+  for (let i = 0; i < 5; i++) {
+    const z = -0.92 + i * 0.46;
+    b.beam(
+      [-1.25 + b.R() * 0.15, 0.1, z],
+      [1.25 - b.R() * 0.15, 0.1, z + rr(b, -0.04, 0.04)],
+      0.22,
+      pick(b, ['#8d6c58', '#7a5c4a', '#9c7a63']),
+      { seg: 8 }
+    );
+    ink(b, 0, () => {
+      for (const s of [-1, 1])
+        for (const [r, c] of [
+          [0.17, '#c2a182'],
+          [0.09, '#94735a']
+        ])
+          b.cyl(r, r, 0.02, c, s * (1.27 + (0.2 - r) * 0.02), 0.1, z, [0, 0, R90], { seg: 8 });
+    });
+  }
+  ink(b, 0.5, () => {
+    for (const x of [-0.85, 0.85]) b.beam([x, 0.32, -1.1], [x, 0.32, 1.1], 0.05, '#b3966b', { seg: 5 });
+  });
+  for (const [x, z, h] of [
+    [-0.55, 0.3, 0.75],
+    [0.05, -0.45, 1.0],
+    [0.6, 0.1, 0.8],
+    [0.1, 0.55, 0.65],
+    [-0.45, -0.5, 0.6]
+  ]) {
+    ink(b, 0.35, () =>
+      leafCloud(
+        b,
+        9,
+        0.55,
+        '#5f7d45',
+        i => {
+          const a = (i / 9) * TAU + x;
+          return [
+            [x, 0.3, z],
+            [Math.cos(a), 0.45 + (i % 3) * 0.25, Math.sin(a)]
+          ];
+        },
+        { w: 0.4, sway: 0.25 }
+      )
+    );
+    b.beam([x, 0.25, z], [x, h + 0.48, z], 0.07, '#a68cc0', { r2: 0.03, sway: 0.4 });
+    spike(b, x, h - 0.1, z, 0.62, ['#b79ad0', '#c9b0de', '#a184c0'], 0.13);
+  }
+};
+const lilyBig = b => {
+  for (const [x, z, r, a, k] of [
+    [0, -0.95, 0.72, 1, 1],
+    [-1.0, -0.4, 0.68, 2, 1],
+    [1.0, -0.45, 0.58, 0.4, 2],
+    [-0.15, -0.05, 0.62, 3.4, 1],
+    [-1.2, 0.55, 0.52, 1.4, 3],
+    [1.25, 0.4, 0.56, 5, 1],
+    [0.15, 0.85, 0.72, 2.4, 0],
+    [1.0, 1.05, 0.5, 0.8, 3],
+    [-0.55, 1.2, 0.45, 4, 0]
+  ])
+    padLeaf(b, x, 0.05 + b.R() * 0.07, z, r, ['#5f8a5a', '#4b8577', '#86944a', '#a59a55'][k], '#2f5247', a);
+  lotus(b, -0.35, 0.16, -0.15, 0.36, '#f6f1e2', '#e6e0cc');
+  lotus(b, 0.8, 0.16, 0.55, 0.4, '#f6f1e2', '#e6e0cc');
+  lotus(b, 0.8, 0.1, -0.5, 0.26, '#f6f1e2', '#e9e2c0', [6, 5, 3]);
+  for (const [x, z, h] of [
+    [-0.6, -0.9, 0.7],
+    [0.75, -0.95, 0.8],
+    [-1.0, 0.35, 0.5]
+  ]) {
+    b.beam([x, 0, z], [x, h, z], 0.025, '#6d8f4f', { seg: 4, sway: 0.2 });
+    b.add(new Tip(0.12, 0.34, 6), '#efe9c8', [x, h + 0.15, z], [0, 0, 0], [1, 1, 1], 0.2, 0.1);
+    ink(b, 0.4, () => b.add(new Tip(0.13, 0.2, 5), '#8f9a4c', [x, h + 0.02, z], [Math.PI, 0, 0], [1, 1, 1], 0.2));
+  }
+};
+const lilyDrift = b => {
+    for (let i = 0; i < 27; i++) {
+      const a = i * 2.4,
+        r = 0.3 * Math.sqrt(i);
+      padMini(
+        b,
+        Math.cos(a) * r * 1.05,
+        0.04 + (i % 4) * 0.015,
+        Math.sin(a) * r * 0.95,
+        rr(b, 0.17, 0.3),
+        pick(b, G1),
+        b.R() * 6
+      );
+    }
+  },
+  padMini = (b, x, y, z, r, c, a) => {
+    const p = [],
+      n = 18;
+    for (let i = 0; i < n; i++) {
+      const t = a + 0.25 + (5.8 * i) / n,
+        t2 = a + 0.25 + (5.8 * (i + 1)) / n;
+      p.push(
+        x,
+        y,
+        z,
+        x + Math.cos(t2) * r,
+        y + 0.015,
+        z + Math.sin(t2) * r,
+        x + Math.cos(t) * r,
+        y + 0.015,
+        z + Math.sin(t) * r
+      );
+    }
+    raw(b, p, c, { vary: 0.07 });
+  };
 // broad heart-shaped leaves on tall stems
-const elephantEar = b => { for (let i = 0; i < 9; i++) { const a = i * 2.4 + .3, inner = i > 6, l = inner ? .35 : rr(b, .65, 1.0), h = inner ? 2.3 : rr(b, 1.15, 2.0), c = Math.cos(a), s = Math.sin(a), sz = inner ? .75 : rr(b, .85, 1.2), top = [c * l, h, s * l]; limb(b, [[c * .08, 0, s * .08], [c * l * .35, h * .65, s * l * .35], top], .06, .035, '#6d8a4a', 5); const L = sz * 1.35, rows = []; for (let q = 0; q <= 6; q++) { const t = q / 6, d = (t - .16) * L, y = top[1] - d * .22 - Math.max(0, d) ** 2 * .42, w = L * .52; rows.push([-1, 0, 1].map(e => [top[0] + c * d - s * w * e, y - Math.abs(e) * w * .12, top[2] + s * d + c * w * e])); } b.card(TILE.leaf, rows, i % 3 ? '#6fa85a' : '#5c9150', null, { sway: .35, vary: .14 }); } };
+const elephantEar = b => {
+  for (let i = 0; i < 9; i++) {
+    const a = i * 2.4 + 0.3,
+      inner = i > 6,
+      l = inner ? 0.35 : rr(b, 0.65, 1.0),
+      h = inner ? 2.3 : rr(b, 1.15, 2.0),
+      c = Math.cos(a),
+      s = Math.sin(a),
+      sz = inner ? 0.75 : rr(b, 0.85, 1.2),
+      top = [c * l, h, s * l];
+    limb(b, [[c * 0.08, 0, s * 0.08], [c * l * 0.35, h * 0.65, s * l * 0.35], top], 0.06, 0.035, '#6d8a4a', 5);
+    const L = sz * 1.35,
+      rows = [];
+    for (let q = 0; q <= 6; q++) {
+      const t = q / 6,
+        d = (t - 0.16) * L,
+        y = top[1] - d * 0.22 - Math.max(0, d) ** 2 * 0.42,
+        w = L * 0.52;
+      rows.push(
+        [-1, 0, 1].map(e => [top[0] + c * d - s * w * e, y - Math.abs(e) * w * 0.12, top[2] + s * d + c * w * e])
+      );
+    }
+    b.card(TILE.leaf, rows, i % 3 ? '#6fa85a' : '#5c9150', null, { sway: 0.35, vary: 0.14 });
+  }
+};
 
 // faceted boulder with a mossy cap
-const boulder = (r, c, o = {}) => b => made(b, MT.STONE, () => boulder0(r, c, o)(b)), boulder0 = (r, c, o = {}) => b => { const g = new THREE.IcosahedronGeometry(1, 3), a = g.attributes.position, h = b.R() * 50; for (let i = 0; i < a.count; i++) { const x = a.getX(i), y = a.getY(i), z = a.getZ(i), w = (f, k) => Math.sin(x * f + h + k) * Math.sin(y * f * 1.1 + h * 1.7) + Math.sin(z * f * .9 + h * .6 - k) * .6, q = .94 + w(1.7, 0) * .11 + w(3.9, 2) * .045 - Math.abs(w(2.6, 5)) * .07 + w(9, 1) * .012; a.setXYZ(i, x * q, Math.max(-.45, y * q), z * q); } b.add(g, c, [0, r * .38, 0], [0, b.R() * 6, 0], [r * 1.05, r * .92, r * .95], 0, 0, .02); if (o.moss) { const [c1, c2] = o.moss; for (const [x, z, q] of [[0, 0, .62], [.45, .3, .4], [-.42, .22, .42], [.1, -.5, .38]]) moss(b, x * r, r * (1.2 - Math.hypot(x, z) * .5), z * r, r * q, r * q * .9, x || z ? r * .45 : 0, { col: c1, c2, a: x || z ? Math.atan2(z, x) : undefined }); } if (o.skirt) for (let i = 0; i < 6; i++) { const t = i / 6 * TAU; b.mt = MT.MOSS; b.blob(r * .32, o.moss[i % 2], Math.cos(t) * r * .92, .05, Math.sin(t) * r * .85, [1.2, .4, .8], { rough: .3 }); } if (o.pal) { b.blob(r * .32, c, r * .9, r * .12, r * .6, [1.2, .8, .9], { d: 1, rough: .35 }); if (o.moss) b.blob(r * .22, o.moss[0], r * .9, r * .36, r * .6, [1.1, .4, .9], { rough: .5 }); } tuftOf(b, r * .8, 0, r * .5, 6, .3); if (r > .6) b.post(r * .9, r * 1.2); };
-const sod = b => { b.blob(.95, '#5b4637', 0, .05, 0, [1.05, .5, .95], { rough: .5 }); b.blob(1.0, '#7d9040', 0, .42, 0, [1.05, .2, .95], { rough: .4 }); b.blob(.7, MOSS2, .1, .52, -.1, [1, .2, 1], { rough: .5 }); for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; ink(b, .4, () => { b.add(new Tip(.12, .4, 4), '#6b7d38', [Math.cos(a) * .95, .28, Math.sin(a) * .87], [Math.PI, 0, 0]); limb(b, [[Math.cos(a) * .7, .05, Math.sin(a) * .65], [Math.cos(a) * 1.0, -.25, Math.sin(a) * .95], [Math.cos(a) * 1.02 + rr(b, -.12, .12), -.65, Math.sin(a) * .97]], .05, .015, '#4a382e', 4); }); } b.blob(.13, '#8d8581', -.35, .55, .3, [1.2, .7, 1], { d: 1 }); b.blob(.1, '#8d8581', .45, .58, .1, [1.2, .7, 1], { d: 1 }); tuftOf(b, .3, .5, -.45, 16, .9, ['#86a04a', '#6b833c'], { r: .15 }); tuftOf(b, -.6, .45, -.2, 11, .6, ['#86a04a', '#6b833c'], { r: .12 }); tuftOf(b, .5, .5, .4, 7, .35); };
-const stump = (r, h, c) => b => { const S = [cap([0, -.3, 0], [0, h + .3, 0], r * 1.1, r * .98, c, .12)]; for (let i = 0; i < 7; i++) { const a = i / 7 * TAU + .3 + (b.R() - .5) * .35, l = rr(b, 1.45, 2.1), C = Math.cos(a) * r, Z = Math.sin(a) * r, t = (b.R() - .5) * .5; S.push(chain([[C * .72, h * .8, Z * .72], [C * 1.0, h * .34, Z * 1.0], [C * (l * .75) - Z * t * .4, .07, Z * (l * .75) + C * t * .4], [C * l - Z * t, -.12, Z * l + C * t]], [r * .2, r * .24, r * .17, r * .07], c, .16)); } S.push({ cut: true, k: .035, f: (x, y, z) => h + Math.sin(x * 9 + z * 5) * .012 - y });
-  sculpt(b, S, Math.max(.05, r * .1), { box: [-r * 2.4, -.25, -r * 2.4, r * 2.4, h + .12, r * 2.4], mt: MT.BARK, bump: (x, y, z) => { const a = Math.atan2(z, x); return (Math.sin(a * 17 + Math.sin(y * 5) * .6) * .5 + Math.sin(a * 29 + y * 3) * .3) * r * .035; } });
-  ink(b, 0, () => { for (const [k, q] of [[.93, '#c2a182'], [.74, '#ab8b6b'], [.7, '#c2a182'], [.5, '#a98869'], [.45, '#bd9b7b'], [.25, '#a07f61'], [.19, '#b8967a']].entries()) b.cyl(r * q[0], r * q[0], .01, q[1], 0, h + .012 + k * .003, 0, [0, 0, 0], { seg: 26, vary: .02 }); for (let i = 0; i < 5; i++) { const a = b.R() * TAU, l = r * rr(b, .35, .8); b.beam([Math.cos(a) * r * .1, h + .036, Math.sin(a) * r * .1], [Math.cos(a) * l, h + .036, Math.sin(a) * l], .012, '#5a4333', { flat: 1 }); } }); b.post(r * 1.2, h); };
-const rootStump = b => { const T = '#5f463b'; for (const [x, z, y, r] of [[0, 0, 2.7, .3], [.22, .1, 2.0, .28], [-.24, .05, 1.8, .28], [.02, -.24, 2.2, .26], [.1, .25, 1.5, .25]]) limb(b, [[x * 1.6, .2, z * 1.6], [x, 1.1, z], [x * .8, y, z * .8]], r, .05, T, 6); b.cyl(.4, .7, .9, T, 0, .5, 0, [0, 0, 0], { seg: 9 }); b.post(.65, 1.8); for (let i = 0; i < 16; i++) { const a = i / 16 * TAU, l = rr(b, 1.5, 2.4), c = Math.cos(a), s = Math.sin(a), w = rr(b, -.5, .5), P = [[c * .4, .75, s * .4], [c * l * .42, .55 + (i % 2) * .2, s * l * .42], [c * l * .7 - s * w, .15, s * l * .7 + c * w], [c * l - s * w * .5, i % 3 ? -.25 : .15, s * l + c * w * .5]]; limb(b, P, .18, .03, T, 5); ink(b, .6, () => b.beam(P[2], [P[2][0] + c * .4 + s * .35, -.2, P[2][2] + s * .4 - c * .35], .05, T, { r2: .015, seg: 4 })); } };
-const hollowLog = (len, r) => b => { const c = '#6d5145'; on(b, [0, r * .85, 0], [R90, 0, .04], () => { b.add(new Tin(r * .95, r, len, 12, 3, true), c, [0, 0, 0], [0, 0, 0], [1, 1, 1], 0, 0, .14); b.add(new Tin(r * .74, r * .74, len, 10, 1, true), '#3a2a24', [0, 0, 0]); for (const s of [-1, 1]) { b.add(new THREE.RingGeometry(r * .72, r * .98, 12), '#9c7a60', [0, s * len / 2, 0], [-s * R90, 0, 0]); for (let i = 0; i < 6; i++) { const a = i * 1.05; b.add(new Tip(r * .2, r * .5, 4), c, [Math.cos(a) * r * .85, s * (len / 2 + r * .15), Math.sin(a) * r * .85], [s > 0 ? 0 : Math.PI, 0, 0]); } } b.cyl(r * .7, r * .7, .04, '#1d1614', 0, 0, 0, [0, 0, 0], { seg: 10 }); ink(b, 0, () => { for (let i = 0; i < 14; i++) { const a = b.R() * TAU; b.box(.03, rr(b, .4, 1.2), .03, '#33251f', Math.cos(a) * r * .985, rr(b, -.35, .35) * len, Math.sin(a) * r * .985); } }); }); };
-const logFern = b => { hollowLog(3, .5)(b); moss(b, .05, .95, .5, .42, .5, .35); moss(b, -.05, .95, -.9, .4, .6, .4); moss(b, .1, .98, 1.15, .3, .3, 0); frondFern(b, .05, 1.0, -.15, 12, 1.25, '#6b8a42', '#54733a'); b.solid(.9, .9, 2.9); };
-const logFloat = b => { on(b, [0, -.32, 0], 0, () => { hollowLog(3.3, .48)(b); moss(b, .05, .92, -.7, .4, .9, .45); moss(b, -.05, .93, .8, .35, .5, .35); b.cyl(.13, .17, .55, '#7a5d4c', .1, 1.15, -.75, [.3, 0, -.2], { seg: 7 }); b.blob(.2, MOSS2, .15, 1.42, -.83, [1, .5, 1], { rough: .4 }); vineOn(b, [[.45, .7, 1.2], [.35, .95, .5], [.42, .75, -.2], [.3, .98, -1.1]], .03, MOSS, MOSS2); }); };
-const knees = b => { const T = '#6d5347'; b.blob(1.2, '#75604f', 0, -.02, 0, [1.05, .12, .9], { rough: .4 }); for (const [x, z, h, r] of [[0, -.2, 2.1, .27], [.62, .1, 1.7, .22], [-.55, .15, 1.3, .23], [.25, .45, 1.05, .22], [-.2, .55, .85, .2], [-.8, -.35, .7, .18], [.85, -.4, .8, .18], [.3, -.7, .75, .18], [-.75, .6, .5, .16], [.75, .6, .5, .15], [-.3, -.75, .55, .16]]) { const n = 5; for (let i = 0; i < n; i++) { const t = i / n, q = r * (1.6 - t * 1.3) * (i % 2 ? .92 : 1.1); b.cyl(q * .78, q, h / n * 1.15, T, x + Math.sin(i * 2 + x * 5) * .03, h * (t + .5 / n) - .05, z + Math.cos(i * 2 + z * 5) * .03, [0, i, 0], { seg: 7, vary: .13 }); } b.blob(r * .3, '#8a6c5c', x, h, z, [1, 1.1, 1], { d: 1, rough: .15 }); } };
+const boulder =
+    (r, c, o = {}) =>
+    b =>
+      made(b, MT.STONE, () => boulder0(r, c, o)(b)),
+  boulder0 =
+    (r, c, o = {}) =>
+    b => {
+      const g = new THREE.IcosahedronGeometry(1, 3),
+        a = g.attributes.position,
+        h = b.R() * 50;
+      for (let i = 0; i < a.count; i++) {
+        const x = a.getX(i),
+          y = a.getY(i),
+          z = a.getZ(i),
+          w = (f, k) =>
+            Math.sin(x * f + h + k) * Math.sin(y * f * 1.1 + h * 1.7) + Math.sin(z * f * 0.9 + h * 0.6 - k) * 0.6,
+          q = 0.94 + w(1.7, 0) * 0.11 + w(3.9, 2) * 0.045 - Math.abs(w(2.6, 5)) * 0.07 + w(9, 1) * 0.012;
+        a.setXYZ(i, x * q, Math.max(-0.45, y * q), z * q);
+      }
+      b.add(g, c, [0, r * 0.38, 0], [0, b.R() * 6, 0], [r * 1.05, r * 0.92, r * 0.95], 0, 0, 0.02);
+      if (o.moss) {
+        const [c1, c2] = o.moss;
+        for (const [x, z, q] of [
+          [0, 0, 0.62],
+          [0.45, 0.3, 0.4],
+          [-0.42, 0.22, 0.42],
+          [0.1, -0.5, 0.38]
+        ])
+          moss(b, x * r, r * (1.2 - Math.hypot(x, z) * 0.5), z * r, r * q, r * q * 0.9, x || z ? r * 0.45 : 0, {
+            col: c1,
+            c2,
+            a: x || z ? Math.atan2(z, x) : undefined
+          });
+      }
+      if (o.skirt)
+        for (let i = 0; i < 6; i++) {
+          const t = (i / 6) * TAU;
+          b.mt = MT.MOSS;
+          b.blob(r * 0.32, o.moss[i % 2], Math.cos(t) * r * 0.92, 0.05, Math.sin(t) * r * 0.85, [1.2, 0.4, 0.8], {
+            rough: 0.3
+          });
+        }
+      if (o.pal) {
+        b.blob(r * 0.32, c, r * 0.9, r * 0.12, r * 0.6, [1.2, 0.8, 0.9], { d: 1, rough: 0.35 });
+        if (o.moss) b.blob(r * 0.22, o.moss[0], r * 0.9, r * 0.36, r * 0.6, [1.1, 0.4, 0.9], { rough: 0.5 });
+      }
+      tuftOf(b, r * 0.8, 0, r * 0.5, 6, 0.3);
+      if (r > 0.6) b.post(r * 0.9, r * 1.2);
+    };
+const sod = b => {
+  b.blob(0.95, '#5b4637', 0, 0.05, 0, [1.05, 0.5, 0.95], { rough: 0.5 });
+  b.blob(1.0, '#7d9040', 0, 0.42, 0, [1.05, 0.2, 0.95], { rough: 0.4 });
+  b.blob(0.7, MOSS2, 0.1, 0.52, -0.1, [1, 0.2, 1], { rough: 0.5 });
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * TAU;
+    ink(b, 0.4, () => {
+      b.add(new Tip(0.12, 0.4, 4), '#6b7d38', [Math.cos(a) * 0.95, 0.28, Math.sin(a) * 0.87], [Math.PI, 0, 0]);
+      limb(
+        b,
+        [
+          [Math.cos(a) * 0.7, 0.05, Math.sin(a) * 0.65],
+          [Math.cos(a) * 1.0, -0.25, Math.sin(a) * 0.95],
+          [Math.cos(a) * 1.02 + rr(b, -0.12, 0.12), -0.65, Math.sin(a) * 0.97]
+        ],
+        0.05,
+        0.015,
+        '#4a382e',
+        4
+      );
+    });
+  }
+  b.blob(0.13, '#8d8581', -0.35, 0.55, 0.3, [1.2, 0.7, 1], { d: 1 });
+  b.blob(0.1, '#8d8581', 0.45, 0.58, 0.1, [1.2, 0.7, 1], { d: 1 });
+  tuftOf(b, 0.3, 0.5, -0.45, 16, 0.9, ['#86a04a', '#6b833c'], { r: 0.15 });
+  tuftOf(b, -0.6, 0.45, -0.2, 11, 0.6, ['#86a04a', '#6b833c'], { r: 0.12 });
+  tuftOf(b, 0.5, 0.5, 0.4, 7, 0.35);
+};
+const stump = (r, h, c) => b => {
+  const S = [cap([0, -0.3, 0], [0, h + 0.3, 0], r * 1.1, r * 0.98, c, 0.12)];
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * TAU + 0.3 + (b.R() - 0.5) * 0.35,
+      l = rr(b, 1.45, 2.1),
+      C = Math.cos(a) * r,
+      Z = Math.sin(a) * r,
+      t = (b.R() - 0.5) * 0.5;
+    S.push(
+      chain(
+        [
+          [C * 0.72, h * 0.8, Z * 0.72],
+          [C * 1.0, h * 0.34, Z * 1.0],
+          [C * (l * 0.75) - Z * t * 0.4, 0.07, Z * (l * 0.75) + C * t * 0.4],
+          [C * l - Z * t, -0.12, Z * l + C * t]
+        ],
+        [r * 0.2, r * 0.24, r * 0.17, r * 0.07],
+        c,
+        0.16
+      )
+    );
+  }
+  S.push({ cut: true, k: 0.035, f: (x, y, z) => h + Math.sin(x * 9 + z * 5) * 0.012 - y });
+  sculpt(b, S, Math.max(0.05, r * 0.1), {
+    box: [-r * 2.4, -0.25, -r * 2.4, r * 2.4, h + 0.12, r * 2.4],
+    mt: MT.BARK,
+    bump: (x, y, z) => {
+      const a = Math.atan2(z, x);
+      return (Math.sin(a * 17 + Math.sin(y * 5) * 0.6) * 0.5 + Math.sin(a * 29 + y * 3) * 0.3) * r * 0.035;
+    }
+  });
+  ink(b, 0, () => {
+    for (const [k, q] of [
+      [0.93, '#c2a182'],
+      [0.74, '#ab8b6b'],
+      [0.7, '#c2a182'],
+      [0.5, '#a98869'],
+      [0.45, '#bd9b7b'],
+      [0.25, '#a07f61'],
+      [0.19, '#b8967a']
+    ].entries())
+      b.cyl(r * q[0], r * q[0], 0.01, q[1], 0, h + 0.012 + k * 0.003, 0, [0, 0, 0], { seg: 26, vary: 0.02 });
+    for (let i = 0; i < 5; i++) {
+      const a = b.R() * TAU,
+        l = r * rr(b, 0.35, 0.8);
+      b.beam(
+        [Math.cos(a) * r * 0.1, h + 0.036, Math.sin(a) * r * 0.1],
+        [Math.cos(a) * l, h + 0.036, Math.sin(a) * l],
+        0.012,
+        '#5a4333',
+        { flat: 1 }
+      );
+    }
+  });
+  b.post(r * 1.2, h);
+};
+const rootStump = b => {
+  const T = '#5f463b';
+  for (const [x, z, y, r] of [
+    [0, 0, 2.7, 0.3],
+    [0.22, 0.1, 2.0, 0.28],
+    [-0.24, 0.05, 1.8, 0.28],
+    [0.02, -0.24, 2.2, 0.26],
+    [0.1, 0.25, 1.5, 0.25]
+  ])
+    limb(
+      b,
+      [
+        [x * 1.6, 0.2, z * 1.6],
+        [x, 1.1, z],
+        [x * 0.8, y, z * 0.8]
+      ],
+      r,
+      0.05,
+      T,
+      6
+    );
+  b.cyl(0.4, 0.7, 0.9, T, 0, 0.5, 0, [0, 0, 0], { seg: 9 });
+  b.post(0.65, 1.8);
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * TAU,
+      l = rr(b, 1.5, 2.4),
+      c = Math.cos(a),
+      s = Math.sin(a),
+      w = rr(b, -0.5, 0.5),
+      P = [
+        [c * 0.4, 0.75, s * 0.4],
+        [c * l * 0.42, 0.55 + (i % 2) * 0.2, s * l * 0.42],
+        [c * l * 0.7 - s * w, 0.15, s * l * 0.7 + c * w],
+        [c * l - s * w * 0.5, i % 3 ? -0.25 : 0.15, s * l + c * w * 0.5]
+      ];
+    limb(b, P, 0.18, 0.03, T, 5);
+    ink(b, 0.6, () =>
+      b.beam(P[2], [P[2][0] + c * 0.4 + s * 0.35, -0.2, P[2][2] + s * 0.4 - c * 0.35], 0.05, T, { r2: 0.015, seg: 4 })
+    );
+  }
+};
+const hollowLog = (len, r) => b => {
+  const c = '#6d5145';
+  on(b, [0, r * 0.85, 0], [R90, 0, 0.04], () => {
+    b.add(new Tin(r * 0.95, r, len, 12, 3, true), c, [0, 0, 0], [0, 0, 0], [1, 1, 1], 0, 0, 0.14);
+    b.add(new Tin(r * 0.74, r * 0.74, len, 10, 1, true), '#3a2a24', [0, 0, 0]);
+    for (const s of [-1, 1]) {
+      b.add(new THREE.RingGeometry(r * 0.72, r * 0.98, 12), '#9c7a60', [0, (s * len) / 2, 0], [-s * R90, 0, 0]);
+      for (let i = 0; i < 6; i++) {
+        const a = i * 1.05;
+        b.add(
+          new Tip(r * 0.2, r * 0.5, 4),
+          c,
+          [Math.cos(a) * r * 0.85, s * (len / 2 + r * 0.15), Math.sin(a) * r * 0.85],
+          [s > 0 ? 0 : Math.PI, 0, 0]
+        );
+      }
+    }
+    b.cyl(r * 0.7, r * 0.7, 0.04, '#1d1614', 0, 0, 0, [0, 0, 0], { seg: 10 });
+    ink(b, 0, () => {
+      for (let i = 0; i < 14; i++) {
+        const a = b.R() * TAU;
+        b.box(
+          0.03,
+          rr(b, 0.4, 1.2),
+          0.03,
+          '#33251f',
+          Math.cos(a) * r * 0.985,
+          rr(b, -0.35, 0.35) * len,
+          Math.sin(a) * r * 0.985
+        );
+      }
+    });
+  });
+};
+const logFern = b => {
+  hollowLog(3, 0.5)(b);
+  moss(b, 0.05, 0.95, 0.5, 0.42, 0.5, 0.35);
+  moss(b, -0.05, 0.95, -0.9, 0.4, 0.6, 0.4);
+  moss(b, 0.1, 0.98, 1.15, 0.3, 0.3, 0);
+  frondFern(b, 0.05, 1.0, -0.15, 12, 1.25, '#6b8a42', '#54733a');
+  b.solid(0.9, 0.9, 2.9);
+};
+const logFloat = b => {
+  on(b, [0, -0.32, 0], 0, () => {
+    hollowLog(3.3, 0.48)(b);
+    moss(b, 0.05, 0.92, -0.7, 0.4, 0.9, 0.45);
+    moss(b, -0.05, 0.93, 0.8, 0.35, 0.5, 0.35);
+    b.cyl(0.13, 0.17, 0.55, '#7a5d4c', 0.1, 1.15, -0.75, [0.3, 0, -0.2], { seg: 7 });
+    b.blob(0.2, MOSS2, 0.15, 1.42, -0.83, [1, 0.5, 1], { rough: 0.4 });
+    vineOn(
+      b,
+      [
+        [0.45, 0.7, 1.2],
+        [0.35, 0.95, 0.5],
+        [0.42, 0.75, -0.2],
+        [0.3, 0.98, -1.1]
+      ],
+      0.03,
+      MOSS,
+      MOSS2
+    );
+  });
+};
+const knees = b => {
+  const T = '#6d5347';
+  b.blob(1.2, '#75604f', 0, -0.02, 0, [1.05, 0.12, 0.9], { rough: 0.4 });
+  for (const [x, z, h, r] of [
+    [0, -0.2, 2.1, 0.27],
+    [0.62, 0.1, 1.7, 0.22],
+    [-0.55, 0.15, 1.3, 0.23],
+    [0.25, 0.45, 1.05, 0.22],
+    [-0.2, 0.55, 0.85, 0.2],
+    [-0.8, -0.35, 0.7, 0.18],
+    [0.85, -0.4, 0.8, 0.18],
+    [0.3, -0.7, 0.75, 0.18],
+    [-0.75, 0.6, 0.5, 0.16],
+    [0.75, 0.6, 0.5, 0.15],
+    [-0.3, -0.75, 0.55, 0.16]
+  ]) {
+    const n = 5;
+    for (let i = 0; i < n; i++) {
+      const t = i / n,
+        q = r * (1.6 - t * 1.3) * (i % 2 ? 0.92 : 1.1);
+      b.cyl(
+        q * 0.78,
+        q,
+        (h / n) * 1.15,
+        T,
+        x + Math.sin(i * 2 + x * 5) * 0.03,
+        h * (t + 0.5 / n) - 0.05,
+        z + Math.cos(i * 2 + z * 5) * 0.03,
+        [0, i, 0],
+        { seg: 7, vary: 0.13 }
+      );
+    }
+    b.blob(r * 0.3, '#8a6c5c', x, h, z, [1, 1.1, 1], { d: 1, rough: 0.15 });
+  }
+};
 
 export const PLANTS = {
-  'pine-a': pine(15, 2.7, 10, .24, '#5da098', '#377f84'), 'pine-b': pine(12.5, 3.1, 8, .15, '#5da098', '#3a8388'), 'pine-c': pine(9.5, 2.7, 7, .13, '#569a94', '#377c82'), 'spruce-a': spruce(11, 2.7, 9, 6, '#4f978f', '#2f7178'), 'spruce-small': spruce(5.8, 1.75, 6, 6, '#57a096', '#347a7e'),
-  oak: oak(8.8, '#5a9793', '#487f83', '#2d5a62'), 'e-oak': oak(8.8, '#456a72', '#3b5c68', '#26404c'), sapling: b => { limb(b, [[0, -.2, 0], [.08, 1.4, 0], [0, 2.9, 0]], .11, .05, BK2, 6); b.post(.2, 1.6); for (const [x, y, z, r] of [[0, 3.3, 0, .8], [.55, 2.6, .25, .6], [-.5, 2.7, -.3, .62], [.1, 2.3, -.5, .5]]) clump(b, x, y, z, r, '#6f9a58', '#476b40', { n: 16 }); }, birch, 'dead-tree': deadPine, 'e-deadtree': deadCurl, 'snag-moss': snag,
-  cypress: cypress('#a56c48', '#8a6a4c', '#54402f', '#7d5a4c'), 'cypress-green': cypress('#6d8a4a', '#5b7a48', '#364f33', '#7a6a52'), 'cypress-big': cypressBig('#9a5f40', '#7d6548', '#54402f', '#75524a'), 'cypress-big-green': cypressBig('#6d8a45', '#5a7547', '#3b5238', '#786449'), 'cypress-sapling-green': cypressSapling, mangrove, 'willow-lean': willow, 'cypress-knees': knees,
-  'e-bush': shrub(1.15, '#71894e', '#5d7547', '#38512f', { n: 26, leaf: .55 }), 'bush-green': shrub(1.15, '#5f8a62', '#527a58', '#33513d', { n: 12, leaf: .3 }), 'bush-rust': shrub(1.05, '#bd6a42', '#a95c3a', '#6d3b28', { stems: 1, n: 14, leaf: .34 }), 'e-bush-rust': shrub(1.1, '#8a5c4c', '#784c3f', '#4b2f2a', { stems: 1, n: 24, leaf: .5 }), 'bush-ochre': shrub(1.0, '#c4a252', '#b08c42', '#75592b', { n: 16, leaf: .36 }), 'shrub-pink': shrub(.95, '#64804f', '#54704a', '#3c5140', { n: 22, leaf: .42, fl: 1 }),
-  'flowers-pink': flowersPink, 'marsh-flowers': marshFlowers, hyacinth: hyacinthRaft, 'lily-s': pads([[-.6, -.4, .52, .3], [.55, -.45, .5, 2.6], [-.25, .6, .46, 5.6, 1], [.55, .6, .34, 4.4, 2]], G1, GD), 'lily-big': lilyBig, 'lily-drift': lilyDrift, 'lily-pink': b => { pads([[0, -.95, .4, 1.5], [.85, -.6, .5, 3.2, 2], [-.75, -.2, .58, 1, 1], [.45, .3, .5, 5, 2], [-.2, .95, .52, 2.4], [1.1, .55, .42, .2, 1]], G1, GD)(b); lotus(b, -.35, .12, -.25, .42, '#ee8fae', '#d96c92', [9, 8, 5]); lotus(b, .7, .12, .55, .44, '#ee8fae', '#d96c92', [9, 8, 5]); },
-  cattails: blades(64, 2.3, ['#5f7d55', '#4a6647', '#75905c'], 5), reeds: blades(52, 2.1, ['#94944f', '#75783d', '#aca664'], 2, { lean: .6, w: .055 }), 'reeds-short': blades(40, 1.5, ['#87914e', '#6d7a40'], 3, { r: .75, lean: .45 }),
-  'fern-a': b => { frondFern(b, 0, .05, 0, 12, 1.6, '#7a994c', '#5f8040', { up: 1.35 }); b.blob(.35, '#7a6350', 0, .02, 0, [1.4, .25, 1.2]); }, 'fern-b': b => { frondFern(b, 0, .05, 0, 13, 1.3, '#6b8a45', '#527239', { up: 1.15 }); b.blob(.35, '#7a6350', 0, .02, 0, [1.4, .22, 1.2]); }, 'e-fern': b => { frondFern(b, 0, .1, 0, 14, 1.5, '#6f8f58', '#54744a', { up: .95 }); b.blob(.25, '#26251d', 0, .12, 0, [1, .7, 1]); }, 'e-fern-a': b => { frondFern(b, 0, .05, 0, 9, 1.95, '#7d8c55', '#657545', { up: 1.35, seg: 10 }); frondFern(b, 0, .05, 0, 7, 1.2, '#657545', '#7d8c55', { up: .8, a0: .4 }); },
-  'swamp-fern': b => { frondFern(b, 0, .05, -.2, 11, 1.7, '#6d6f57', '#5b5a4c', { up: 1.35 }); frondFern(b, -.65, .05, .55, 9, .95, '#8aa04f', '#6b8a42', { seg: 6 }); frondFern(b, .75, .05, .45, 9, 1.05, '#6b8a42', '#527239', { seg: 6 }); tuftOf(b, .85, 0, -.45, 14, 1.2, ['#7d8f45', '#627a3a']); tuftOf(b, -.9, 0, -.1, 10, .8, ['#7d8f45', '#627a3a']); }, 'elephant-ear': elephantEar,
-  'e-rock': boulder(.95, '#77745f', { moss: ['#5f7a35', '#75904a'] }), 'rock-moss-a': boulder(.95, '#b3aa9b', { moss: ['#8a9443', '#a3aa56'], pal: 1 }), 'rock-moss-b': boulder(.88, '#c4bcab', { moss: ['#8a9443', '#a3aa56'], skirt: 1 }), rocks: b => { boulder(.38, '#a39c9c')(b); b.blob(.14, '#a39c9c', .5, .06, .25, [1.2, .7, 1], { d: 1 }); }, 'mud-clump': sod,
-  stump: stump(.5, .85, '#7a5a48'), 'e-stump': stump(.46, .75, '#66564b'), 'root-stump': rootStump, 'log-fern': logFern, 'log-float': logFloat
+  'pine-a': pine(15, 2.7, 10, 0.24, '#5da098', '#377f84'),
+  'pine-b': pine(12.5, 3.1, 8, 0.15, '#5da098', '#3a8388'),
+  'pine-c': pine(9.5, 2.7, 7, 0.13, '#569a94', '#377c82'),
+  'spruce-a': spruce(11, 2.7, 9, 6, '#4f978f', '#2f7178'),
+  'spruce-small': spruce(5.8, 1.75, 6, 6, '#57a096', '#347a7e'),
+  oak: oak(8.8, '#5a9793', '#487f83', '#2d5a62'),
+  'e-oak': oak(8.8, '#456a72', '#3b5c68', '#26404c'),
+  sapling: b => {
+    limb(
+      b,
+      [
+        [0, -0.2, 0],
+        [0.08, 1.4, 0],
+        [0, 2.9, 0]
+      ],
+      0.11,
+      0.05,
+      BK2,
+      6
+    );
+    b.post(0.2, 1.6);
+    for (const [x, y, z, r] of [
+      [0, 3.3, 0, 0.8],
+      [0.55, 2.6, 0.25, 0.6],
+      [-0.5, 2.7, -0.3, 0.62],
+      [0.1, 2.3, -0.5, 0.5]
+    ])
+      clump(b, x, y, z, r, '#6f9a58', '#476b40', { n: 16 });
+  },
+  birch,
+  'dead-tree': deadPine,
+  'e-deadtree': deadCurl,
+  'snag-moss': snag,
+  cypress: cypress('#a56c48', '#8a6a4c', '#54402f', '#7d5a4c'),
+  'cypress-green': cypress('#6d8a4a', '#5b7a48', '#364f33', '#7a6a52'),
+  'cypress-big': cypressBig('#9a5f40', '#7d6548', '#54402f', '#75524a'),
+  'cypress-big-green': cypressBig('#6d8a45', '#5a7547', '#3b5238', '#786449'),
+  'cypress-sapling-green': cypressSapling,
+  mangrove,
+  'willow-lean': willow,
+  'cypress-knees': knees,
+  'e-bush': shrub(1.15, '#71894e', '#5d7547', '#38512f', { n: 26, leaf: 0.55 }),
+  'bush-green': shrub(1.15, '#5f8a62', '#527a58', '#33513d', { n: 12, leaf: 0.3 }),
+  'bush-rust': shrub(1.05, '#bd6a42', '#a95c3a', '#6d3b28', { stems: 1, n: 14, leaf: 0.34 }),
+  'e-bush-rust': shrub(1.1, '#8a5c4c', '#784c3f', '#4b2f2a', { stems: 1, n: 24, leaf: 0.5 }),
+  'bush-ochre': shrub(1.0, '#c4a252', '#b08c42', '#75592b', { n: 16, leaf: 0.36 }),
+  'shrub-pink': shrub(0.95, '#64804f', '#54704a', '#3c5140', { n: 22, leaf: 0.42, fl: 1 }),
+  'flowers-pink': flowersPink,
+  'marsh-flowers': marshFlowers,
+  hyacinth: hyacinthRaft,
+  'lily-s': pads(
+    [
+      [-0.6, -0.4, 0.52, 0.3],
+      [0.55, -0.45, 0.5, 2.6],
+      [-0.25, 0.6, 0.46, 5.6, 1],
+      [0.55, 0.6, 0.34, 4.4, 2]
+    ],
+    G1,
+    GD
+  ),
+  'lily-big': lilyBig,
+  'lily-drift': lilyDrift,
+  'lily-pink': b => {
+    pads(
+      [
+        [0, -0.95, 0.4, 1.5],
+        [0.85, -0.6, 0.5, 3.2, 2],
+        [-0.75, -0.2, 0.58, 1, 1],
+        [0.45, 0.3, 0.5, 5, 2],
+        [-0.2, 0.95, 0.52, 2.4],
+        [1.1, 0.55, 0.42, 0.2, 1]
+      ],
+      G1,
+      GD
+    )(b);
+    lotus(b, -0.35, 0.12, -0.25, 0.42, '#ee8fae', '#d96c92', [9, 8, 5]);
+    lotus(b, 0.7, 0.12, 0.55, 0.44, '#ee8fae', '#d96c92', [9, 8, 5]);
+  },
+  cattails: blades(64, 2.3, ['#5f7d55', '#4a6647', '#75905c'], 5),
+  reeds: blades(52, 2.1, ['#94944f', '#75783d', '#aca664'], 2, { lean: 0.6, w: 0.055 }),
+  'reeds-short': blades(40, 1.5, ['#87914e', '#6d7a40'], 3, { r: 0.75, lean: 0.45 }),
+  'fern-a': b => {
+    frondFern(b, 0, 0.05, 0, 12, 1.6, '#7a994c', '#5f8040', { up: 1.35 });
+    b.blob(0.35, '#7a6350', 0, 0.02, 0, [1.4, 0.25, 1.2]);
+  },
+  'fern-b': b => {
+    frondFern(b, 0, 0.05, 0, 13, 1.3, '#6b8a45', '#527239', { up: 1.15 });
+    b.blob(0.35, '#7a6350', 0, 0.02, 0, [1.4, 0.22, 1.2]);
+  },
+  'e-fern': b => {
+    frondFern(b, 0, 0.1, 0, 14, 1.5, '#6f8f58', '#54744a', { up: 0.95 });
+    b.blob(0.25, '#26251d', 0, 0.12, 0, [1, 0.7, 1]);
+  },
+  'e-fern-a': b => {
+    frondFern(b, 0, 0.05, 0, 9, 1.95, '#7d8c55', '#657545', { up: 1.35, seg: 10 });
+    frondFern(b, 0, 0.05, 0, 7, 1.2, '#657545', '#7d8c55', { up: 0.8, a0: 0.4 });
+  },
+  'swamp-fern': b => {
+    frondFern(b, 0, 0.05, -0.2, 11, 1.7, '#6d6f57', '#5b5a4c', { up: 1.35 });
+    frondFern(b, -0.65, 0.05, 0.55, 9, 0.95, '#8aa04f', '#6b8a42', { seg: 6 });
+    frondFern(b, 0.75, 0.05, 0.45, 9, 1.05, '#6b8a42', '#527239', { seg: 6 });
+    tuftOf(b, 0.85, 0, -0.45, 14, 1.2, ['#7d8f45', '#627a3a']);
+    tuftOf(b, -0.9, 0, -0.1, 10, 0.8, ['#7d8f45', '#627a3a']);
+  },
+  'elephant-ear': elephantEar,
+  'e-rock': boulder(0.95, '#77745f', { moss: ['#5f7a35', '#75904a'] }),
+  'rock-moss-a': boulder(0.95, '#b3aa9b', { moss: ['#8a9443', '#a3aa56'], pal: 1 }),
+  'rock-moss-b': boulder(0.88, '#c4bcab', { moss: ['#8a9443', '#a3aa56'], skirt: 1 }),
+  rocks: b => {
+    boulder(0.38, '#a39c9c')(b);
+    b.blob(0.14, '#a39c9c', 0.5, 0.06, 0.25, [1.2, 0.7, 1], { d: 1 });
+  },
+  'mud-clump': sod,
+  stump: stump(0.5, 0.85, '#7a5a48'),
+  'e-stump': stump(0.46, 0.75, '#66564b'),
+  'root-stump': rootStump,
+  'log-fern': logFern,
+  'log-float': logFloat
 };

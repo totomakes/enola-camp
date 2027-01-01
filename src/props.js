@@ -1,79 +1,1476 @@
 // Fixtures and small things around camp, each sculpted from its painting.
 import { MT, Ring, Tip, Turned } from './look.js';
 import * as THREE from 'three';
-import { made, TAU, V, WOODS, CON2, DARK, MOSS, MOSS2, IVY, IVY2, ROPE, TRUNK, INK, pick, rr, on, ink, slab, plate, paint, blot, drips, tuftOf, moss, leafCloud, ivy, vineOn, cloth, patch, rope, wrap, board, planks, post, tire, crateBox, barrelOf, drum, pail, stormLamp, bottle, frondFern, flower5, crack } from './kit.js';
-const R90 = Math.PI / 2, PINKS = ['#ee6fb4', '#e2559f', '#f59ccb'];
+import {
+  made,
+  TAU,
+  V,
+  WOODS,
+  CON2,
+  DARK,
+  MOSS,
+  MOSS2,
+  IVY,
+  IVY2,
+  ROPE,
+  TRUNK,
+  INK,
+  pick,
+  rr,
+  on,
+  ink,
+  slab,
+  plate,
+  paint,
+  blot,
+  drips,
+  tuftOf,
+  moss,
+  leafCloud,
+  ivy,
+  vineOn,
+  cloth,
+  patch,
+  rope,
+  wrap,
+  board,
+  planks,
+  post,
+  tire,
+  crateBox,
+  barrelOf,
+  drum,
+  pail,
+  stormLamp,
+  bottle,
+  frondFern,
+  flower5,
+  crack
+} from './kit.js';
+const R90 = Math.PI / 2,
+  PINKS = ['#ee6fb4', '#e2559f', '#f59ccb'];
 
 // A-frame tent: ridge along z, flaps open toward +z
-const aTent = (c, lit, dk, pt) => b => { const W = 1.35, L = 1.75, H = 2.05, S = s => (u, v) => { const x = v, z = u * 2 - 1, sag = Math.sin(v * Math.PI) * .1 + (1 - z * z) * (1 - v) * .1 + Math.sin(u * 17 + v * 3) * .02; return [s * (x * W * (1 + .04 * Math.cos(u * 12))), H * (1 - v) + (z > 0 ? 0 : .12) * (1 - v) - sag + .05, z * (L - .16 * (1 - v)) ]; };
-  for (const s of [-1, 1]) { cloth(b, S(s), 12, 7, (u, v) => v < .2 ? lit : v > .8 ? dk : c, { sway: .03, under: dk, vary: .05 }); for (const [u0, u1, v0, v1] of [[.52, .68, .4, .64], [.74, .87, .68, .88]]) patch(b, S(s), 1 - u1, 1 - u0, v0, v1, pt, s); for (const u of [.02, .5, .98]) { const p = S(s)(u, 1); board(b, [p[0] - s * .05, -.15, p[2]], [p[0] + s * .12, .28, p[2]], .1, .1, TRUNK); } }
+const aTent = (c, lit, dk, pt) => b => {
+  const W = 1.35,
+    L = 1.75,
+    H = 2.05,
+    S = s => (u, v) => {
+      const x = v,
+        z = u * 2 - 1,
+        sag = Math.sin(v * Math.PI) * 0.1 + (1 - z * z) * (1 - v) * 0.1 + Math.sin(u * 17 + v * 3) * 0.02;
+      return [
+        s * (x * W * (1 + 0.04 * Math.cos(u * 12))),
+        H * (1 - v) + (z > 0 ? 0 : 0.12) * (1 - v) - sag + 0.05,
+        z * (L - 0.16 * (1 - v))
+      ];
+    };
+  for (const s of [-1, 1]) {
+    cloth(b, S(s), 12, 7, (u, v) => (v < 0.2 ? lit : v > 0.8 ? dk : c), { sway: 0.03, under: dk, vary: 0.05 });
+    for (const [u0, u1, v0, v1] of [
+      [0.52, 0.68, 0.4, 0.64],
+      [0.74, 0.87, 0.68, 0.88]
+    ])
+      patch(b, S(s), 1 - u1, 1 - u0, v0, v1, pt, s);
+    for (const u of [0.02, 0.5, 0.98]) {
+      const p = S(s)(u, 1);
+      board(b, [p[0] - s * 0.05, -0.15, p[2]], [p[0] + s * 0.12, 0.28, p[2]], 0.1, 0.1, TRUNK);
+    }
+  }
   // front flaps parted over the dark, back closed
-  for (const e of [-1, 1]) { plate(b, [[-W * .93, .03], [W * .93, .03], [0, H - .05]], e * (L - .22) - .02, e * (L - .22) + .02, e > 0 ? '#1f1d1a' : dk, { vary: 0 }); } for (const s of [-1, 1]) cloth(b, (u, v) => { const y = (H - .02) * (1 - v), o = s * (.02 + v * .12 + Math.sin(v * 5) * .02), e = s * W * v * .98; return [o + (e - o) * u, y + .03, L - .16 + .16 * v + Math.sin(u * 7) * .05 * v]; }, 6, 7, (u, v) => u < .25 ? dk : c, { sway: .05 }); b.beam([0, -.1, L - .1], [0, H + .15, L - .12], .045, TRUNK); b.beam([0, H + .02, -L + .1], [0, H + .06, L - .1], .035, TRUNK); for (let i = 0; i < 5; i++) tuftOf(b, rr(b, -1.4, 1.4), 0, pick(b, [L + .15, -L]), 6, .35); b.solid(1.7, 1.4, 3.2); };
+  for (const e of [-1, 1]) {
+    plate(
+      b,
+      [
+        [-W * 0.93, 0.03],
+        [W * 0.93, 0.03],
+        [0, H - 0.05]
+      ],
+      e * (L - 0.22) - 0.02,
+      e * (L - 0.22) + 0.02,
+      e > 0 ? '#1f1d1a' : dk,
+      { vary: 0 }
+    );
+  }
+  for (const s of [-1, 1])
+    cloth(
+      b,
+      (u, v) => {
+        const y = (H - 0.02) * (1 - v),
+          o = s * (0.02 + v * 0.12 + Math.sin(v * 5) * 0.02),
+          e = s * W * v * 0.98;
+        return [o + (e - o) * u, y + 0.03, L - 0.16 + 0.16 * v + Math.sin(u * 7) * 0.05 * v];
+      },
+      6,
+      7,
+      (u, v) => (u < 0.25 ? dk : c),
+      { sway: 0.05 }
+    );
+  b.beam([0, -0.1, L - 0.1], [0, H + 0.15, L - 0.12], 0.045, TRUNK);
+  b.beam([0, H + 0.02, -L + 0.1], [0, H + 0.06, L - 0.1], 0.035, TRUNK);
+  for (let i = 0; i < 5; i++) tuftOf(b, rr(b, -1.4, 1.4), 0, pick(b, [L + 0.15, -L]), 6, 0.35);
+  b.solid(1.7, 1.4, 3.2);
+};
 // wall tent with stitched patches and guy lines
-const wallTent = b => { const W = 1.45, L = 1.8, e = 1.35, H = 2.75, C = '#a8614a', D = '#8b4c3b', K = '#c07a5e'; const S = s => (u, v) => { const z = (u * 2 - 1) * L, k = 1 - (u * 2 - 1) ** 2; return [s * W * v * 1.03, H - (H - e) * v - Math.sin(v * Math.PI) * .12 - k * .13 * (1 - v) + Math.sin(u * 15) * .02, z]; }, Wl = s => (u, v) => [s * (W + v * .1 + Math.sin(u * 14) * .035 * v), e * (1 - v), (u * 2 - 1) * L];
-  for (const s of [-1, 1]) { cloth(b, S(s), 12, 7, (u, v) => v < .16 ? K : C, { sway: .03, under: D, vary: .05 }); cloth(b, Wl(s), 12, 4, D, { vary: .05 }); patch(b, S(s), .38, .58, .35, .68, '#7d463a', s); patch(b, S(s), .1, .2, .05, .28, '#b58c70', s); patch(b, Wl(s), .68, .8, .3, .7, '#b58c70', s); patch(b, Wl(s), .2, .32, .35, .75, '#7d463a', s); for (const z of [-L, 0, L]) { const p = [s * W, e, z], q = [s * (W + 1.15), .05, z * 1.12]; rope(b, p, q, 0, .022, INK, 1); board(b, [q[0] - s * .05, -.15, q[2]], [q[0] + s * .08, .25, q[2]], .09, .09, TRUNK); } }
-  plate(b, [[-W, 0], [W, 0], [W, e], [0, H - .08], [-W, e]], -L - .02, -L + .02, D, { vary: .02 }); plate(b, [[-W * .95, .02], [W * .95, .02], [W * .95, e], [0, H - .12], [-W * .95, e]], L - .12, L - .08, '#211a17', { vary: 0 }); plate(b, [[-W * .9, .02], [W * .9, .02], [.6, .55], [-.6, .55]], L - .08, L - .04, '#7d705c');
-  for (const s of [-1, 1]) cloth(b, (u, v) => { const o = s * (.05 + v * v * .5), y = (H - .05) * (1 - v), out = Math.min(W, (H - y) / (H - e) * W) * s * 1.01; return [o + (out - o) * u, y + .02, L + Math.sin(u * 9) * .05 * v + (1 - u) * v * .12]; }, 7, 8, (u, v) => u < .2 ? K : C, { sway: .05, vary: .06 }); b.beam([0, -.1, L + .02], [0, H + .3, L + .02], .05, TRUNK); b.beam([0, H - .1, -L], [0, H + .3, -L], .05, TRUNK); for (const x of [-1.3, 1.35]) tuftOf(b, x, 0, L - .3, 10, .4); b.solid(2.8, 1.7, 3.5); b.solid(1.3, 2.6, 3.5, 0, 1.6, 0); };
+const wallTent = b => {
+  const W = 1.45,
+    L = 1.8,
+    e = 1.35,
+    H = 2.75,
+    C = '#a8614a',
+    D = '#8b4c3b',
+    K = '#c07a5e';
+  const S = s => (u, v) => {
+      const z = (u * 2 - 1) * L,
+        k = 1 - (u * 2 - 1) ** 2;
+      return [
+        s * W * v * 1.03,
+        H - (H - e) * v - Math.sin(v * Math.PI) * 0.12 - k * 0.13 * (1 - v) + Math.sin(u * 15) * 0.02,
+        z
+      ];
+    },
+    Wl = s => (u, v) => [s * (W + v * 0.1 + Math.sin(u * 14) * 0.035 * v), e * (1 - v), (u * 2 - 1) * L];
+  for (const s of [-1, 1]) {
+    cloth(b, S(s), 12, 7, (u, v) => (v < 0.16 ? K : C), { sway: 0.03, under: D, vary: 0.05 });
+    cloth(b, Wl(s), 12, 4, D, { vary: 0.05 });
+    patch(b, S(s), 0.38, 0.58, 0.35, 0.68, '#7d463a', s);
+    patch(b, S(s), 0.1, 0.2, 0.05, 0.28, '#b58c70', s);
+    patch(b, Wl(s), 0.68, 0.8, 0.3, 0.7, '#b58c70', s);
+    patch(b, Wl(s), 0.2, 0.32, 0.35, 0.75, '#7d463a', s);
+    for (const z of [-L, 0, L]) {
+      const p = [s * W, e, z],
+        q = [s * (W + 1.15), 0.05, z * 1.12];
+      rope(b, p, q, 0, 0.022, INK, 1);
+      board(b, [q[0] - s * 0.05, -0.15, q[2]], [q[0] + s * 0.08, 0.25, q[2]], 0.09, 0.09, TRUNK);
+    }
+  }
+  plate(
+    b,
+    [
+      [-W, 0],
+      [W, 0],
+      [W, e],
+      [0, H - 0.08],
+      [-W, e]
+    ],
+    -L - 0.02,
+    -L + 0.02,
+    D,
+    { vary: 0.02 }
+  );
+  plate(
+    b,
+    [
+      [-W * 0.95, 0.02],
+      [W * 0.95, 0.02],
+      [W * 0.95, e],
+      [0, H - 0.12],
+      [-W * 0.95, e]
+    ],
+    L - 0.12,
+    L - 0.08,
+    '#211a17',
+    { vary: 0 }
+  );
+  plate(
+    b,
+    [
+      [-W * 0.9, 0.02],
+      [W * 0.9, 0.02],
+      [0.6, 0.55],
+      [-0.6, 0.55]
+    ],
+    L - 0.08,
+    L - 0.04,
+    '#7d705c'
+  );
+  for (const s of [-1, 1])
+    cloth(
+      b,
+      (u, v) => {
+        const o = s * (0.05 + v * v * 0.5),
+          y = (H - 0.05) * (1 - v),
+          out = Math.min(W, ((H - y) / (H - e)) * W) * s * 1.01;
+        return [o + (out - o) * u, y + 0.02, L + Math.sin(u * 9) * 0.05 * v + (1 - u) * v * 0.12];
+      },
+      7,
+      8,
+      (u, v) => (u < 0.2 ? K : C),
+      { sway: 0.05, vary: 0.06 }
+    );
+  b.beam([0, -0.1, L + 0.02], [0, H + 0.3, L + 0.02], 0.05, TRUNK);
+  b.beam([0, H - 0.1, -L], [0, H + 0.3, -L], 0.05, TRUNK);
+  for (const x of [-1.3, 1.35]) tuftOf(b, x, 0, L - 0.3, 10, 0.4);
+  b.solid(2.8, 1.7, 3.5);
+  b.solid(1.3, 2.6, 3.5, 0, 1.6, 0);
+};
 // slanting sheet on two crossed-pole frames, bedroll in its shade
-const leanTo = (c, lit, dk, bag) => b => { const H = 2.2, S = (u, v) => { const z = (u * 2 - 1) * 1.55; return [.35 - v * 1.95, H - H * .93 * v - Math.sin(v * 2.6) * .22 - (1 - (u * 2 - 1) ** 2) * .16 * (1 - v), z]; }; cloth(b, S, 12, 9, (u, v) => v < .12 ? lit : c, { sway: .06, under: dk, vary: .05 }); cloth(b, (u, v) => { const z = (u * 2 - 1) * 1.55; return [.35 + v * .32, H - v * .24 - (1 - (u * 2 - 1) ** 2) * .16 + Math.sin(u * 20) * .03, z]; }, 12, 2, lit, { sway: .1 }); patch(b, S, .3, .46, .35, .55, dk, 1); patch(b, S, .3, .46, .35, .55, dk, -1);
-  for (const z of [-1.6, 1.6]) { b.beam([1.35, -.3, z], [.1, H + .4, z], .07, TRUNK, { seg: 6 }); b.beam([-1.75, -.1, z], [.62, H + .38, z - .02], .065, TRUNK, { seg: 6 }); wrap(b, .35, H + .02, z, .11, 3); board(b, [-1.7, -.2, z], [-1.8, .35, z], .09, .09, TRUNK); } b.beam([.35, H + .05, -1.8], [.35, H + .05, 1.8], .055, TRUNK, { seg: 6 });
-  cloth(b, (u, v) => { const a = v * Math.PI, w = .62 * (1 + .06 * Math.sin(u * 11)); return [.1 + Math.cos(a) * w, .06 + Math.sin(a) ** .6 * .24, 1.4 - u * 2.3]; }, 12, 7, (u, v) => u > .72 ? '#a59c8f' : bag, { vary: .06 }); cloth(b, (u, v) => [.1 + (u - .5) * 1.5, .05 + .03 * Math.sin(u * 9), 1.5 - v * 3], 5, 8, dk, { vary: .05 }); on(b, [.1, .32, -1.1], [0, 0, R90], () => { b.cyl(.22, .22, 1.0, bag, 0, 0, 0, [0, 0, 0], { seg: 11 }); ink(b, .4, () => { for (const y of [-.3, .3]) b.cyl(.235, .235, .06, dk, 0, y, 0, [0, 0, 0], { seg: 11 }); }); ink(b, 0, () => { for (const r of [.16, .09]) b.add(new Ring(r, .012, 3, 12), INK, [0, -.505, 0], [R90, 0, 0]); }); }); b.solid(1, .5, 2.8, .1); b.solid(.7, H + .2, 3.2, .2, H - .5, 0); };
+const leanTo = (c, lit, dk, bag) => b => {
+  const H = 2.2,
+    S = (u, v) => {
+      const z = (u * 2 - 1) * 1.55;
+      return [
+        0.35 - v * 1.95,
+        H - H * 0.93 * v - Math.sin(v * 2.6) * 0.22 - (1 - (u * 2 - 1) ** 2) * 0.16 * (1 - v),
+        z
+      ];
+    };
+  cloth(b, S, 12, 9, (u, v) => (v < 0.12 ? lit : c), { sway: 0.06, under: dk, vary: 0.05 });
+  cloth(
+    b,
+    (u, v) => {
+      const z = (u * 2 - 1) * 1.55;
+      return [0.35 + v * 0.32, H - v * 0.24 - (1 - (u * 2 - 1) ** 2) * 0.16 + Math.sin(u * 20) * 0.03, z];
+    },
+    12,
+    2,
+    lit,
+    { sway: 0.1 }
+  );
+  patch(b, S, 0.3, 0.46, 0.35, 0.55, dk, 1);
+  patch(b, S, 0.3, 0.46, 0.35, 0.55, dk, -1);
+  for (const z of [-1.6, 1.6]) {
+    b.beam([1.35, -0.3, z], [0.1, H + 0.4, z], 0.07, TRUNK, { seg: 6 });
+    b.beam([-1.75, -0.1, z], [0.62, H + 0.38, z - 0.02], 0.065, TRUNK, { seg: 6 });
+    wrap(b, 0.35, H + 0.02, z, 0.11, 3);
+    board(b, [-1.7, -0.2, z], [-1.8, 0.35, z], 0.09, 0.09, TRUNK);
+  }
+  b.beam([0.35, H + 0.05, -1.8], [0.35, H + 0.05, 1.8], 0.055, TRUNK, { seg: 6 });
+  cloth(
+    b,
+    (u, v) => {
+      const a = v * Math.PI,
+        w = 0.62 * (1 + 0.06 * Math.sin(u * 11));
+      return [0.1 + Math.cos(a) * w, 0.06 + Math.sin(a) ** 0.6 * 0.24, 1.4 - u * 2.3];
+    },
+    12,
+    7,
+    (u, v) => (u > 0.72 ? '#a59c8f' : bag),
+    { vary: 0.06 }
+  );
+  cloth(b, (u, v) => [0.1 + (u - 0.5) * 1.5, 0.05 + 0.03 * Math.sin(u * 9), 1.5 - v * 3], 5, 8, dk, { vary: 0.05 });
+  on(b, [0.1, 0.32, -1.1], [0, 0, R90], () => {
+    b.cyl(0.22, 0.22, 1.0, bag, 0, 0, 0, [0, 0, 0], { seg: 11 });
+    ink(b, 0.4, () => {
+      for (const y of [-0.3, 0.3]) b.cyl(0.235, 0.235, 0.06, dk, 0, y, 0, [0, 0, 0], { seg: 11 });
+    });
+    ink(b, 0, () => {
+      for (const r of [0.16, 0.09]) b.add(new Ring(r, 0.012, 3, 12), INK, [0, -0.505, 0], [R90, 0, 0]);
+    });
+  });
+  b.solid(1, 0.5, 2.8, 0.1);
+  b.solid(0.7, H + 0.2, 3.2, 0.2, H - 0.5, 0);
+};
 
-const pegLine = (b, a, c, sag, things) => { for (const p of [a, c]) { b.beam([p[0], -.4, p[2]], [p[0] + (b.R() - .5) * .1, p[1] + .2, p[2]], .1, TRUNK, { r2: .08, seg: 7 }); wrap(b, p[0], p[1], p[2], .1, 2); b.post(.15, p[1], p[0], p[2]); } const at = t => [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (c[2] - a[2]) * t]; rope(b, a, c, sag, .022, '#4a4038', 10); things.forEach(f => f(at)); };
-const laundry = b => { const A = [0, 2.45, 2.1], C = [0, 2.65, -2.1]; const hang = (t0, t1, h, col, dk, shape) => at => { const f = (u, v) => { const p = at(t0 + (t1 - t0) * u), k = shape ? shape(u, v) : 1; return [p[0] + Math.sin(u * 8 + v * 2) * .07 * (.3 + v) , p[1] - .02 - v * h * k - Math.sin(u * Math.PI) * .06, p[2]]; }; cloth(b, f, 10, 7, (u, v) => (Math.sin(u * 8 + v * 2) > .5 ? dk : col), { sway: .4, th: .018, vary: .05 }); ink(b, .4, () => { for (const t of [t0 + .015, t1 - .015]) { const p = at(t); b.box(.04, .17, .05, '#b89c80', p[0], p[1] + .02, p[2], [0, 0, 0], { sway: .2 }); } }); return f; };
-  pegLine(b, A, C, .16, [hang(.13, .33, .95, '#d9943f', '#bd7a30', (u) => .88 + .12 * Math.cos(u * 6.3)), at => { const f = hang(.4, .72, 1.45, '#a98a45', '#8f7336')(at); patch(b, f, .12, .4, .55, .75, '#b9a06a', 1); patch(b, f, .12, .4, .55, .75, '#b9a06a', -1); }, hang(.78, .93, .75, '#5f8f8d', '#4b7876')]); };
-const bunting = b => pegLine(b, [-2.1, 2.7, 0], [2.1, 2.5, 0], .3, [at => ['#e2559f', '#4f9a94', '#d9579f', '#4f9a94', '#dda23f'].forEach((c, i) => { const t = .1 + i * .19, w = .62; cloth(b, (u, v) => { const p = at(t + (u - .5) * w / 4.2 * (1 - v * .85)); return [p[0], p[1] - v * .78 - (v > .7 ? Math.sin(u * 14 + i) * .07 : 0), Math.sin(v * 3 + u * 3) * .06]; }, 4, 5, (u, v) => u > .6 && v < .5 ? '#' + new THREE.Color(c).multiplyScalar(.8).getHexString() : c, { sway: .4, th: .012 }); })]);
-const paperLanterns = b => pegLine(b, [-2.25, 2.85, 0], [2.25, 2.7, 0], .3, [at => [.17, .39, .62, .83].forEach((t, i) => { const p = at(t), y = p[1] - .48, r = .3; b.beam([p[0], p[1], 0], [p[0], y + r, 0], .014, INK, { seg: 3, sway: .3 }); { const P = [], n = 9; for (let j = 0; j <= n * 4; j++) { const q = j / (n * 4), f = .3 + q * (Math.PI - .6), s = Math.abs(Math.sin(q * n * Math.PI)); P.push(new THREE.Vector2(Math.sin(f) * r * (1.0 - .055 * s), -Math.cos(f) * r)); } made(b, MT.CLOTH, () => b.add(new THREE.LatheGeometry(P, 32), ['#f6dfb8', '#f3cfa0', '#f8e6c6', '#efc394'][i], [p[0], y, 0], [0, i, 0], [1, .95, 1], .3, .72, .02)); made(b, MT.WOOD, () => { for (let j = 0; j <= n; j++) { const f = .3 + j / n * (Math.PI - .6); b.add(new Ring(Math.sin(f) * r + .003, .0045, 5, 32), '#a87f55', [p[0], y - Math.cos(f) * r * .95, 0], [R90, 0, 0], [1, 1, 1], .3); } }); made(b, MT.CLOTH, () => { const c = ['#c8434f', '#d9803a'][i % 2]; b.beam([p[0], y - r, 0], [p[0], y - r - .1, 0], .009, c, { seg: 5, sway: .35 }); b.blob(.026, c, p[0], y - r - .11, 0, [1, 1, 1], { d: 1, rough: 0, sway: .35 }); for (let j = 0; j < 9; j++) { const a = j * .7; b.beam([p[0] + Math.cos(a) * .012, y - r - .12, Math.sin(a) * .012], [p[0] + Math.cos(a) * .035, y - r - .29 - (j % 3) * .015, Math.sin(a) * .035], .006, c, { seg: 5, sway: .45 }); } }); } ink(b, .5, () => { for (const s of [-1, 1]) b.cyl(.12, .12, .06, '#5a3f3c', p[0], y + s * r * .9, 0, [0, 0, 0], { seg: 10, sway: .3 }); }); })]);
-const lanternGallows = b => { const C = TRUNK; for (const [z, h] of [[.78, 2.75], [-.78, 3.0]]) { b.beam([0, -.4, z], [0, h, z], .15, C, { r2: .12, seg: 8 }); b.beam([.18, -.3, z + .1], [.16, z > 0 ? 1.0 : 1.15, z + .08], .12, C, { seg: 7 }); wrap(b, .05, .75, z + .02, .2, 3); wrap(b, 0, h - .3, z, .16, 3); b.post(.2, h, 0, z); } b.beam([.02, 2.42, 1.15], [.02, 2.95, -1.15], .13, C, { seg: 8 }); rope(b, [.02, 2.66, 0], [.02, 2.45, 0], 0, .025, INK, 1); stormLamp(b, .02, 2.52, 0, 1.25, 2.4); };
-const chimePost = b => { b.beam([0, -.4, 0], [0, 3.0, 0], .19, '#a5805f', { r2: .17, seg: 9 }); ink(b, 0, () => { b.cyl(.13, .13, .02, '#d9b98f', 0, 3.0, 0, [0, 0, 0], { seg: 8 }); for (let i = 0; i < 5; i++) { const a = b.R() * TAU; b.beam([Math.cos(a) * .19, .3 + b.R(), Math.sin(a) * .19], [Math.cos(a) * .18, 1.4 + b.R() * .6, Math.sin(a) * .18], .014, '#6f4d5c', { seg: 3 }); } }); b.beam([.05, 2.0, 0], [.85, 2.8, 0], .1, '#a5805f', { seg: 8 }); ink(b, .5, () => { for (const [y, t] of [[2.72, .1], [2.55, -.15], [2.35, .08], [2.0, -.1], [1.85, .12]]) b.add(new Ring(.2, .065, 5, 12), pick(b, PINKS), [0, y, 0], [R90 + t, t, 0]); b.add(new Ring(.115, .035, 4, 8), PINKS[0], [.68, 2.63, 0], [0, R90, .8]); }); for (const [x, l, k] of [[-.14, 1.2, 0], [-.2, .85, 1]]) cloth(b, (u, v) => [x - v * .12 + (u - .5) * .16, 1.95 - v * l, .17 + Math.sin(v * 5 + k) * .05], 2, 6, PINKS[k], { sway: .4, th: .014 });
-  const X = .72; rope(b, [X, 2.65, 0], [X, 1.95, 0], 0, .025, INK, 1); ink(b, .5, () => { b.add(new Ring(.26, .045, 5, 14), '#b0874f', [X, 1.88, 0], [R90, 0, 0], [1, 1, 1], .3); for (let i = 0; i < 4; i++) { const a = i * R90; b.beam([X, 2.1, 0], [X + Math.cos(a) * .26, 1.9, Math.sin(a) * .26], .012, INK, { seg: 3, sway: .3 }); } }); [['#4a5f86', -.24, 1.5, .05], ['#e2559f', .26, 1.52, .05], ['#dda23f', 0, 1.32, .22], ['#e2559f', -.22, 1.05, .1], ['#7a5a92', .24, 1.08, -.1], ['#5cc0c4', .02, .72, .1], ['#dda23f', 0, 1.2, -.24]].forEach(([c, x, y, z]) => { ink(b, .3, () => b.beam([X + x, 1.88, z], [X + x, y, z], .012, INK, { seg: 3, sway: .3 })); ink(b, .5, () => { b.cyl(.13, .13, .05, c, X + x, y, z, [R90, .3, 0], { seg: 12, sway: .4, glow: .3 }); b.cyl(.09, .09, .06, '#' + new THREE.Color(c).multiplyScalar(1.25).getHexString(), X + x, y, z, [R90, .3, 0], { seg: 10, sway: .4 }); }); }); b.post(.25, 3); };
-const basketPost = b => { b.beam([.5, -.4, 0], [.5, 3.3, 0], .1, '#a5805f', { r2: .085, seg: 8 }); let p = [.5, 2.75, 0]; for (let i = 1; i <= 8; i++) { const a = i / 8 * Math.PI * 1.15, q = [.5 - .38 + Math.cos(a) * .38, 2.75 + Math.sin(a) * .42, 0]; b.beam(p, q, .035, '#4a4450', { seg: 5 }); p = q; } b.add(new Ring(.09, .025, 4, 10), '#4a4450', [-.2, 2.52, 0]); const X = -.2, Y = 1.45; ink(b, .4, () => { for (let i = 0; i < 4; i++) { const a = i * R90 + .5; b.beam([X, 2.45, 0], [X + Math.cos(a) * .42, Y + .12, Math.sin(a) * .42], .018, '#4a4450', { seg: 4 }); } }); on(b, [X, Y, 0], 0, () => { b.add(new THREE.SphereGeometry(.45, 24, 14, 0, TAU, R90, R90), '#a5764d', [0, .1, 0], [0, 0, 0], [1, .85, 1], 0, 0, .1); ink(b, .5, () => { b.add(new Ring(.45, .05, 5, 14), '#b98a5c', [0, .1, 0], [R90, 0, 0]); for (const [r, y] of [[.42, -.03], [.33, -.16]]) b.add(new Ring(r, .025, 4, 14), '#7d5638', [0, y, 0], [R90, 0, 0]); }); });
-  ink(b, .3, () => { for (const [n, c] of [[26, '#4f7a45'], [22, '#6b9450']]) leafCloud(b, n, .19, c, () => { const a = b.R() * TAU, r = .2 + b.R() * .5, d = b.R() ** 2; return [[X + Math.cos(a) * r, Y + .35 - d * 1.5 * (r > .4 ? 1 : 0) + b.R() * .15, Math.sin(a) * r], [Math.cos(a), .4 - d, Math.sin(a)]]; }, { w: .4 }); }); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU, p = []; for (let k = 0; k < 5; k++) p.push([X + Math.cos(a) * (.4 + k * .06 - k * k * .012), Y + .2 - k * .26, Math.sin(a) * (.4 + k * .06 - k * k * .012)]); vineOn(b, p, .018, '#4f6a3c', '#5f8a45'); flower5(b, ...p[4], .18, PINKS[i % 3], [Math.cos(a), .3, Math.sin(a)]); if (i % 2) flower5(b, ...p[2], .17, PINKS[(i + 1) % 3], [Math.cos(a), .3, Math.sin(a)]); } for (let i = 0; i < 12; i++) { const a = b.R() * TAU, r = rr(b, .35, .6); flower5(b, X + Math.cos(a) * r, Y + rr(b, .12, .42), Math.sin(a) * r, .19, pick(b, PINKS), [Math.cos(a), .6, Math.sin(a)]); } b.post(.18, 3.2, .5); };
-const arrowBoard = (b, y, l, h, dir, tilt, c, z = .15) => on(b, [0, y, z], [0, 0, tilt], () => { const e = h / 2, x0 = -l * .42, x1 = l * .58, p = [[x0, -e], [x0 + .07, -e * .3], [x0 - .03, .02], [x0 + .06, e * .6], [x0, e], [x1 - .22, e], [x1, 0], [x1 - .22, -e]].map(q => [q[0] * dir, q[1]]); plate(b, dir > 0 ? p : p.reverse(), -.04, .04, c, { bevel: .015 }); ink(b, 0, () => { for (const f of [-1, 1]) { for (let i = 0; i < 4; i++) b.box(rr(b, .2, .6), .014, .01, INK, dir * rr(b, -.2, .4) * l, rr(b, -e * .7, e * .7), f * .045); b.cyl(.03, .03, .02, '#3a3634', 0, .05, f * .045, [R90, 0, 0], { seg: 6 }); } }); });
-const signPost = b => { b.beam([.05, -.4, 0], [-.05, 2.75, 0], .12, TRUNK, { r2: .1, seg: 7 }); arrowBoard(b, 2.35, 1.35, .36, -1, -.14, '#8a7059'); arrowBoard(b, 1.92, 1.4, .34, 1, .06, '#7a6250'); arrowBoard(b, 1.5, 1.35, .33, 1, -.32, '#8a7059'); tuftOf(b, 0, 0, .1, 9, .35); b.post(.2, 2.7); };
-const signPink = b => { board(b, [0, -.4, 0], [0, 2.75, 0], .26, .2, '#a5836b'); on(b, [0, 1.85, .16], [0, 0, -.07], () => { plate(b, [[-1.1, -.42], [-1.0, -.2], [-1.12, -.05], [-1.02, .15], [-1.1, .5], [.5, .52], [1.08, .47], [1.0, .28], [1.12, .18], [1.0, 0], [1.1, -.2], [1.02, -.45], [-.2, -.47]], -.05, .05, '#ee62b0', { bevel: .02, vary: .03 }); ink(b, 0, () => { for (const [x, y, l] of [[-.6, .3, .7], [.5, .25, .6], [-.3, .02, .5], [.6, -.02, .5], [-.7, -.22, .5], [.3, -.28, .8]]) for (const f of [-1, 1]) b.box(l, .014, .01, '#a93a7a', x, y, f * .053, [0, 0, (b.R() - .5) * .05]); }); for (const y of [.3, -.25]) b.cyl(.055, .055, .06, '#cbb8b0', 0, y, .05, [R90, 0, 0], { seg: 8 }); }); tuftOf(b, 0, 0, .1, 8, .35); b.post(.25, 2.6); };
-const fenceIron = b => { const C = '#5d4b44'; ink(b, .6, () => { for (let i = 0; i < 9; i++) { const x = -1.4 + i * .35, h = 2.15 + (i === 4 || i === 5 ? -.05 : (b.R() - .5) * .12), bend = i === 4 ? .22 : i === 5 ? -.12 : 0; b.beam([x, -.3, 0], [x + bend, 1.1, bend * .8], .04, C, { seg: 5 }); b.beam([x + bend, 1.1, bend * .8], [x, h, 0], .04, C, { seg: 5 }); b.add(new Tip(.075, .24, 5), C, [x, h + .1, 0]); } board(b, [-1.5, .45, 0], [1.5, .4, 0], .09, .06, C); board(b, [-1.5, 1.7, 0], [1.5, 1.65, 0], .09, .06, C); }); post(b, -1.52, 0, -.4, 2.35, .08, C); post(b, 1.52, 0, -.4, 2.3, .08, C); ivy(b, -1.15, 1.95, 0, .9, 1.7, 'x', { n: 80 }); ivy(b, 1.05, 1.8, 0, .9, 1.7, 'x', { n: 90 }); vineOn(b, [[-1.4, .1, .06], [-1.2, .8, .08], [-1.35, 1.5, .06], [-.9, 1.8, .06]], .025); vineOn(b, [[1.45, .1, .06], [1.1, .7, .08], [1.3, 1.3, .06], [.7, 1.75, .06]], .025); b.solid(3.1, 2.1, .3); };
-const scrapPile = b => { const S = ['#a4553f', '#8f4a3a', '#7d7672', '#96635a', '#6d6864'], sheet = (x, y, z, w, h, r, c) => on(b, [x, y, z], r, () => { b.box(w, h, .05, c, 0, 0, 0, [0, 0, 0], { vary: .05 }); for (const f of [-1, 1]) on(b, [0, 0, 0], f > 0 ? 0 : Math.PI, () => { for (let i = 0; i < 3; i++) blot(b, rr(b, -.3, .3) * w, rr(b, -.3, .3) * h, rr(b, .1, .25) * w, rr(b, .1, .25) * h, pick(b, S), .03); ink(b, 0, () => { for (const q of [-1, 1]) for (const k of [-1, 1]) b.cyl(.025, .025, .015, INK, q * w * .42, k * h * .42, .03, [R90, 0, 0], { seg: 5 }); }); }); });
-  for (const [x, y, z, w, h, r, c] of [[-.35, .95, -.25, .85, 1.0, [-.4, .3, .25], 2], [.35, .85, -.05, .95, 1.0, [-.5, .2, -.2], 0], [.7, .9, -.3, .8, .7, [-.3, -.2, -.15], 2], [-.5, .5, .4, .85, .85, [-.7, .3, .2], 0], [-1.0, .5, -.1, .7, .8, [-.6, .9, .4], 1], [.15, .35, .55, .8, .55, [-1.1, .2, .3], 3], [1.05, .45, -.3, 1.0, .7, [-1.2, .2, -.2], 4], [-.9, .3, .5, .7, .6, [-1.2, .6, 0], 4], [.1, .2, .8, .9, .6, [-1.4, .1, .2], 4], [.1, 1.2, -.45, .6, .5, [-.2, .5, .4], 1]]) sheet(x, y, z, w, h, r, S[c]); b.blob(.7, '#4d4744', 0, .2, 0, [1.3, .6, .8]); on(b, [.85, .55, .75], [-.35, .35, 0], () => tire(b, 0, 0, 0, [0, 0, 0], .45)); board(b, [-1.45, .1, .75], [-.35, .08, 1.25], .2, .1, '#a5866b'); board(b, [.05, .08, 1.45], [1.6, .1, .95], .24, .1, '#a5866b'); board(b, [1.1, .3, -.6], [1.35, 1.45, -.7], .16, .08, '#a5866b'); b.solid(2.2, 1.1, 1.5); };
-const plankBench = b => { const C = ['#a88e73', '#967d64', '#b59b80']; for (const z of [-1.45, 1.45]) { b.beam([-.65, .24, z], [.62, .24, z], .24, TRUNK, { seg: 9 }); ink(b, 0, () => { for (const [r, c] of [[.19, '#c2a182'], [.11, '#a5866b']]) b.cyl(r, r, .02, c, .63 + (.2 - r) * .05, .24, z, [0, 0, R90], { seg: 9 }); }); board(b, [-.62, -.3, z * .93], [-.82, 1.95, z * .93], .24, .2, TRUNK); } for (const [x, w] of [[-.2, .5], [.32, .48]]) { b.box(w, .14, 3.7, pick(b, C), x, .56, 0, [0, (b.R() - .5) * .02, 0], { vary: .04 }); ink(b, 0, () => { for (let i = 0; i < 6; i++) b.box(.016, .01, rr(b, .4, 1.1), INK, x + (b.R() - .5) * w * .7, .635, rr(b, -1.2, 1.2)); }); } on(b, [-.62, 1.4, 0], [0, 0, .09], () => { b.box(.12, .62, 3.8, C[0], 0, 0, 0, [0, 0, 0], { vary: .04 }); ink(b, 0, () => { for (let i = 0; i < 7; i++) for (const s of [-1, 1]) b.box(.01, .016, rr(b, .4, 1.3), INK, s * .062, rr(b, -.24, .24), rr(b, -1.1, 1.1)); for (const z of [-1.35, 1.35]) for (const y of [-.12, .12]) b.cyl(.03, .03, .02, '#3a3634', .065, y, z, [0, 0, R90], { seg: 6 }); }); }); b.solid(1.2, .65, 3.7); b.solid(.3, 1.7, 3.7, -.65); };
-const cratePink = b => { crateBox(b, 1.3, 0, 0, 0, 0, { col: '#b39079', frame: '#9c7a68', noBrace: 1 }); const s = .65; ink(b, .4, () => { slab(b, -.24, .24, 1.3, 1.36, -.66, .66, '#ee62b0'); }); for (let k = 0; k < 4; k++) on(b, [0, .65, 0], k * R90, () => on(b, [0, 0, s], 0, () => { ink(b, .3, () => slab(b, -.44, .44, -.16, .2, -.02, .02, '#ee62b0')); ink(b, 0, () => { for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; b.cyl(.075, .075, .012, '#4f94a0', Math.cos(a) * .1, .02 + Math.sin(a) * .1, .035, [R90, 0, 0], { seg: 7 }); } b.cyl(.05, .05, .014, '#c9a04a', 0, .02, .04, [R90, 0, 0], { seg: 7 }); }); })); ink(b, 0, () => { for (const [x, z] of [[-.42, .3], [.42, -.3]]) { for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; b.cyl(.06, .06, .012, '#4f94a0', x + Math.cos(a) * .09, 1.36, z + Math.sin(a) * .09, [0, 0, 0], { seg: 7 }); } on(b, [x, 1.365, z], [-R90, 0, 0], () => { paint(b, [[-.05, -.15], [.03, -.3], [.13, -.36], [.16, -.28], [.09, -.27]], .016, '#4f94a0', 0); }); } }); b.solid(1.3, 1.35, 1.3); };
-const cratesJar = b => { crateBox(b, 1.35, 0, 0, 0); crateBox(b, .85, .2, 1.35, -.3, .12); crateBox(b, .75, 1.05, 0, .55, -.1, { noBrace: 1 }); ink(b, .5, () => { b.cyl(.2, .2, .46, '#cfe0dc', -.42, 1.6, .32, [0, 0, 0], { seg: 11, glow: .35, vary: .04 }); b.cyl(.13, .2, .1, '#cfe0dc', -.42, 1.88, .32, [0, 0, 0], { seg: 11, glow: .35 }); b.cyl(.15, .15, .14, '#9c8468', -.42, 1.98, .32, [0, 0, 0], { seg: 10 }); }); ink(b, 0, () => b.box(.03, .25, .02, '#ffffff', -.35, 1.6, .51, [0, 0, 0], { glow: .3 })); b.solid(1.35, 1.4, 1.35); b.solid(.8, .8, .8, 1.05, -1, .55); b.solid(.85, 2.2, .85, .2, 1.2, -.3); };
-const barrelCart = b => { const y = .82, C = ['#9a7a60', '#866852', '#a98a6e']; planks(b, -.78, .78, -1.25, 1.05, y, C, { w: .4, rag: 0 }); for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { board(b, [s * .8, y + .16 + i * .25, -1.3], [s * .82, y + .16 + i * .25, 1.1], .23, .08, pick(b, C)); b.box(1.62, .23, .08, pick(b, C), 0, y + .16 + i * .25, s > 0 ? 1.08 : -1.28, [0, 0, 0], { vary: .05 }); } for (const x of [-.82, .82]) for (const z of [-1.28, 1.08]) b.box(.13, z < 0 ? 1.15 : .95, .13, C[1], x, y + (z < 0 ? .5 : .4), z); for (const x of [-.62, .62]) { board(b, [x, y - .15, -.6], [x, .12, 3.0], .17, .15, C[0]); }
-  for (const s of [-1, 1]) on(b, [s * 1.06, .72, -.35], [0, R90, 0], () => { ink(b, .7, () => { b.add(new Ring(.68, .075, 5, 22), '#7a5d48', [0, 0, 0], [0, 0, 0], [1, 1, 1.4]); for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; board(b, [Math.cos(a) * .12, Math.sin(a) * .12, 0], [Math.cos(a) * .64, Math.sin(a) * .64, 0], .075, .07, C[i % 3]); } b.cyl(.15, .15, .24, '#7a5d48', 0, 0, 0, [R90, 0, 0], { seg: 10 }); b.cyl(.06, .06, .3, '#4a4340', 0, 0, 0, [R90, 0, 0], { seg: 7 }); }); }); b.cyl(.07, .07, 2.1, '#5b4a40', 0, .72, -.35, [0, 0, R90], { seg: 6 }); barrelOf(b, .52, 1.25, 0, y + .53, -.35, [R90, 0, .1]); b.solid(1.8, 1.9, 2.5, 0, -1, -.1); };
+const pegLine = (b, a, c, sag, things) => {
+  for (const p of [a, c]) {
+    b.beam([p[0], -0.4, p[2]], [p[0] + (b.R() - 0.5) * 0.1, p[1] + 0.2, p[2]], 0.1, TRUNK, { r2: 0.08, seg: 7 });
+    wrap(b, p[0], p[1], p[2], 0.1, 2);
+    b.post(0.15, p[1], p[0], p[2]);
+  }
+  const at = t => [
+    a[0] + (c[0] - a[0]) * t,
+    a[1] + (c[1] - a[1]) * t - sag * 4 * t * (1 - t),
+    a[2] + (c[2] - a[2]) * t
+  ];
+  rope(b, a, c, sag, 0.022, '#4a4038', 10);
+  things.forEach(f => f(at));
+};
+const laundry = b => {
+  const A = [0, 2.45, 2.1],
+    C = [0, 2.65, -2.1];
+  const hang = (t0, t1, h, col, dk, shape) => at => {
+    const f = (u, v) => {
+      const p = at(t0 + (t1 - t0) * u),
+        k = shape ? shape(u, v) : 1;
+      return [
+        p[0] + Math.sin(u * 8 + v * 2) * 0.07 * (0.3 + v),
+        p[1] - 0.02 - v * h * k - Math.sin(u * Math.PI) * 0.06,
+        p[2]
+      ];
+    };
+    cloth(b, f, 10, 7, (u, v) => (Math.sin(u * 8 + v * 2) > 0.5 ? dk : col), { sway: 0.4, th: 0.018, vary: 0.05 });
+    ink(b, 0.4, () => {
+      for (const t of [t0 + 0.015, t1 - 0.015]) {
+        const p = at(t);
+        b.box(0.04, 0.17, 0.05, '#b89c80', p[0], p[1] + 0.02, p[2], [0, 0, 0], { sway: 0.2 });
+      }
+    });
+    return f;
+  };
+  pegLine(b, A, C, 0.16, [
+    hang(0.13, 0.33, 0.95, '#d9943f', '#bd7a30', u => 0.88 + 0.12 * Math.cos(u * 6.3)),
+    at => {
+      const f = hang(0.4, 0.72, 1.45, '#a98a45', '#8f7336')(at);
+      patch(b, f, 0.12, 0.4, 0.55, 0.75, '#b9a06a', 1);
+      patch(b, f, 0.12, 0.4, 0.55, 0.75, '#b9a06a', -1);
+    },
+    hang(0.78, 0.93, 0.75, '#5f8f8d', '#4b7876')
+  ]);
+};
+const bunting = b =>
+  pegLine(b, [-2.1, 2.7, 0], [2.1, 2.5, 0], 0.3, [
+    at =>
+      ['#e2559f', '#4f9a94', '#d9579f', '#4f9a94', '#dda23f'].forEach((c, i) => {
+        const t = 0.1 + i * 0.19,
+          w = 0.62;
+        cloth(
+          b,
+          (u, v) => {
+            const p = at(t + (((u - 0.5) * w) / 4.2) * (1 - v * 0.85));
+            return [
+              p[0],
+              p[1] - v * 0.78 - (v > 0.7 ? Math.sin(u * 14 + i) * 0.07 : 0),
+              Math.sin(v * 3 + u * 3) * 0.06
+            ];
+          },
+          4,
+          5,
+          (u, v) => (u > 0.6 && v < 0.5 ? '#' + new THREE.Color(c).multiplyScalar(0.8).getHexString() : c),
+          { sway: 0.4, th: 0.012 }
+        );
+      })
+  ]);
+const paperLanterns = b =>
+  pegLine(b, [-2.25, 2.85, 0], [2.25, 2.7, 0], 0.3, [
+    at =>
+      [0.17, 0.39, 0.62, 0.83].forEach((t, i) => {
+        const p = at(t),
+          y = p[1] - 0.48,
+          r = 0.3;
+        b.beam([p[0], p[1], 0], [p[0], y + r, 0], 0.014, INK, { seg: 3, sway: 0.3 });
+        {
+          const P = [],
+            n = 9;
+          for (let j = 0; j <= n * 4; j++) {
+            const q = j / (n * 4),
+              f = 0.3 + q * (Math.PI - 0.6),
+              s = Math.abs(Math.sin(q * n * Math.PI));
+            P.push(new THREE.Vector2(Math.sin(f) * r * (1.0 - 0.055 * s), -Math.cos(f) * r));
+          }
+          made(b, MT.CLOTH, () =>
+            b.add(
+              new THREE.LatheGeometry(P, 32),
+              ['#f6dfb8', '#f3cfa0', '#f8e6c6', '#efc394'][i],
+              [p[0], y, 0],
+              [0, i, 0],
+              [1, 0.95, 1],
+              0.3,
+              0.72,
+              0.02
+            )
+          );
+          made(b, MT.WOOD, () => {
+            for (let j = 0; j <= n; j++) {
+              const f = 0.3 + (j / n) * (Math.PI - 0.6);
+              b.add(
+                new Ring(Math.sin(f) * r + 0.003, 0.0045, 5, 32),
+                '#a87f55',
+                [p[0], y - Math.cos(f) * r * 0.95, 0],
+                [R90, 0, 0],
+                [1, 1, 1],
+                0.3
+              );
+            }
+          });
+          made(b, MT.CLOTH, () => {
+            const c = ['#c8434f', '#d9803a'][i % 2];
+            b.beam([p[0], y - r, 0], [p[0], y - r - 0.1, 0], 0.009, c, { seg: 5, sway: 0.35 });
+            b.blob(0.026, c, p[0], y - r - 0.11, 0, [1, 1, 1], { d: 1, rough: 0, sway: 0.35 });
+            for (let j = 0; j < 9; j++) {
+              const a = j * 0.7;
+              b.beam(
+                [p[0] + Math.cos(a) * 0.012, y - r - 0.12, Math.sin(a) * 0.012],
+                [p[0] + Math.cos(a) * 0.035, y - r - 0.29 - (j % 3) * 0.015, Math.sin(a) * 0.035],
+                0.006,
+                c,
+                { seg: 5, sway: 0.45 }
+              );
+            }
+          });
+        }
+        ink(b, 0.5, () => {
+          for (const s of [-1, 1])
+            b.cyl(0.12, 0.12, 0.06, '#5a3f3c', p[0], y + s * r * 0.9, 0, [0, 0, 0], { seg: 10, sway: 0.3 });
+        });
+      })
+  ]);
+const lanternGallows = b => {
+  const C = TRUNK;
+  for (const [z, h] of [
+    [0.78, 2.75],
+    [-0.78, 3.0]
+  ]) {
+    b.beam([0, -0.4, z], [0, h, z], 0.15, C, { r2: 0.12, seg: 8 });
+    b.beam([0.18, -0.3, z + 0.1], [0.16, z > 0 ? 1.0 : 1.15, z + 0.08], 0.12, C, { seg: 7 });
+    wrap(b, 0.05, 0.75, z + 0.02, 0.2, 3);
+    wrap(b, 0, h - 0.3, z, 0.16, 3);
+    b.post(0.2, h, 0, z);
+  }
+  b.beam([0.02, 2.42, 1.15], [0.02, 2.95, -1.15], 0.13, C, { seg: 8 });
+  rope(b, [0.02, 2.66, 0], [0.02, 2.45, 0], 0, 0.025, INK, 1);
+  stormLamp(b, 0.02, 2.52, 0, 1.25, 2.4);
+};
+const chimePost = b => {
+  b.beam([0, -0.4, 0], [0, 3.0, 0], 0.19, '#a5805f', { r2: 0.17, seg: 9 });
+  ink(b, 0, () => {
+    b.cyl(0.13, 0.13, 0.02, '#d9b98f', 0, 3.0, 0, [0, 0, 0], { seg: 8 });
+    for (let i = 0; i < 5; i++) {
+      const a = b.R() * TAU;
+      b.beam(
+        [Math.cos(a) * 0.19, 0.3 + b.R(), Math.sin(a) * 0.19],
+        [Math.cos(a) * 0.18, 1.4 + b.R() * 0.6, Math.sin(a) * 0.18],
+        0.014,
+        '#6f4d5c',
+        { seg: 3 }
+      );
+    }
+  });
+  b.beam([0.05, 2.0, 0], [0.85, 2.8, 0], 0.1, '#a5805f', { seg: 8 });
+  ink(b, 0.5, () => {
+    for (const [y, t] of [
+      [2.72, 0.1],
+      [2.55, -0.15],
+      [2.35, 0.08],
+      [2.0, -0.1],
+      [1.85, 0.12]
+    ])
+      b.add(new Ring(0.2, 0.065, 5, 12), pick(b, PINKS), [0, y, 0], [R90 + t, t, 0]);
+    b.add(new Ring(0.115, 0.035, 4, 8), PINKS[0], [0.68, 2.63, 0], [0, R90, 0.8]);
+  });
+  for (const [x, l, k] of [
+    [-0.14, 1.2, 0],
+    [-0.2, 0.85, 1]
+  ])
+    cloth(
+      b,
+      (u, v) => [x - v * 0.12 + (u - 0.5) * 0.16, 1.95 - v * l, 0.17 + Math.sin(v * 5 + k) * 0.05],
+      2,
+      6,
+      PINKS[k],
+      { sway: 0.4, th: 0.014 }
+    );
+  const X = 0.72;
+  rope(b, [X, 2.65, 0], [X, 1.95, 0], 0, 0.025, INK, 1);
+  ink(b, 0.5, () => {
+    b.add(new Ring(0.26, 0.045, 5, 14), '#b0874f', [X, 1.88, 0], [R90, 0, 0], [1, 1, 1], 0.3);
+    for (let i = 0; i < 4; i++) {
+      const a = i * R90;
+      b.beam([X, 2.1, 0], [X + Math.cos(a) * 0.26, 1.9, Math.sin(a) * 0.26], 0.012, INK, { seg: 3, sway: 0.3 });
+    }
+  });
+  [
+    ['#4a5f86', -0.24, 1.5, 0.05],
+    ['#e2559f', 0.26, 1.52, 0.05],
+    ['#dda23f', 0, 1.32, 0.22],
+    ['#e2559f', -0.22, 1.05, 0.1],
+    ['#7a5a92', 0.24, 1.08, -0.1],
+    ['#5cc0c4', 0.02, 0.72, 0.1],
+    ['#dda23f', 0, 1.2, -0.24]
+  ].forEach(([c, x, y, z]) => {
+    ink(b, 0.3, () => b.beam([X + x, 1.88, z], [X + x, y, z], 0.012, INK, { seg: 3, sway: 0.3 }));
+    ink(b, 0.5, () => {
+      b.cyl(0.13, 0.13, 0.05, c, X + x, y, z, [R90, 0.3, 0], { seg: 12, sway: 0.4, glow: 0.3 });
+      b.cyl(
+        0.09,
+        0.09,
+        0.06,
+        '#' + new THREE.Color(c).multiplyScalar(1.25).getHexString(),
+        X + x,
+        y,
+        z,
+        [R90, 0.3, 0],
+        { seg: 10, sway: 0.4 }
+      );
+    });
+  });
+  b.post(0.25, 3);
+};
+const basketPost = b => {
+  b.beam([0.5, -0.4, 0], [0.5, 3.3, 0], 0.1, '#a5805f', { r2: 0.085, seg: 8 });
+  let p = [0.5, 2.75, 0];
+  for (let i = 1; i <= 8; i++) {
+    const a = (i / 8) * Math.PI * 1.15,
+      q = [0.5 - 0.38 + Math.cos(a) * 0.38, 2.75 + Math.sin(a) * 0.42, 0];
+    b.beam(p, q, 0.035, '#4a4450', { seg: 5 });
+    p = q;
+  }
+  b.add(new Ring(0.09, 0.025, 4, 10), '#4a4450', [-0.2, 2.52, 0]);
+  const X = -0.2,
+    Y = 1.45;
+  ink(b, 0.4, () => {
+    for (let i = 0; i < 4; i++) {
+      const a = i * R90 + 0.5;
+      b.beam([X, 2.45, 0], [X + Math.cos(a) * 0.42, Y + 0.12, Math.sin(a) * 0.42], 0.018, '#4a4450', { seg: 4 });
+    }
+  });
+  on(b, [X, Y, 0], 0, () => {
+    b.add(
+      new THREE.SphereGeometry(0.45, 24, 14, 0, TAU, R90, R90),
+      '#a5764d',
+      [0, 0.1, 0],
+      [0, 0, 0],
+      [1, 0.85, 1],
+      0,
+      0,
+      0.1
+    );
+    ink(b, 0.5, () => {
+      b.add(new Ring(0.45, 0.05, 5, 14), '#b98a5c', [0, 0.1, 0], [R90, 0, 0]);
+      for (const [r, y] of [
+        [0.42, -0.03],
+        [0.33, -0.16]
+      ])
+        b.add(new Ring(r, 0.025, 4, 14), '#7d5638', [0, y, 0], [R90, 0, 0]);
+    });
+  });
+  ink(b, 0.3, () => {
+    for (const [n, c] of [
+      [26, '#4f7a45'],
+      [22, '#6b9450']
+    ])
+      leafCloud(
+        b,
+        n,
+        0.19,
+        c,
+        () => {
+          const a = b.R() * TAU,
+            r = 0.2 + b.R() * 0.5,
+            d = b.R() ** 2;
+          return [
+            [X + Math.cos(a) * r, Y + 0.35 - d * 1.5 * (r > 0.4 ? 1 : 0) + b.R() * 0.15, Math.sin(a) * r],
+            [Math.cos(a), 0.4 - d, Math.sin(a)]
+          ];
+        },
+        { w: 0.4 }
+      );
+  });
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * TAU,
+      p = [];
+    for (let k = 0; k < 5; k++)
+      p.push([
+        X + Math.cos(a) * (0.4 + k * 0.06 - k * k * 0.012),
+        Y + 0.2 - k * 0.26,
+        Math.sin(a) * (0.4 + k * 0.06 - k * k * 0.012)
+      ]);
+    vineOn(b, p, 0.018, '#4f6a3c', '#5f8a45');
+    flower5(b, ...p[4], 0.18, PINKS[i % 3], [Math.cos(a), 0.3, Math.sin(a)]);
+    if (i % 2) flower5(b, ...p[2], 0.17, PINKS[(i + 1) % 3], [Math.cos(a), 0.3, Math.sin(a)]);
+  }
+  for (let i = 0; i < 12; i++) {
+    const a = b.R() * TAU,
+      r = rr(b, 0.35, 0.6);
+    flower5(b, X + Math.cos(a) * r, Y + rr(b, 0.12, 0.42), Math.sin(a) * r, 0.19, pick(b, PINKS), [
+      Math.cos(a),
+      0.6,
+      Math.sin(a)
+    ]);
+  }
+  b.post(0.18, 3.2, 0.5);
+};
+const arrowBoard = (b, y, l, h, dir, tilt, c, z = 0.15) =>
+  on(b, [0, y, z], [0, 0, tilt], () => {
+    const e = h / 2,
+      x0 = -l * 0.42,
+      x1 = l * 0.58,
+      p = [
+        [x0, -e],
+        [x0 + 0.07, -e * 0.3],
+        [x0 - 0.03, 0.02],
+        [x0 + 0.06, e * 0.6],
+        [x0, e],
+        [x1 - 0.22, e],
+        [x1, 0],
+        [x1 - 0.22, -e]
+      ].map(q => [q[0] * dir, q[1]]);
+    plate(b, dir > 0 ? p : p.reverse(), -0.04, 0.04, c, { bevel: 0.015 });
+    ink(b, 0, () => {
+      for (const f of [-1, 1]) {
+        for (let i = 0; i < 4; i++)
+          b.box(rr(b, 0.2, 0.6), 0.014, 0.01, INK, dir * rr(b, -0.2, 0.4) * l, rr(b, -e * 0.7, e * 0.7), f * 0.045);
+        b.cyl(0.03, 0.03, 0.02, '#3a3634', 0, 0.05, f * 0.045, [R90, 0, 0], { seg: 6 });
+      }
+    });
+  });
+const signPost = b => {
+  b.beam([0.05, -0.4, 0], [-0.05, 2.75, 0], 0.12, TRUNK, { r2: 0.1, seg: 7 });
+  arrowBoard(b, 2.35, 1.35, 0.36, -1, -0.14, '#8a7059');
+  arrowBoard(b, 1.92, 1.4, 0.34, 1, 0.06, '#7a6250');
+  arrowBoard(b, 1.5, 1.35, 0.33, 1, -0.32, '#8a7059');
+  tuftOf(b, 0, 0, 0.1, 9, 0.35);
+  b.post(0.2, 2.7);
+};
+const signPink = b => {
+  board(b, [0, -0.4, 0], [0, 2.75, 0], 0.26, 0.2, '#a5836b');
+  on(b, [0, 1.85, 0.16], [0, 0, -0.07], () => {
+    plate(
+      b,
+      [
+        [-1.1, -0.42],
+        [-1.0, -0.2],
+        [-1.12, -0.05],
+        [-1.02, 0.15],
+        [-1.1, 0.5],
+        [0.5, 0.52],
+        [1.08, 0.47],
+        [1.0, 0.28],
+        [1.12, 0.18],
+        [1.0, 0],
+        [1.1, -0.2],
+        [1.02, -0.45],
+        [-0.2, -0.47]
+      ],
+      -0.05,
+      0.05,
+      '#ee62b0',
+      { bevel: 0.02, vary: 0.03 }
+    );
+    ink(b, 0, () => {
+      for (const [x, y, l] of [
+        [-0.6, 0.3, 0.7],
+        [0.5, 0.25, 0.6],
+        [-0.3, 0.02, 0.5],
+        [0.6, -0.02, 0.5],
+        [-0.7, -0.22, 0.5],
+        [0.3, -0.28, 0.8]
+      ])
+        for (const f of [-1, 1]) b.box(l, 0.014, 0.01, '#a93a7a', x, y, f * 0.053, [0, 0, (b.R() - 0.5) * 0.05]);
+    });
+    for (const y of [0.3, -0.25]) b.cyl(0.055, 0.055, 0.06, '#cbb8b0', 0, y, 0.05, [R90, 0, 0], { seg: 8 });
+  });
+  tuftOf(b, 0, 0, 0.1, 8, 0.35);
+  b.post(0.25, 2.6);
+};
+const fenceIron = b => {
+  const C = '#5d4b44';
+  ink(b, 0.6, () => {
+    for (let i = 0; i < 9; i++) {
+      const x = -1.4 + i * 0.35,
+        h = 2.15 + (i === 4 || i === 5 ? -0.05 : (b.R() - 0.5) * 0.12),
+        bend = i === 4 ? 0.22 : i === 5 ? -0.12 : 0;
+      b.beam([x, -0.3, 0], [x + bend, 1.1, bend * 0.8], 0.04, C, { seg: 5 });
+      b.beam([x + bend, 1.1, bend * 0.8], [x, h, 0], 0.04, C, { seg: 5 });
+      b.add(new Tip(0.075, 0.24, 5), C, [x, h + 0.1, 0]);
+    }
+    board(b, [-1.5, 0.45, 0], [1.5, 0.4, 0], 0.09, 0.06, C);
+    board(b, [-1.5, 1.7, 0], [1.5, 1.65, 0], 0.09, 0.06, C);
+  });
+  post(b, -1.52, 0, -0.4, 2.35, 0.08, C);
+  post(b, 1.52, 0, -0.4, 2.3, 0.08, C);
+  ivy(b, -1.15, 1.95, 0, 0.9, 1.7, 'x', { n: 80 });
+  ivy(b, 1.05, 1.8, 0, 0.9, 1.7, 'x', { n: 90 });
+  vineOn(
+    b,
+    [
+      [-1.4, 0.1, 0.06],
+      [-1.2, 0.8, 0.08],
+      [-1.35, 1.5, 0.06],
+      [-0.9, 1.8, 0.06]
+    ],
+    0.025
+  );
+  vineOn(
+    b,
+    [
+      [1.45, 0.1, 0.06],
+      [1.1, 0.7, 0.08],
+      [1.3, 1.3, 0.06],
+      [0.7, 1.75, 0.06]
+    ],
+    0.025
+  );
+  b.solid(3.1, 2.1, 0.3);
+};
+const scrapPile = b => {
+  const S = ['#a4553f', '#8f4a3a', '#7d7672', '#96635a', '#6d6864'],
+    sheet = (x, y, z, w, h, r, c) =>
+      on(b, [x, y, z], r, () => {
+        b.box(w, h, 0.05, c, 0, 0, 0, [0, 0, 0], { vary: 0.05 });
+        for (const f of [-1, 1])
+          on(b, [0, 0, 0], f > 0 ? 0 : Math.PI, () => {
+            for (let i = 0; i < 3; i++)
+              blot(
+                b,
+                rr(b, -0.3, 0.3) * w,
+                rr(b, -0.3, 0.3) * h,
+                rr(b, 0.1, 0.25) * w,
+                rr(b, 0.1, 0.25) * h,
+                pick(b, S),
+                0.03
+              );
+            ink(b, 0, () => {
+              for (const q of [-1, 1])
+                for (const k of [-1, 1])
+                  b.cyl(0.025, 0.025, 0.015, INK, q * w * 0.42, k * h * 0.42, 0.03, [R90, 0, 0], { seg: 5 });
+            });
+          });
+      });
+  for (const [x, y, z, w, h, r, c] of [
+    [-0.35, 0.95, -0.25, 0.85, 1.0, [-0.4, 0.3, 0.25], 2],
+    [0.35, 0.85, -0.05, 0.95, 1.0, [-0.5, 0.2, -0.2], 0],
+    [0.7, 0.9, -0.3, 0.8, 0.7, [-0.3, -0.2, -0.15], 2],
+    [-0.5, 0.5, 0.4, 0.85, 0.85, [-0.7, 0.3, 0.2], 0],
+    [-1.0, 0.5, -0.1, 0.7, 0.8, [-0.6, 0.9, 0.4], 1],
+    [0.15, 0.35, 0.55, 0.8, 0.55, [-1.1, 0.2, 0.3], 3],
+    [1.05, 0.45, -0.3, 1.0, 0.7, [-1.2, 0.2, -0.2], 4],
+    [-0.9, 0.3, 0.5, 0.7, 0.6, [-1.2, 0.6, 0], 4],
+    [0.1, 0.2, 0.8, 0.9, 0.6, [-1.4, 0.1, 0.2], 4],
+    [0.1, 1.2, -0.45, 0.6, 0.5, [-0.2, 0.5, 0.4], 1]
+  ])
+    sheet(x, y, z, w, h, r, S[c]);
+  b.blob(0.7, '#4d4744', 0, 0.2, 0, [1.3, 0.6, 0.8]);
+  on(b, [0.85, 0.55, 0.75], [-0.35, 0.35, 0], () => tire(b, 0, 0, 0, [0, 0, 0], 0.45));
+  board(b, [-1.45, 0.1, 0.75], [-0.35, 0.08, 1.25], 0.2, 0.1, '#a5866b');
+  board(b, [0.05, 0.08, 1.45], [1.6, 0.1, 0.95], 0.24, 0.1, '#a5866b');
+  board(b, [1.1, 0.3, -0.6], [1.35, 1.45, -0.7], 0.16, 0.08, '#a5866b');
+  b.solid(2.2, 1.1, 1.5);
+};
+const plankBench = b => {
+  const C = ['#a88e73', '#967d64', '#b59b80'];
+  for (const z of [-1.45, 1.45]) {
+    b.beam([-0.65, 0.24, z], [0.62, 0.24, z], 0.24, TRUNK, { seg: 9 });
+    ink(b, 0, () => {
+      for (const [r, c] of [
+        [0.19, '#c2a182'],
+        [0.11, '#a5866b']
+      ])
+        b.cyl(r, r, 0.02, c, 0.63 + (0.2 - r) * 0.05, 0.24, z, [0, 0, R90], { seg: 9 });
+    });
+    board(b, [-0.62, -0.3, z * 0.93], [-0.82, 1.95, z * 0.93], 0.24, 0.2, TRUNK);
+  }
+  for (const [x, w] of [
+    [-0.2, 0.5],
+    [0.32, 0.48]
+  ]) {
+    b.box(w, 0.14, 3.7, pick(b, C), x, 0.56, 0, [0, (b.R() - 0.5) * 0.02, 0], { vary: 0.04 });
+    ink(b, 0, () => {
+      for (let i = 0; i < 6; i++)
+        b.box(0.016, 0.01, rr(b, 0.4, 1.1), INK, x + (b.R() - 0.5) * w * 0.7, 0.635, rr(b, -1.2, 1.2));
+    });
+  }
+  on(b, [-0.62, 1.4, 0], [0, 0, 0.09], () => {
+    b.box(0.12, 0.62, 3.8, C[0], 0, 0, 0, [0, 0, 0], { vary: 0.04 });
+    ink(b, 0, () => {
+      for (let i = 0; i < 7; i++)
+        for (const s of [-1, 1])
+          b.box(0.01, 0.016, rr(b, 0.4, 1.3), INK, s * 0.062, rr(b, -0.24, 0.24), rr(b, -1.1, 1.1));
+      for (const z of [-1.35, 1.35])
+        for (const y of [-0.12, 0.12]) b.cyl(0.03, 0.03, 0.02, '#3a3634', 0.065, y, z, [0, 0, R90], { seg: 6 });
+    });
+  });
+  b.solid(1.2, 0.65, 3.7);
+  b.solid(0.3, 1.7, 3.7, -0.65);
+};
+const cratePink = b => {
+  crateBox(b, 1.3, 0, 0, 0, 0, { col: '#b39079', frame: '#9c7a68', noBrace: 1 });
+  const s = 0.65;
+  ink(b, 0.4, () => {
+    slab(b, -0.24, 0.24, 1.3, 1.36, -0.66, 0.66, '#ee62b0');
+  });
+  for (let k = 0; k < 4; k++)
+    on(b, [0, 0.65, 0], k * R90, () =>
+      on(b, [0, 0, s], 0, () => {
+        ink(b, 0.3, () => slab(b, -0.44, 0.44, -0.16, 0.2, -0.02, 0.02, '#ee62b0'));
+        ink(b, 0, () => {
+          for (let i = 0; i < 5; i++) {
+            const a = (i / 5) * TAU;
+            b.cyl(0.075, 0.075, 0.012, '#4f94a0', Math.cos(a) * 0.1, 0.02 + Math.sin(a) * 0.1, 0.035, [R90, 0, 0], {
+              seg: 7
+            });
+          }
+          b.cyl(0.05, 0.05, 0.014, '#c9a04a', 0, 0.02, 0.04, [R90, 0, 0], { seg: 7 });
+        });
+      })
+    );
+  ink(b, 0, () => {
+    for (const [x, z] of [
+      [-0.42, 0.3],
+      [0.42, -0.3]
+    ]) {
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * TAU;
+        b.cyl(0.06, 0.06, 0.012, '#4f94a0', x + Math.cos(a) * 0.09, 1.36, z + Math.sin(a) * 0.09, [0, 0, 0], {
+          seg: 7
+        });
+      }
+      on(b, [x, 1.365, z], [-R90, 0, 0], () => {
+        paint(
+          b,
+          [
+            [-0.05, -0.15],
+            [0.03, -0.3],
+            [0.13, -0.36],
+            [0.16, -0.28],
+            [0.09, -0.27]
+          ],
+          0.016,
+          '#4f94a0',
+          0
+        );
+      });
+    }
+  });
+  b.solid(1.3, 1.35, 1.3);
+};
+const cratesJar = b => {
+  crateBox(b, 1.35, 0, 0, 0);
+  crateBox(b, 0.85, 0.2, 1.35, -0.3, 0.12);
+  crateBox(b, 0.75, 1.05, 0, 0.55, -0.1, { noBrace: 1 });
+  ink(b, 0.5, () => {
+    b.cyl(0.2, 0.2, 0.46, '#cfe0dc', -0.42, 1.6, 0.32, [0, 0, 0], { seg: 11, glow: 0.35, vary: 0.04 });
+    b.cyl(0.13, 0.2, 0.1, '#cfe0dc', -0.42, 1.88, 0.32, [0, 0, 0], { seg: 11, glow: 0.35 });
+    b.cyl(0.15, 0.15, 0.14, '#9c8468', -0.42, 1.98, 0.32, [0, 0, 0], { seg: 10 });
+  });
+  ink(b, 0, () => b.box(0.03, 0.25, 0.02, '#ffffff', -0.35, 1.6, 0.51, [0, 0, 0], { glow: 0.3 }));
+  b.solid(1.35, 1.4, 1.35);
+  b.solid(0.8, 0.8, 0.8, 1.05, -1, 0.55);
+  b.solid(0.85, 2.2, 0.85, 0.2, 1.2, -0.3);
+};
+const barrelCart = b => {
+  const y = 0.82,
+    C = ['#9a7a60', '#866852', '#a98a6e'];
+  planks(b, -0.78, 0.78, -1.25, 1.05, y, C, { w: 0.4, rag: 0 });
+  for (const s of [-1, 1])
+    for (let i = 0; i < 3; i++) {
+      board(b, [s * 0.8, y + 0.16 + i * 0.25, -1.3], [s * 0.82, y + 0.16 + i * 0.25, 1.1], 0.23, 0.08, pick(b, C));
+      b.box(1.62, 0.23, 0.08, pick(b, C), 0, y + 0.16 + i * 0.25, s > 0 ? 1.08 : -1.28, [0, 0, 0], { vary: 0.05 });
+    }
+  for (const x of [-0.82, 0.82])
+    for (const z of [-1.28, 1.08]) b.box(0.13, z < 0 ? 1.15 : 0.95, 0.13, C[1], x, y + (z < 0 ? 0.5 : 0.4), z);
+  for (const x of [-0.62, 0.62]) {
+    board(b, [x, y - 0.15, -0.6], [x, 0.12, 3.0], 0.17, 0.15, C[0]);
+  }
+  for (const s of [-1, 1])
+    on(b, [s * 1.06, 0.72, -0.35], [0, R90, 0], () => {
+      ink(b, 0.7, () => {
+        b.add(new Ring(0.68, 0.075, 5, 22), '#7a5d48', [0, 0, 0], [0, 0, 0], [1, 1, 1.4]);
+        for (let i = 0; i < 10; i++) {
+          const a = (i / 10) * TAU;
+          board(
+            b,
+            [Math.cos(a) * 0.12, Math.sin(a) * 0.12, 0],
+            [Math.cos(a) * 0.64, Math.sin(a) * 0.64, 0],
+            0.075,
+            0.07,
+            C[i % 3]
+          );
+        }
+        b.cyl(0.15, 0.15, 0.24, '#7a5d48', 0, 0, 0, [R90, 0, 0], { seg: 10 });
+        b.cyl(0.06, 0.06, 0.3, '#4a4340', 0, 0, 0, [R90, 0, 0], { seg: 7 });
+      });
+    });
+  b.cyl(0.07, 0.07, 2.1, '#5b4a40', 0, 0.72, -0.35, [0, 0, R90], { seg: 6 });
+  barrelOf(b, 0.52, 1.25, 0, y + 0.53, -0.35, [R90, 0, 0.1]);
+  b.solid(1.8, 1.9, 2.5, 0, -1, -0.1);
+};
 // an abandoned shopping trolley, gone to seed
-const cartWeeds = b => { const C = '#7d6a4c', C2 = '#5d4e3a', y0 = .75, y1 = 1.55, W = (t, z) => z * (.42 + t * .1), X = (t, x) => (x < 0 ? -.75 - t * .22 : .72 + t * .1); on(b, [0, 0, 0], [0, 0, -.04], () => { ink(b, .4, () => { for (let i = 0; i <= 4; i++) { const t = i / 4, y = y0 + (y1 - y0) * t, r = i === 4 || !i ? .035 : .018, P = [[X(t, -1), y + t * .1, W(t, -1)], [X(t, 1), y, W(t, -1)], [X(t, 1), y, W(t, 1)], [X(t, -1), y + t * .1, W(t, 1)]]; for (let k = 0; k < 4; k++) b.beam(P[k], P[(k + 1) % 4], r, i === 4 ? '#94794f' : C, { seg: 4 }); } for (let i = 0; i <= 9; i++) for (const s of [-1, 1]) { const u = i / 9, x = t => X(t, -1) + (X(t, 1) - X(t, -1)) * u; b.beam([x(0), y0, W(0, s)], [x(1), y1 + .1 * (1 - u), W(1, s)], .016, C, { seg: 4 }); } for (let i = 1; i < 6; i++) for (const s of [-1, 1]) b.beam([X(0, s), y0, W(0, -1 + i / 3)], [X(1, s), y1 + (s < 0 ? .1 : 0), W(1, -1 + i / 3)], .016, C, { seg: 4 }); }); ink(b, .6, () => { for (const s of [-1, 1]) { b.beam([-.9, y1 + .05, s * .5], [-1.25, y1 + .38, s * .5], .04, C2, { seg: 5 }); b.beam([-.8, .3, s * .4], [-.85, y0 + .3, s * .46], .04, C2, { seg: 5 }); b.beam([-.85, .28, s * .42], [.85, .28, s * .3], .04, C2, { seg: 5 }); b.beam([.45, .28, s * .33], [.6, y0, s * .4], .035, C2, { seg: 5 }); } b.beam([-1.25, y1 + .38, -.55], [-1.25, y1 + .38, .55], .075, '#b3785c', { seg: 7 }); for (let i = 0; i < 6; i++) b.beam([-.8 + i * .3, .28, -.4 + i * .015], [-.8 + i * .3, .28, .4 - i * .015], .025, C, { seg: 4 }); }); for (const [x, z] of [[-.85, .42], [-.85, -.42], [.82, .32], [.82, -.32]]) { b.cyl(.15, .15, .1, '#2e2a2a', x, .13, z, [R90, b.R() - .5, 0], { seg: 10 }); b.box(.12, .15, .14, C2, x, .26, z); } b.blob(.62, '#5f6a38', 0, 1.2, 0, [1.25, .6, .72], { rough: .4 }); moss(b, .15, 1.55, .05, .55, .35, .3); moss(b, -.4, 1.5, -.1, .35, .3, 0); tuftOf(b, -.1, 1.5, 0, 26, 1.1, ['#8d8a48', '#6b7a3c'], { r: .5 }); ink(b, .4, () => { for (let i = 0; i < 6; i++) { const x = rr(b, -.4, .5), z = rr(b, -.25, .25), e = [x + rr(b, -.4, .5), rr(b, 2.2, 2.75), z + rr(b, -.3, .3)]; b.beam([x, 1.4, z], e, .02, '#8d8a48', { seg: 3, sway: .4 }); b.cyl(.02, .05, .3, '#a5925a', ...e, [0, 0, .2], { seg: 5, sway: .4 }); } }); ivy(b, .8, 1.5, .1, .7, .8, 'z', { out: 1 }); }); b.solid(1.8, 1.6, 1.1); };
-const can = b => { ink(b, .45, () => { b.cyl(.15, .15, .4, '#dd6a22', 0, .22, 0, [0, 0, 0], { seg: 14, vary: .05 }); for (const [y, r] of [[.03, .135], [.43, .135]]) b.cyl(r, r, .05, '#a9a49c', 0, y, 0, [0, 0, 0], { seg: 14 }); }); ink(b, 0, () => { b.cyl(.11, .11, .02, '#7d7872', 0, .452, 0, [0, 0, 0], { seg: 12 }); b.box(.09, .015, .05, '#cfcac2', .02, .47, 0, [0, .4, .1]); for (let i = 0; i < 7; i++) { const a = i * .9; on(b, [0, 0, 0], a, () => on(b, [0, 0, .152], 0, () => { ink(b, 0, () => b.box(.035, .13, .006, '#96441f', 0, .36, 0)); blot(b, 0, .05, .035, .04, '#96441f', .003); })); } for (const y of [.19, .22, .25]) b.add(new Ring(.151, .005, 3, 14, 1.2), '#8a3d1a', [0, y, 0], [R90, 0, 0]); }); };
-const bucket = b => { pail(b, 0, 0, 0, 1.25, { col: '#d9d5cb', fill: '#8fae3a', down: 1 }); ink(b, 0, () => { for (let i = 0; i < 4; i++) on(b, [0, 0, 0], i * 1.2 + .3, () => on(b, [0, 0, .27], [-.14, 0, 0], () => { drips(b, -.08, .08, .5, .3, 3, '#8fae3a', .02); })); on(b, [.38, .02, .22], [-R90, 0, 0], () => { blot(b, 0, 0, .3, .16, '#8fae3a', 0); blot(b, -.35, -.2, .09, .06, '#8fae3a', 0); }); for (let i = 0; i < 5; i++) on(b, [0, 0, 0], b.R() * TAU, () => on(b, [0, .15, .245], [-.14, 0, 0], () => blot(b, 0, 0, .05, .07, '#9a958a', .01))); }); };
-const herbPlanter = b => { const W = 1.05, D = .8, C = ['#a87e62', '#94694f', '#b58a6d']; for (let k = 0; k < 3; k++) for (const s of [-1, 1]) { b.box(W * 2, .24, .1, pick(b, C), 0, .12 + k * .25, s * D, [0, 0, 0], { vary: .04 }); b.box(.1, .24, D * 2, pick(b, C), s * W, .12 + k * .25, 0, [0, 0, 0], { vary: .04 }); } ink(b, 0, () => { for (let i = 0; i < 16; i++) { const y = .1 + b.R() * .6; b.box(rr(b, .2, .6), .014, .012, INK, rr(b, -.7, .7), y, (i % 2 ? 1 : -1) * (D + .052)); b.box(.012, .014, rr(b, .2, .5), INK, (i % 2 ? 1 : -1) * (W + .052), y, rr(b, -.5, .5)); } for (const s of [-1, 1]) for (const y of [.12, .37, .62]) for (const q of [-1, 1]) { b.cyl(.025, .025, .02, '#4a3a30', q * (W - .1), y, s * (D + .055), [R90, 0, 0], { seg: 5 }); b.cyl(.025, .025, .02, '#4a3a30', s * (W + .055), y, q * (D - .1), [0, 0, R90], { seg: 5 }); } }); b.box(W * 2 - .1, .1, D * 2 - .1, '#4a372c', 0, .64, 0); for (let i = 0; i < 12; i++) b.blob(.1, '#5b4636', rr(b, -.9, .9), .7, rr(b, -.6, .6), [1, .5, 1], { d: 0 });
-  for (const [x, z, k] of [[-.75, .3, 0], [-.35, -.3, 1], [-.1, .45, 0], [.05, -.45, 1], [.35, .1, 0], [-.7, -.45, 0]]) ink(b, .3, () => leafCloud(b, 18, k ? .42 : .32, k ? '#74a84a' : '#4f8040', i => { const a = i * 2.4, u = i / 18; return [[x, .68 + u * .35, z], [Math.cos(a) * (1 - u * .5), .5 + u * .6, Math.sin(a) * (1 - u * .5)]]; }, { w: .28 })); for (const [x, z] of [[.6, -.45], [.8, -.1], [.45, -.6]]) tuftOf(b, x, .66, z, 12, .85, ['#6b9450', '#4f8040'], { w: .05, lean: .3 }); ink(b, .4, () => { for (const [x, z] of [[.45, .5], [.8, .35], [.62, .1]]) b.blob(.12, '#e8d9c0', x, .74, z, [1, .8, 1], { d: 1, rough: .05 }); }); b.solid(2.2, .8, 1.7); };
-const capsBowl = b => { const p = [[.02, 0], [.3, .02], [.5, .15], [.66, .4], [.7, .5], [.63, .5], [.45, .22], [.02, .12]].map(q => new THREE.Vector2(...q)); b.add(new Turned(p, 18), '#a3786a', [0, 0, 0], [0, 0, 0], [1, 1, 1], 0, 0, .06); ink(b, 0, () => { for (let i = 0; i < 10; i++) { const a = b.R() * TAU; b.add(new Ring(.62, .008, 3, 5, .5), '#6d4a40', [0, .33 + b.R() * .1, 0], [R90, 0, a]); } }); const cap = (x, y, z, c, r) => ink(b, .4, () => on(b, [x, y, z], r, () => { b.cyl(.13, .13, .06, c, 0, 0, 0, [0, 0, 0], { seg: 12, glow: .3, vary: .03 }); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; b.box(.035, .07, .03, c, Math.cos(a) * .135, -.02, Math.sin(a) * .135, [0, -a, 0], { glow: .3 }); } ink(b, 0, () => b.cyl(.085, .085, .066, '#' + new THREE.Color(c).lerp(new THREE.Color('#ffffff'), .3).getHexString(), 0, 0, 0, [0, 0, 0], { seg: 10, glow: .3 })); })); const K = ['#d9495a', '#5d9fd0', '#e8c765', '#d97a68', '#3f7f86', '#5b7fc4', '#b0a594']; for (let i = 0; i < 24; i++) { const a = i * 2.4, r = .1 + .42 * Math.sqrt(i / 24); cap(Math.cos(a) * r, .42 + (1 - r) * .16 + b.R() * .05, Math.sin(a) * r, K[i % 7], [(b.R() - .5) * 1.1, b.R() * 3, (b.R() - .5) * 1.1]); } cap(-.55, .06, .62, '#6d5a5f', [0, 0, .1]); };
+const cartWeeds = b => {
+  const C = '#7d6a4c',
+    C2 = '#5d4e3a',
+    y0 = 0.75,
+    y1 = 1.55,
+    W = (t, z) => z * (0.42 + t * 0.1),
+    X = (t, x) => (x < 0 ? -0.75 - t * 0.22 : 0.72 + t * 0.1);
+  on(b, [0, 0, 0], [0, 0, -0.04], () => {
+    ink(b, 0.4, () => {
+      for (let i = 0; i <= 4; i++) {
+        const t = i / 4,
+          y = y0 + (y1 - y0) * t,
+          r = i === 4 || !i ? 0.035 : 0.018,
+          P = [
+            [X(t, -1), y + t * 0.1, W(t, -1)],
+            [X(t, 1), y, W(t, -1)],
+            [X(t, 1), y, W(t, 1)],
+            [X(t, -1), y + t * 0.1, W(t, 1)]
+          ];
+        for (let k = 0; k < 4; k++) b.beam(P[k], P[(k + 1) % 4], r, i === 4 ? '#94794f' : C, { seg: 4 });
+      }
+      for (let i = 0; i <= 9; i++)
+        for (const s of [-1, 1]) {
+          const u = i / 9,
+            x = t => X(t, -1) + (X(t, 1) - X(t, -1)) * u;
+          b.beam([x(0), y0, W(0, s)], [x(1), y1 + 0.1 * (1 - u), W(1, s)], 0.016, C, { seg: 4 });
+        }
+      for (let i = 1; i < 6; i++)
+        for (const s of [-1, 1])
+          b.beam([X(0, s), y0, W(0, -1 + i / 3)], [X(1, s), y1 + (s < 0 ? 0.1 : 0), W(1, -1 + i / 3)], 0.016, C, {
+            seg: 4
+          });
+    });
+    ink(b, 0.6, () => {
+      for (const s of [-1, 1]) {
+        b.beam([-0.9, y1 + 0.05, s * 0.5], [-1.25, y1 + 0.38, s * 0.5], 0.04, C2, { seg: 5 });
+        b.beam([-0.8, 0.3, s * 0.4], [-0.85, y0 + 0.3, s * 0.46], 0.04, C2, { seg: 5 });
+        b.beam([-0.85, 0.28, s * 0.42], [0.85, 0.28, s * 0.3], 0.04, C2, { seg: 5 });
+        b.beam([0.45, 0.28, s * 0.33], [0.6, y0, s * 0.4], 0.035, C2, { seg: 5 });
+      }
+      b.beam([-1.25, y1 + 0.38, -0.55], [-1.25, y1 + 0.38, 0.55], 0.075, '#b3785c', { seg: 7 });
+      for (let i = 0; i < 6; i++)
+        b.beam([-0.8 + i * 0.3, 0.28, -0.4 + i * 0.015], [-0.8 + i * 0.3, 0.28, 0.4 - i * 0.015], 0.025, C, { seg: 4 });
+    });
+    for (const [x, z] of [
+      [-0.85, 0.42],
+      [-0.85, -0.42],
+      [0.82, 0.32],
+      [0.82, -0.32]
+    ]) {
+      b.cyl(0.15, 0.15, 0.1, '#2e2a2a', x, 0.13, z, [R90, b.R() - 0.5, 0], { seg: 10 });
+      b.box(0.12, 0.15, 0.14, C2, x, 0.26, z);
+    }
+    b.blob(0.62, '#5f6a38', 0, 1.2, 0, [1.25, 0.6, 0.72], { rough: 0.4 });
+    moss(b, 0.15, 1.55, 0.05, 0.55, 0.35, 0.3);
+    moss(b, -0.4, 1.5, -0.1, 0.35, 0.3, 0);
+    tuftOf(b, -0.1, 1.5, 0, 26, 1.1, ['#8d8a48', '#6b7a3c'], { r: 0.5 });
+    ink(b, 0.4, () => {
+      for (let i = 0; i < 6; i++) {
+        const x = rr(b, -0.4, 0.5),
+          z = rr(b, -0.25, 0.25),
+          e = [x + rr(b, -0.4, 0.5), rr(b, 2.2, 2.75), z + rr(b, -0.3, 0.3)];
+        b.beam([x, 1.4, z], e, 0.02, '#8d8a48', { seg: 3, sway: 0.4 });
+        b.cyl(0.02, 0.05, 0.3, '#a5925a', ...e, [0, 0, 0.2], { seg: 5, sway: 0.4 });
+      }
+    });
+    ivy(b, 0.8, 1.5, 0.1, 0.7, 0.8, 'z', { out: 1 });
+  });
+  b.solid(1.8, 1.6, 1.1);
+};
+const can = b => {
+  ink(b, 0.45, () => {
+    b.cyl(0.15, 0.15, 0.4, '#dd6a22', 0, 0.22, 0, [0, 0, 0], { seg: 14, vary: 0.05 });
+    for (const [y, r] of [
+      [0.03, 0.135],
+      [0.43, 0.135]
+    ])
+      b.cyl(r, r, 0.05, '#a9a49c', 0, y, 0, [0, 0, 0], { seg: 14 });
+  });
+  ink(b, 0, () => {
+    b.cyl(0.11, 0.11, 0.02, '#7d7872', 0, 0.452, 0, [0, 0, 0], { seg: 12 });
+    b.box(0.09, 0.015, 0.05, '#cfcac2', 0.02, 0.47, 0, [0, 0.4, 0.1]);
+    for (let i = 0; i < 7; i++) {
+      const a = i * 0.9;
+      on(b, [0, 0, 0], a, () =>
+        on(b, [0, 0, 0.152], 0, () => {
+          ink(b, 0, () => b.box(0.035, 0.13, 0.006, '#96441f', 0, 0.36, 0));
+          blot(b, 0, 0.05, 0.035, 0.04, '#96441f', 0.003);
+        })
+      );
+    }
+    for (const y of [0.19, 0.22, 0.25]) b.add(new Ring(0.151, 0.005, 3, 14, 1.2), '#8a3d1a', [0, y, 0], [R90, 0, 0]);
+  });
+};
+const bucket = b => {
+  pail(b, 0, 0, 0, 1.25, { col: '#d9d5cb', fill: '#8fae3a', down: 1 });
+  ink(b, 0, () => {
+    for (let i = 0; i < 4; i++)
+      on(b, [0, 0, 0], i * 1.2 + 0.3, () =>
+        on(b, [0, 0, 0.27], [-0.14, 0, 0], () => {
+          drips(b, -0.08, 0.08, 0.5, 0.3, 3, '#8fae3a', 0.02);
+        })
+      );
+    on(b, [0.38, 0.02, 0.22], [-R90, 0, 0], () => {
+      blot(b, 0, 0, 0.3, 0.16, '#8fae3a', 0);
+      blot(b, -0.35, -0.2, 0.09, 0.06, '#8fae3a', 0);
+    });
+    for (let i = 0; i < 5; i++)
+      on(b, [0, 0, 0], b.R() * TAU, () =>
+        on(b, [0, 0.15, 0.245], [-0.14, 0, 0], () => blot(b, 0, 0, 0.05, 0.07, '#9a958a', 0.01))
+      );
+  });
+};
+const herbPlanter = b => {
+  const W = 1.05,
+    D = 0.8,
+    C = ['#a87e62', '#94694f', '#b58a6d'];
+  for (let k = 0; k < 3; k++)
+    for (const s of [-1, 1]) {
+      b.box(W * 2, 0.24, 0.1, pick(b, C), 0, 0.12 + k * 0.25, s * D, [0, 0, 0], { vary: 0.04 });
+      b.box(0.1, 0.24, D * 2, pick(b, C), s * W, 0.12 + k * 0.25, 0, [0, 0, 0], { vary: 0.04 });
+    }
+  ink(b, 0, () => {
+    for (let i = 0; i < 16; i++) {
+      const y = 0.1 + b.R() * 0.6;
+      b.box(rr(b, 0.2, 0.6), 0.014, 0.012, INK, rr(b, -0.7, 0.7), y, (i % 2 ? 1 : -1) * (D + 0.052));
+      b.box(0.012, 0.014, rr(b, 0.2, 0.5), INK, (i % 2 ? 1 : -1) * (W + 0.052), y, rr(b, -0.5, 0.5));
+    }
+    for (const s of [-1, 1])
+      for (const y of [0.12, 0.37, 0.62])
+        for (const q of [-1, 1]) {
+          b.cyl(0.025, 0.025, 0.02, '#4a3a30', q * (W - 0.1), y, s * (D + 0.055), [R90, 0, 0], { seg: 5 });
+          b.cyl(0.025, 0.025, 0.02, '#4a3a30', s * (W + 0.055), y, q * (D - 0.1), [0, 0, R90], { seg: 5 });
+        }
+  });
+  b.box(W * 2 - 0.1, 0.1, D * 2 - 0.1, '#4a372c', 0, 0.64, 0);
+  for (let i = 0; i < 12; i++) b.blob(0.1, '#5b4636', rr(b, -0.9, 0.9), 0.7, rr(b, -0.6, 0.6), [1, 0.5, 1], { d: 0 });
+  for (const [x, z, k] of [
+    [-0.75, 0.3, 0],
+    [-0.35, -0.3, 1],
+    [-0.1, 0.45, 0],
+    [0.05, -0.45, 1],
+    [0.35, 0.1, 0],
+    [-0.7, -0.45, 0]
+  ])
+    ink(b, 0.3, () =>
+      leafCloud(
+        b,
+        18,
+        k ? 0.42 : 0.32,
+        k ? '#74a84a' : '#4f8040',
+        i => {
+          const a = i * 2.4,
+            u = i / 18;
+          return [
+            [x, 0.68 + u * 0.35, z],
+            [Math.cos(a) * (1 - u * 0.5), 0.5 + u * 0.6, Math.sin(a) * (1 - u * 0.5)]
+          ];
+        },
+        { w: 0.28 }
+      )
+    );
+  for (const [x, z] of [
+    [0.6, -0.45],
+    [0.8, -0.1],
+    [0.45, -0.6]
+  ])
+    tuftOf(b, x, 0.66, z, 12, 0.85, ['#6b9450', '#4f8040'], { w: 0.05, lean: 0.3 });
+  ink(b, 0.4, () => {
+    for (const [x, z] of [
+      [0.45, 0.5],
+      [0.8, 0.35],
+      [0.62, 0.1]
+    ])
+      b.blob(0.12, '#e8d9c0', x, 0.74, z, [1, 0.8, 1], { d: 1, rough: 0.05 });
+  });
+  b.solid(2.2, 0.8, 1.7);
+};
+const capsBowl = b => {
+  const p = [
+    [0.02, 0],
+    [0.3, 0.02],
+    [0.5, 0.15],
+    [0.66, 0.4],
+    [0.7, 0.5],
+    [0.63, 0.5],
+    [0.45, 0.22],
+    [0.02, 0.12]
+  ].map(q => new THREE.Vector2(...q));
+  b.add(new Turned(p, 18), '#a3786a', [0, 0, 0], [0, 0, 0], [1, 1, 1], 0, 0, 0.06);
+  ink(b, 0, () => {
+    for (let i = 0; i < 10; i++) {
+      const a = b.R() * TAU;
+      b.add(new Ring(0.62, 0.008, 3, 5, 0.5), '#6d4a40', [0, 0.33 + b.R() * 0.1, 0], [R90, 0, a]);
+    }
+  });
+  const cap = (x, y, z, c, r) =>
+    ink(b, 0.4, () =>
+      on(b, [x, y, z], r, () => {
+        b.cyl(0.13, 0.13, 0.06, c, 0, 0, 0, [0, 0, 0], { seg: 12, glow: 0.3, vary: 0.03 });
+        for (let i = 0; i < 12; i++) {
+          const a = (i / 12) * TAU;
+          b.box(0.035, 0.07, 0.03, c, Math.cos(a) * 0.135, -0.02, Math.sin(a) * 0.135, [0, -a, 0], { glow: 0.3 });
+        }
+        ink(b, 0, () =>
+          b.cyl(
+            0.085,
+            0.085,
+            0.066,
+            '#' + new THREE.Color(c).lerp(new THREE.Color('#ffffff'), 0.3).getHexString(),
+            0,
+            0,
+            0,
+            [0, 0, 0],
+            { seg: 10, glow: 0.3 }
+          )
+        );
+      })
+    );
+  const K = ['#d9495a', '#5d9fd0', '#e8c765', '#d97a68', '#3f7f86', '#5b7fc4', '#b0a594'];
+  for (let i = 0; i < 24; i++) {
+    const a = i * 2.4,
+      r = 0.1 + 0.42 * Math.sqrt(i / 24);
+    cap(Math.cos(a) * r, 0.42 + (1 - r) * 0.16 + b.R() * 0.05, Math.sin(a) * r, K[i % 7], [
+      (b.R() - 0.5) * 1.1,
+      b.R() * 3,
+      (b.R() - 0.5) * 1.1
+    ]);
+  }
+  cap(-0.55, 0.06, 0.62, '#6d5a5f', [0, 0, 0.1]);
+};
 // an old teal saloon sunk to its sills, nose along +z
-const carSunk = b => { const TL = '#5f8f8a', TD = '#4b7672', RU = '#a5705a', CH = '#b5b0a4', X = .92; const side = [[2.5, .35], [2.55, .95], [2.4, 1.12], [1.0, 1.28], [-.95, 1.3], [-1.75, 1.22], [-2.35, 1.12], [-2.5, .8], [-2.45, .35], [-1.95, .32], [-1.85, .6], [-1.6, .78], [-1.3, .78], [-1.05, .6], [-.95, .3], [1.05, .3], [1.15, .6], [1.4, .8], [1.7, .8], [1.95, .6], [2.05, .32]];
-  on(b, [0, .05, 0], [.05, 0, .06], () => { on(b, [0, 0, 0], -R90, () => { plate(b, side, -X, X, TL, { bevel: .1, vary: .02 });
+const carSunk = b => {
+  const TL = '#5f8f8a',
+    TD = '#4b7672',
+    RU = '#a5705a',
+    CH = '#b5b0a4',
+    X = 0.92;
+  const side = [
+    [2.5, 0.35],
+    [2.55, 0.95],
+    [2.4, 1.12],
+    [1.0, 1.28],
+    [-0.95, 1.3],
+    [-1.75, 1.22],
+    [-2.35, 1.12],
+    [-2.5, 0.8],
+    [-2.45, 0.35],
+    [-1.95, 0.32],
+    [-1.85, 0.6],
+    [-1.6, 0.78],
+    [-1.3, 0.78],
+    [-1.05, 0.6],
+    [-0.95, 0.3],
+    [1.05, 0.3],
+    [1.15, 0.6],
+    [1.4, 0.8],
+    [1.7, 0.8],
+    [1.95, 0.6],
+    [2.05, 0.32]
+  ];
+  on(b, [0, 0.05, 0], [0.05, 0, 0.06], () => {
+    on(b, [0, 0, 0], -R90, () => {
+      plate(b, side, -X, X, TL, { bevel: 0.1, vary: 0.02 });
       // cabin with open windows, sloped screens
-      for (const s of [-1, 1]) on(b, [0, 0, s * .82], [s * -.13, 0, 0], () => plate(b, [[1.0, 1.2], [.35, 1.98], [-.95, 2.0], [-1.55, 1.25]], -.04, .04, TL, { vary: .02, holes: [[[.72, 1.32], [.3, 1.85], [-.18, 1.87], [-.18, 1.32]], [[-.3, 1.32], [-.3, 1.87], [-.86, 1.87], [-1.22, 1.32]]] })); });
-    slab(b, -.8, .8, 1.15, 1.32, -1.1, .9, '#3a302c', { vary: .02 }); for (const z of [.15, -.65]) for (const s of [-1, 1]) { b.box(.62, .55, .2, '#6d5343', s * .4, 1.5, z - .25, [-.2, 0, 0]); } b.add(new Ring(.2, .03, 5, 14), INK, [.42, 1.5, .62], [-.6, 0, 0]);
-    cloth(b, (u, v) => { const x = u * 2 - 1, z = v * 2 - 1; return [x * .78, 2.02 + .13 * (1 - x * x) * (1 - z * z * .6) - .05 * z * z, -.28 + z * .72]; }, 6, 6, TL, { th: .035, vary: .04 }); for (const s of [-1, 1]) { b.beam([s * .72, 1.98, .38], [s * .84, 1.25, 1.02], .055, TD, { seg: 5 }); b.beam([s * .72, 1.98, -.95], [s * .84, 1.28, -1.55], .07, TD, { seg: 5 }); } b.box(1.5, .08, .1, TD, 0, 1.28, 1.02); b.box(1.5, .08, .1, TD, 0, 1.3, -1.52);
+      for (const s of [-1, 1])
+        on(b, [0, 0, s * 0.82], [s * -0.13, 0, 0], () =>
+          plate(
+            b,
+            [
+              [1.0, 1.2],
+              [0.35, 1.98],
+              [-0.95, 2.0],
+              [-1.55, 1.25]
+            ],
+            -0.04,
+            0.04,
+            TL,
+            {
+              vary: 0.02,
+              holes: [
+                [
+                  [0.72, 1.32],
+                  [0.3, 1.85],
+                  [-0.18, 1.87],
+                  [-0.18, 1.32]
+                ],
+                [
+                  [-0.3, 1.32],
+                  [-0.3, 1.87],
+                  [-0.86, 1.87],
+                  [-1.22, 1.32]
+                ]
+              ]
+            }
+          )
+        );
+    });
+    slab(b, -0.8, 0.8, 1.15, 1.32, -1.1, 0.9, '#3a302c', { vary: 0.02 });
+    for (const z of [0.15, -0.65])
+      for (const s of [-1, 1]) {
+        b.box(0.62, 0.55, 0.2, '#6d5343', s * 0.4, 1.5, z - 0.25, [-0.2, 0, 0]);
+      }
+    b.add(new Ring(0.2, 0.03, 5, 14), INK, [0.42, 1.5, 0.62], [-0.6, 0, 0]);
+    cloth(
+      b,
+      (u, v) => {
+        const x = u * 2 - 1,
+          z = v * 2 - 1;
+        return [x * 0.78, 2.02 + 0.13 * (1 - x * x) * (1 - z * z * 0.6) - 0.05 * z * z, -0.28 + z * 0.72];
+      },
+      6,
+      6,
+      TL,
+      { th: 0.035, vary: 0.04 }
+    );
+    for (const s of [-1, 1]) {
+      b.beam([s * 0.72, 1.98, 0.38], [s * 0.84, 1.25, 1.02], 0.055, TD, { seg: 5 });
+      b.beam([s * 0.72, 1.98, -0.95], [s * 0.84, 1.28, -1.55], 0.07, TD, { seg: 5 });
+    }
+    b.box(1.5, 0.08, 0.1, TD, 0, 1.28, 1.02);
+    b.box(1.5, 0.08, 0.1, TD, 0, 1.3, -1.52);
     // rounded bonnet with a centre crease and torn edge, boot
-    cloth(b, (u, v) => { const x = u * 2 - 1; return [x * .82, 1.3 + .12 * (1 - x * x) - v * .14 - (v > .85 ? (v - .85) * .6 : 0), 1.02 + v * 1.45]; }, 8, 6, (u, v) => (Math.sin(u * 9 + 2) * Math.sin(v * 8) > .55 ? RU : TL), { vary: .05, th: .03 }); ink(b, .4, () => b.beam([0, 1.45, 1.1], [0, 1.3, 2.4], .035, TD, { seg: 4 })); cloth(b, (u, v) => { const x = u * 2 - 1; return [x * .8, 1.32 + .08 * (1 - x * x) - v * .12, -1.55 - v * .85]; }, 6, 4, (u, v) => (Math.sin(u * 11) * Math.sin(v * 7 + 1) > .4 ? RU : TL), { vary: .05 }); on(b, [.5, 1.36, 1.75], [0, .5, 0], () => { ink(b, 0, () => plate(b, [[-.35, -.02], [.3, -.04], [.2, .03], [-.3, .04]], -.2, -.02, DARK)); });
+    cloth(
+      b,
+      (u, v) => {
+        const x = u * 2 - 1;
+        return [x * 0.82, 1.3 + 0.12 * (1 - x * x) - v * 0.14 - (v > 0.85 ? (v - 0.85) * 0.6 : 0), 1.02 + v * 1.45];
+      },
+      8,
+      6,
+      (u, v) => (Math.sin(u * 9 + 2) * Math.sin(v * 8) > 0.55 ? RU : TL),
+      { vary: 0.05, th: 0.03 }
+    );
+    ink(b, 0.4, () => b.beam([0, 1.45, 1.1], [0, 1.3, 2.4], 0.035, TD, { seg: 4 }));
+    cloth(
+      b,
+      (u, v) => {
+        const x = u * 2 - 1;
+        return [x * 0.8, 1.32 + 0.08 * (1 - x * x) - v * 0.12, -1.55 - v * 0.85];
+      },
+      6,
+      4,
+      (u, v) => (Math.sin(u * 11) * Math.sin(v * 7 + 1) > 0.4 ? RU : TL),
+      { vary: 0.05 }
+    );
+    on(b, [0.5, 1.36, 1.75], [0, 0.5, 0], () => {
+      ink(b, 0, () =>
+        plate(
+          b,
+          [
+            [-0.35, -0.02],
+            [0.3, -0.04],
+            [0.2, 0.03],
+            [-0.3, 0.04]
+          ],
+          -0.2,
+          -0.02,
+          DARK
+        )
+      );
+    });
     // grille, round lamps, chrome bumpers
-    slab(b, -.5, .5, .62, .98, 2.52, 2.62, INK); ink(b, .4, () => { for (let i = 0; i < 9; i++) slab(b, -.46 + i * .11, -.41 + i * .11, .64, .96, 2.6, 2.67, '#9a9488'); slab(b, -.54, .54, .96, 1.02, 2.56, 2.68, CH); slab(b, -.54, .54, .57, .63, 2.56, 2.68, CH); }); for (const s of [-1, 1]) { b.cyl(.24, .26, .2, TD, s * .76, .9, 2.52, [R90, 0, 0], { seg: 14 }); ink(b, .6, () => { b.cyl(.21, .21, .12, CH, s * .76, .9, 2.6, [R90, 0, 0], { seg: 14 }); b.cyl(.165, .165, .14, '#e6e0c4', s * .76, .9, 2.62, [R90, 0, 0], { seg: 12, glow: 2.2 }); }); b.box(.1, .3, .14, CH, s * .5, .4, 2.74); b.blob(.09, '#a84438', s * .78, .8, -2.52, [1, 1.3, .5], { d: 1, rough: 0 }); } b.box(1.9, .17, .12, CH, 0, .4, 2.68); for (const s of [-1, 1]) b.box(.12, .17, .5, CH, s * .98, .4, 2.48, [0, s * -.2, 0]); b.box(1.9, .17, .12, CH, 0, .45, -2.6);
+    slab(b, -0.5, 0.5, 0.62, 0.98, 2.52, 2.62, INK);
+    ink(b, 0.4, () => {
+      for (let i = 0; i < 9; i++) slab(b, -0.46 + i * 0.11, -0.41 + i * 0.11, 0.64, 0.96, 2.6, 2.67, '#9a9488');
+      slab(b, -0.54, 0.54, 0.96, 1.02, 2.56, 2.68, CH);
+      slab(b, -0.54, 0.54, 0.57, 0.63, 2.56, 2.68, CH);
+    });
+    for (const s of [-1, 1]) {
+      b.cyl(0.24, 0.26, 0.2, TD, s * 0.76, 0.9, 2.52, [R90, 0, 0], { seg: 14 });
+      ink(b, 0.6, () => {
+        b.cyl(0.21, 0.21, 0.12, CH, s * 0.76, 0.9, 2.6, [R90, 0, 0], { seg: 14 });
+        b.cyl(0.165, 0.165, 0.14, '#e6e0c4', s * 0.76, 0.9, 2.62, [R90, 0, 0], { seg: 12, glow: 2.2 });
+      });
+      b.box(0.1, 0.3, 0.14, CH, s * 0.5, 0.4, 2.74);
+      b.blob(0.09, '#a84438', s * 0.78, 0.8, -2.52, [1, 1.3, 0.5], { d: 1, rough: 0 });
+    }
+    b.box(1.9, 0.17, 0.12, CH, 0, 0.4, 2.68);
+    for (const s of [-1, 1]) b.box(0.12, 0.17, 0.5, CH, s * 0.98, 0.4, 2.48, [0, s * -0.2, 0]);
+    b.box(1.9, 0.17, 0.12, CH, 0, 0.45, -2.6);
     // doors, handles, mirror, rust eating upward
-    for (const s of [-1, 1]) on(b, [0, 0, 0], s * R90, () => on(b, [0, 0, X + .005], 0, () => { ink(b, 0, () => { const m = p => p.map(q => [-s * q[0], q[1]]); paint(b, m([[.95, 1.25], [.98, .75], [.9, .33]]), .015, INK, .005); paint(b, m([[-.25, 1.25], [-.25, .33]]), .015, INK, .005); paint(b, m([[-1.1, 1.2], [-1.0, .85]]), .015, INK, .005); }); for (const [z, y, r, h] of [[.45, .5, .35, .18], [-.6, .45, .3, .16], [2.2, .6, .2, .22], [-2.15, .55, .22, .25], [.8, .95, .14, .16], [-1.4, 1.05, .25, .1], [1.55, 1.0, .25, .1]]) blot(b, -s * z, y, r, h, pick(b, [RU, '#8d5a48']), .012); ink(b, .4, () => { for (const z of [.0, -.95]) b.box(.2, .05, .06, CH, -s * z, 1.05, .04); }); })); ink(b, .5, () => { b.blob(.12, CH, 1.05, 1.32, .85, [.8, 1, .5], { d: 1, rough: 0 }); });
-    on(b, [0, 2.17, 0], [-R90, 0, 0], () => { blot(b, .3, .4, .3, .22, RU, -.02); blot(b, -.3, -.1, .3, .2, '#83b3a8', -.015); crack(b, .2, .9, .6, -.6, 0); }); 
+    for (const s of [-1, 1])
+      on(b, [0, 0, 0], s * R90, () =>
+        on(b, [0, 0, X + 0.005], 0, () => {
+          ink(b, 0, () => {
+            const m = p => p.map(q => [-s * q[0], q[1]]);
+            paint(
+              b,
+              m([
+                [0.95, 1.25],
+                [0.98, 0.75],
+                [0.9, 0.33]
+              ]),
+              0.015,
+              INK,
+              0.005
+            );
+            paint(
+              b,
+              m([
+                [-0.25, 1.25],
+                [-0.25, 0.33]
+              ]),
+              0.015,
+              INK,
+              0.005
+            );
+            paint(
+              b,
+              m([
+                [-1.1, 1.2],
+                [-1.0, 0.85]
+              ]),
+              0.015,
+              INK,
+              0.005
+            );
+          });
+          for (const [z, y, r, h] of [
+            [0.45, 0.5, 0.35, 0.18],
+            [-0.6, 0.45, 0.3, 0.16],
+            [2.2, 0.6, 0.2, 0.22],
+            [-2.15, 0.55, 0.22, 0.25],
+            [0.8, 0.95, 0.14, 0.16],
+            [-1.4, 1.05, 0.25, 0.1],
+            [1.55, 1.0, 0.25, 0.1]
+          ])
+            blot(b, -s * z, y, r, h, pick(b, [RU, '#8d5a48']), 0.012);
+          ink(b, 0.4, () => {
+            for (const z of [0.0, -0.95]) b.box(0.2, 0.05, 0.06, CH, -s * z, 1.05, 0.04);
+          });
+        })
+      );
+    ink(b, 0.5, () => {
+      b.blob(0.12, CH, 1.05, 1.32, 0.85, [0.8, 1, 0.5], { d: 1, rough: 0 });
+    });
+    on(b, [0, 2.17, 0], [-R90, 0, 0], () => {
+      blot(b, 0.3, 0.4, 0.3, 0.22, RU, -0.02);
+      blot(b, -0.3, -0.1, 0.3, 0.2, '#83b3a8', -0.015);
+      crack(b, 0.2, 0.9, 0.6, -0.6, 0);
+    });
     // moss and ferns
-    for (const [x, y, z, rx, rz, l] of [[.35, 2.12, .05, .42, .3, .4], [-.35, 2.1, .1, .25, .2, 0], [.4, 1.38, 1.35, .5, .3, .7], [-.45, 1.4, 1.25, .4, .3, .3], [.3, 1.4, -2.0, .4, .4, .7], [.9, 1.35, -.45, .12, .3, .5], [.5, 1.33, 2.1, .3, .12, 0]]) moss(b, x, y, z, rx, rz, l); frondFern(b, -.55, 1.35, 1.3, 9, .95, '#6b7a35', '#56682f'); frondFern(b, -.3, 1.95, -1.15, 9, 1.05, '#6b7a35', '#56682f'); tuftOf(b, .35, 2.15, .05, 14, .5, ['#6b7535', '#8a8d45']); tuftOf(b, -.35, 2.15, .1, 12, .5, ['#6b7535', '#8a8d45']); tuftOf(b, .3, 1.42, -2.0, 14, .6, ['#6b7535', '#8a8d45']); });
-  b.solid(1.95, 1.35, 5.1); b.solid(1.7, 2.2, 2.4, 0, 1.2, -.3); };
+    for (const [x, y, z, rx, rz, l] of [
+      [0.35, 2.12, 0.05, 0.42, 0.3, 0.4],
+      [-0.35, 2.1, 0.1, 0.25, 0.2, 0],
+      [0.4, 1.38, 1.35, 0.5, 0.3, 0.7],
+      [-0.45, 1.4, 1.25, 0.4, 0.3, 0.3],
+      [0.3, 1.4, -2.0, 0.4, 0.4, 0.7],
+      [0.9, 1.35, -0.45, 0.12, 0.3, 0.5],
+      [0.5, 1.33, 2.1, 0.3, 0.12, 0]
+    ])
+      moss(b, x, y, z, rx, rz, l);
+    frondFern(b, -0.55, 1.35, 1.3, 9, 0.95, '#6b7a35', '#56682f');
+    frondFern(b, -0.3, 1.95, -1.15, 9, 1.05, '#6b7a35', '#56682f');
+    tuftOf(b, 0.35, 2.15, 0.05, 14, 0.5, ['#6b7535', '#8a8d45']);
+    tuftOf(b, -0.35, 2.15, 0.1, 12, 0.5, ['#6b7535', '#8a8d45']);
+    tuftOf(b, 0.3, 1.42, -2.0, 14, 0.6, ['#6b7535', '#8a8d45']);
+  });
+  b.solid(1.95, 1.35, 5.1);
+  b.solid(1.7, 2.2, 2.4, 0, 1.2, -0.3);
+};
 
 // a ring of river stones with half-burnt logs leaning together, for the fire on the antenna side of camp
-export const campfire = b => { made(b, MT.STONE, () => { for (let i = 0; i < 13; i++) { const a = i / 13 * TAU + b.R() * .12, r = .86 + b.R() * .08; b.blob(.19 + b.R() * .07, pick(b, ['#8d8591', '#7c7683', '#9b939c', '#857f80']), Math.cos(a) * r, .09, Math.sin(a) * r, [1.15, .8, 1], { d: 2, rough: .22 }); } b.cyl(.82, .95, .05, '#2b2523', 0, .02, 0, [0, 0, 0], { seg: 24 }); b.cyl(1.35, 1.7, .03, '#4a3f35', 0, 0, 0, [0, 0, 0], { seg: 26 }); });
-  made(b, MT.BARK, () => { for (let i = 0; i < 7; i++) { const a = i / 7 * TAU + .3; b.beam([Math.cos(a) * .66, .06, Math.sin(a) * .66], [-Math.cos(a) * .08, .5, -Math.sin(a) * .08], .085, i % 2 ? '#54382a' : '#2d211c', { r2: .06, seg: 11 }); } b.beam([1.9, .2, -1.25], [2.35, .22, .85], .23, '#6f5646', { r2: .2, seg: 16 }); b.beam([-2.0, .2, 1.2], [-1.0, .19, 2.15], .21, '#76604f', { r2: .19, seg: 16 }); }); made(b, MT.WOOD, () => { for (const [x, z, r] of [[-1.85, -1.1, .09], [-1.62, -1.22, .085], [-1.74, -1.14, .08]]) b.beam([x, r === .08 ? .24 : .09, z], [x + .75, r === .08 ? .25 : .1, z - .5], r, '#9a7858', { seg: 11 }); });
-  moss(b, 2.15, .42, -.1, .22, .45, 0); for (let i = 0; i < 7; i++) { const a = i * .9 + .4; tuftOf(b, Math.cos(a) * 1.75, 0, Math.sin(a) * 1.75, 6, .3); } b.post(.75, .45); b.post(.25, .4, 2.1, -.6); b.post(.25, .4, 2.25, .3); };
+export const campfire = b => {
+  made(b, MT.STONE, () => {
+    for (let i = 0; i < 13; i++) {
+      const a = (i / 13) * TAU + b.R() * 0.12,
+        r = 0.86 + b.R() * 0.08;
+      b.blob(
+        0.19 + b.R() * 0.07,
+        pick(b, ['#8d8591', '#7c7683', '#9b939c', '#857f80']),
+        Math.cos(a) * r,
+        0.09,
+        Math.sin(a) * r,
+        [1.15, 0.8, 1],
+        { d: 2, rough: 0.22 }
+      );
+    }
+    b.cyl(0.82, 0.95, 0.05, '#2b2523', 0, 0.02, 0, [0, 0, 0], { seg: 24 });
+    b.cyl(1.35, 1.7, 0.03, '#4a3f35', 0, 0, 0, [0, 0, 0], { seg: 26 });
+  });
+  made(b, MT.BARK, () => {
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * TAU + 0.3;
+      b.beam(
+        [Math.cos(a) * 0.66, 0.06, Math.sin(a) * 0.66],
+        [-Math.cos(a) * 0.08, 0.5, -Math.sin(a) * 0.08],
+        0.085,
+        i % 2 ? '#54382a' : '#2d211c',
+        { r2: 0.06, seg: 11 }
+      );
+    }
+    b.beam([1.9, 0.2, -1.25], [2.35, 0.22, 0.85], 0.23, '#6f5646', { r2: 0.2, seg: 16 });
+    b.beam([-2.0, 0.2, 1.2], [-1.0, 0.19, 2.15], 0.21, '#76604f', { r2: 0.19, seg: 16 });
+  });
+  made(b, MT.WOOD, () => {
+    for (const [x, z, r] of [
+      [-1.85, -1.1, 0.09],
+      [-1.62, -1.22, 0.085],
+      [-1.74, -1.14, 0.08]
+    ])
+      b.beam([x, r === 0.08 ? 0.24 : 0.09, z], [x + 0.75, r === 0.08 ? 0.25 : 0.1, z - 0.5], r, '#9a7858', { seg: 11 });
+  });
+  moss(b, 2.15, 0.42, -0.1, 0.22, 0.45, 0);
+  for (let i = 0; i < 7; i++) {
+    const a = i * 0.9 + 0.4;
+    tuftOf(b, Math.cos(a) * 1.75, 0, Math.sin(a) * 1.75, 6, 0.3);
+  }
+  b.post(0.75, 0.45);
+  b.post(0.25, 0.4, 2.1, -0.6);
+  b.post(0.25, 0.4, 2.25, 0.3);
+};
 export const PROPS = {
   campfire,
-  'tent-a': aTent('#a3925c', '#b8a86e', '#7d7046', '#8a7a58'), 'tent-teal': aTent('#5b8a7a', '#74a593', '#446b60', '#52695f'), 'tarp-rust': wallTent, 'lean-to': leanTo('#c4a87d', '#dcc49a', '#8f7a59', '#7d6a48'), 'lean-to-teal': leanTo('#5f9484', '#86b8a4', '#446e64', '#4b7a6c'),
-  laundry, bunting, 'paper-lanterns': paperLanterns, 'lantern-gallows': lanternGallows, 'chime-post': chimePost, 'basket-post': basketPost, 'sign-post': signPost, 'sign-pink': signPink, 'fence-iron': fenceIron, 'scrap-pile': scrapPile, 'plank-bench': plankBench,
-  crates: b => { crateBox(b, 1.15, -.62, 0, .3); crateBox(b, 1.15, .62, 0, -.3); crateBox(b, 1.1, 0, 1.15, 0); b.solid(2.5, 1.2, 1.9); b.solid(1.1, 2.3, 1.1, 0, 1, 0); }, crate: b => { crateBox(b, 1.2, 0, 0, 0); b.solid(1.2, 1.2, 1.2); }, 'crate-pink': cratePink, 'crates-jar': cratesJar,
-  barrel: b => { drum(b, .56, 1.55, 0, 0, 0, '#cf8049'); b.post(.6, 1.6); }, drums: b => { drum(b, .46, 1.25, -.25, 0, .3, '#8a6058'); drum(b, .46, 1.35, .35, 0, -.4, '#a55f4a'); pail(b, .6, 0, .45, 1.15); b.post(.5, 1.3, -.25, .3); b.post(.5, 1.4, .35, -.4); }, 'barrel-cart': barrelCart, 'cart-weeds': cartWeeds, can, bucket, 'herb-planter': herbPlanter, 'caps-bowl': capsBowl, 'car-sunk': carSunk,
-  'tele-pole': b => { b.beam([-.1, -.5, .1], [1.3, 7.9, -1.3], .2, '#7d5f4c', { r2: .15, seg: 8 }); on(b, [1.14, 7.0, -1.14], .1, () => { board(b, [-1.35, 0, 0], [1.35, 0, 0], .2, .16, '#7a5c4a'); for (const s of [-1, 1]) board(b, [0, -.7, .05], [s * .75, -.05, .05], .09, .07, '#6d5243'); for (const x of [-1.2, -.6, .6, 1.2]) { b.cyl(.03, .03, .16, INK, x, .16, 0, [0, 0, 0], { seg: 5 }); ink(b, .5, () => { b.cyl(.1, .12, .14, '#9ab5b0', x, .28, 0, [0, 0, 0], { seg: 9 }); b.cyl(.06, .1, .12, '#b5ccc6', x, .4, 0, [0, 0, 0], { seg: 9 }); }); } ink(b, .35, () => { for (const [x, l] of [[-1.2, 2.2], [.6, 3.1], [1.2, 1.4]]) { let p = [x, .25, .1]; for (let i = 1; i < 6; i++) { const q = [x + Math.sin(i * 1.3) * .14 + .1, .25 - l * i / 5, .1 + Math.cos(i) * .06]; b.beam(p, q, .02, INK, { seg: 3, sway: .1 * i }); p = q; } } }); }); vineOn(b, [[.2, .1, .1], [-.02, .8, .1], [.45, 1.5, -.1], [.2, 2.3, -.2], [.65, 3.1, -.4], [.45, 3.9, -.5]], .04); moss(b, .1, .3, .1, .35, .35, 0); moss(b, .2, 1.3, -.2, .26, .26, .6); moss(b, .36, 2.2, -.36, .22, .22, .5); b.post(.3, 4, .3, -.3); b.post(.3, 7.8, 1, -1); }
+  'tent-a': aTent('#a3925c', '#b8a86e', '#7d7046', '#8a7a58'),
+  'tent-teal': aTent('#5b8a7a', '#74a593', '#446b60', '#52695f'),
+  'tarp-rust': wallTent,
+  'lean-to': leanTo('#c4a87d', '#dcc49a', '#8f7a59', '#7d6a48'),
+  'lean-to-teal': leanTo('#5f9484', '#86b8a4', '#446e64', '#4b7a6c'),
+  laundry,
+  bunting,
+  'paper-lanterns': paperLanterns,
+  'lantern-gallows': lanternGallows,
+  'chime-post': chimePost,
+  'basket-post': basketPost,
+  'sign-post': signPost,
+  'sign-pink': signPink,
+  'fence-iron': fenceIron,
+  'scrap-pile': scrapPile,
+  'plank-bench': plankBench,
+  crates: b => {
+    crateBox(b, 1.15, -0.62, 0, 0.3);
+    crateBox(b, 1.15, 0.62, 0, -0.3);
+    crateBox(b, 1.1, 0, 1.15, 0);
+    b.solid(2.5, 1.2, 1.9);
+    b.solid(1.1, 2.3, 1.1, 0, 1, 0);
+  },
+  crate: b => {
+    crateBox(b, 1.2, 0, 0, 0);
+    b.solid(1.2, 1.2, 1.2);
+  },
+  'crate-pink': cratePink,
+  'crates-jar': cratesJar,
+  barrel: b => {
+    drum(b, 0.56, 1.55, 0, 0, 0, '#cf8049');
+    b.post(0.6, 1.6);
+  },
+  drums: b => {
+    drum(b, 0.46, 1.25, -0.25, 0, 0.3, '#8a6058');
+    drum(b, 0.46, 1.35, 0.35, 0, -0.4, '#a55f4a');
+    pail(b, 0.6, 0, 0.45, 1.15);
+    b.post(0.5, 1.3, -0.25, 0.3);
+    b.post(0.5, 1.4, 0.35, -0.4);
+  },
+  'barrel-cart': barrelCart,
+  'cart-weeds': cartWeeds,
+  can,
+  bucket,
+  'herb-planter': herbPlanter,
+  'caps-bowl': capsBowl,
+  'car-sunk': carSunk,
+  'tele-pole': b => {
+    b.beam([-0.1, -0.5, 0.1], [1.3, 7.9, -1.3], 0.2, '#7d5f4c', { r2: 0.15, seg: 8 });
+    on(b, [1.14, 7.0, -1.14], 0.1, () => {
+      board(b, [-1.35, 0, 0], [1.35, 0, 0], 0.2, 0.16, '#7a5c4a');
+      for (const s of [-1, 1]) board(b, [0, -0.7, 0.05], [s * 0.75, -0.05, 0.05], 0.09, 0.07, '#6d5243');
+      for (const x of [-1.2, -0.6, 0.6, 1.2]) {
+        b.cyl(0.03, 0.03, 0.16, INK, x, 0.16, 0, [0, 0, 0], { seg: 5 });
+        ink(b, 0.5, () => {
+          b.cyl(0.1, 0.12, 0.14, '#9ab5b0', x, 0.28, 0, [0, 0, 0], { seg: 9 });
+          b.cyl(0.06, 0.1, 0.12, '#b5ccc6', x, 0.4, 0, [0, 0, 0], { seg: 9 });
+        });
+      }
+      ink(b, 0.35, () => {
+        for (const [x, l] of [
+          [-1.2, 2.2],
+          [0.6, 3.1],
+          [1.2, 1.4]
+        ]) {
+          let p = [x, 0.25, 0.1];
+          for (let i = 1; i < 6; i++) {
+            const q = [x + Math.sin(i * 1.3) * 0.14 + 0.1, 0.25 - (l * i) / 5, 0.1 + Math.cos(i) * 0.06];
+            b.beam(p, q, 0.02, INK, { seg: 3, sway: 0.1 * i });
+            p = q;
+          }
+        }
+      });
+    });
+    vineOn(
+      b,
+      [
+        [0.2, 0.1, 0.1],
+        [-0.02, 0.8, 0.1],
+        [0.45, 1.5, -0.1],
+        [0.2, 2.3, -0.2],
+        [0.65, 3.1, -0.4],
+        [0.45, 3.9, -0.5]
+      ],
+      0.04
+    );
+    moss(b, 0.1, 0.3, 0.1, 0.35, 0.35, 0);
+    moss(b, 0.2, 1.3, -0.2, 0.26, 0.26, 0.6);
+    moss(b, 0.36, 2.2, -0.36, 0.22, 0.22, 0.5);
+    b.post(0.3, 4, 0.3, -0.3);
+    b.post(0.3, 7.8, 1, -1);
+  }
 };
