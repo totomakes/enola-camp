@@ -41,7 +41,7 @@ export function makeFish(X) {
     S, FISH, KINDS, has, get on() { return !!S.mode; }, get buff() { return buff; }, set held(v) { held = v; }, press, end,
     // the water in front of your feet, if there is any worth a cast
     get water() { return near; }, get label() { return S.mode === 'bite' ? 'Now!' : S.mode === 'reel' ? (S.pull > 0 ? 'Let it run!' : 'Hold to reel it in') : S.mode === 'show' ? 'Nice one' : 'Wait for it'; },
-    cast() { if (!near || !kids.on) return; at.copy(near); S.mode = 'cast'; S.t = 0; S.id = null; me.yaw = Math.atan2(-(at.x - me.p.x), -(at.z - me.p.z)); snd.flap(.3); if (!G().told.fish) { G().told.fish = 1; say(X.touch ? 'Wait until the bob goes under, then press and hold the button.' : 'Wait until the bob goes under, then press and hold E.', 6); } },
+    cast() { if (!near || !kids.on) return; at.copy(near); S.mode = 'cast'; S.t = 0; S.id = null; X.face(Math.atan2(-(at.x - me.p.x), -(at.z - me.p.z))); snd.flap(.3); if (!G().told.fish) { G().told.fish = 1; say(X.touch ? 'Wait until the bob goes under, then press and hold the button.' : 'Wait until the bob goes under, then press and hold E.', 6); } },
     basket: () => Object.entries(G().basket || {}).filter(e => e[1] > 0),
     eat(id) { const g = G(), f = FISH[id]; if (!(g.basket?.[id] > 0)) return; g.basket[id]--; (g.ate ||= []).includes(id) || g.ate.push(id); buff = { fx: f.fx, t: LAST, say: f.say }; snd.munch(.7); snd.chord([2, 5, 7, 9], .06, .1); if (g.ate.length === KINDS.length && !g.told.fry) { g.told.fry = 1; X.pay(V(me.p.x, me.p.y + .6, me.p.z), 20); say('Every dish there is. That was a proper fish fry.', 6); } X.tell('cook'); X.dress(); X.store(); },
     tick(dt, T, go) {

@@ -119,6 +119,7 @@ A copy goes to `web/`, the folder that is put online.
 | `src/treehouse.js`, `treemap.js` | The treehouse: a house grown into one enormous weeping tree, with seven rooms, two bridges, four things to wake and a boat on top to look out from |
 | `src/ripio.json`, `ripiomap.js`, `ripio.js`, `ripquest.js` | Ripio: its map, the path there, how it is built, and what there is to do |
 | `src/cars.js`, `yard.js` | The vehicles and everything else that stands in the junkyard |
+| `src/gaze.js` | How the camera turns: always eased, never a jump |
 | `src/edges.js` | The edge of the world: one smooth line round every area |
 | `src/rigs.js` | The joints, lights and screen that bring the relics to life |
 | `src/boards.js` | The plank walks over the water |
