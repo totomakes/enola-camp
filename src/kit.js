@@ -1,5 +1,5 @@
 // Shared sculpting pieces: broken concrete, planks, cloth, rope, moss, ivy, leaves. Everything is shape and colour, no pictures.
-import { Ring, Tin, Turned, sides, tube } from './look.js';
+import { light, Ring, Tin, Turned, sides, tube } from './look.js';
 import * as THREE from 'three';
 import { TILE, MT, chamfer, own } from './look.js';
 export const TAU = Math.PI * 2,
@@ -467,7 +467,7 @@ export const leafCloud = (b, n, size, col, at, o = {}) => {
 };
 // ivy tumbling down from a point: spread sideways along ax ('x' or 'z'), pushed outward along out
 export const ivy = (b, x, y, z, w, len, ax = 'x', o = {}) => {
-  const n = Math.max(3, Math.round(w * len * 5 + 3)),
+  const n = Math.max(3, Math.round(w * len * (light.on ? 2.8 : 5) + 3)),
     sg = Math.sign(o.out ?? 1);
   for (let i = 0; i < n; i++) {
     const s = ((i + 0.5) / n - 0.5) * 2 + (b.R() - 0.5) * 0.3,
@@ -490,9 +490,17 @@ export const ivy = (b, x, y, z, w, len, ax = 'x', o = {}) => {
     side[c] = (b.R() - 0.5) * 0.7;
     const N = [0, 0.45, 0];
     N[c] = sg;
-    b.strip(o.tile ?? TILE.ivy, [q, m, e], side, l * rr(b, 0.55, 0.8), [IVY, IVY2, '#48703a'][i % 3], N, {
-      sway: 0.12
-    });
+    b.strip(
+      o.tile ?? TILE.ivy,
+      [q, m, e],
+      side,
+      l * rr(b, 0.55, 0.8) * (light.on ? 1.3 : 1),
+      [IVY, IVY2, '#48703a'][i % 3],
+      N,
+      {
+        sway: 0.12
+      }
+    );
   }
 };
 export const vineOn = (b, pts, r = 0.035, col = '#6f7a3c', leaf = MOSS2) =>
@@ -516,7 +524,7 @@ export const vineOn = (b, pts, r = 0.035, col = '#6f7a3c', leaf = MOSS2) =>
 // a sheet with thickness; f(u,v) -> [x,y,z]; colour may be a function of the cell
 export const cloth = (b, f, nu, nv, col, o = {}) => {
   if (b.mt === undefined) return made(b, MT.CLOTH, () => cloth(b, f, nu, nv, col, o));
-  if (!b.far) {
+  if (!b.far && !light.on) {
     const p = f(0.37, 0.43),
       q = f(0.37, 0.43);
     if (p.every((v, i) => v === q[i])) {
@@ -722,13 +730,14 @@ export const crateBox = (b, s, x, y, z, yaw = 0, o = {}) =>
     const h = s / 2,
       f = s * 0.15,
       c = o.col || '#b8966c',
-      c2 = o.frame || '#a07f58';
-    b.box(s * 0.9, s * 0.9, s * 0.9, o.in || '#75604d');
+      c2 = o.frame || '#a07f58',
+      tiny = light.on && s < 0.7;
+    b.box(s * 0.9, s * 0.9, s * 0.9, tiny ? c : o.in || '#75604d');
     for (let k = 0; k < 6; k++)
       on(b, [0, 0, 0], k < 4 ? [0, (k * Math.PI) / 2, 0] : [((k * 2 - 9) * Math.PI) / 2, 0, 0], () => {
         if (k === 5) return;
         ink(b, 0.3, () => {
-          for (let i = 0; i < 4; i++) {
+          for (let i = 0; i < (tiny ? 0 : 4); i++) {
             const t = -h + f + ((s - f * 2) * (i + 0.5)) / 4;
             b.box(((s - f * 2) / 4) * 0.9, s * 0.8, 0.04, c, t, 0, h - 0.05, [0, 0, 0], { vary: 0.06 });
           }
@@ -923,7 +932,7 @@ export const stormLamp = (b, x, y, z, s = 1, lit = 1.4) =>
             [0.115, -0.35],
             [0.1, -0.325]
           ].map(p => new THREE.Vector2(p[0] * s, p[1] * s)),
-          22
+          light.on ? 9 : 22
         ),
         '#e2b970',
         [0, 0, 0],
@@ -934,7 +943,7 @@ export const stormLamp = (b, x, y, z, s = 1, lit = 1.4) =>
         0.02
       );
       b.add(
-        new THREE.SphereGeometry(0.162 * s, 14, 10),
+        new THREE.SphereGeometry(0.162 * s, ...(light.on ? [7, 5] : [14, 10])),
         '#fff0c4',
         [0, -0.52 * s, 0],
         [0, 0, 0],

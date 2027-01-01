@@ -90,13 +90,18 @@ export const own = g => {
 
 // round things get enough sides to look round; the bigger they are, the more they need
 export const sides = r => (r > 0.8 ? 28 : r > 0.4 ? 22 : r > 0.16 ? 16 : r > 0.07 ? 11 : r > 0.03 ? 8 : 6);
+// on while a phone's own version of an area's things is being made: round parts get by with fewer corners
+export const light = { on: false };
+const round = R => (R > 1 ? 24 : R > 0.5 ? 18 : R > 0.15 ? 13 : 8);
 export class Ring extends THREE.TorusGeometry {
   constructor(R, r, a = 8, n = 24, arc = Math.PI * 2) {
     super(
       R,
       r,
-      Math.max(a, r > 0.05 ? 10 : 6),
-      Math.max(n, Math.ceil(((R > 0.5 ? 40 : R > 0.15 ? 26 : 16) * arc) / 6.28)),
+      light.on ? (r > 0.05 ? 6 : r > 0.02 ? 4 : 3) : Math.max(a, r > 0.05 ? 10 : 6),
+      light.on
+        ? Math.max(3, Math.ceil((round(R) * arc) / 6.28))
+        : Math.max(n, Math.ceil(((R > 0.5 ? 40 : R > 0.15 ? 26 : 16) * arc) / 6.28)),
       arc
     );
   }
@@ -113,7 +118,7 @@ export class Tin extends THREE.CylinderGeometry {
 }
 export class Turned extends THREE.LatheGeometry {
   constructor(pts, n = 12) {
-    super(pts.length > 3 ? pts : pts, Math.max(n, 26));
+    super(pts, light.on ? Math.min(n, round(Math.max(...pts.map(p => p.x)))) : Math.max(n, 26));
   }
 }
 // one seamless, tapering, bending branch through a list of points

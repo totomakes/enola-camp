@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Build, KIND } from './models.js';
 import { YARD } from './yard.js';
 import { litMat, pack, U } from './world.js';
-import { bakeInto } from './look.js';
+import { bakeInto, light } from './look.js';
 import { drawn } from './pace.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z),
   cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
@@ -74,8 +74,8 @@ export const cutSheet = async ({ W, group, rest, x0, z0, nx, nz, s }, val, lift,
   return n / 3;
 };
 
-// pre: a short name of its own for the shapes. shelves: where the floors go that you can stand on. shapes: kinds only this place has. on(eye): when its things may be drawn
-export function areaKit({ scene, W, small, pre, shelves, shapes = {}, on }) {
+// pre: a short name of its own for the shapes. shelves: where the floors go that you can stand on. shapes: kinds only this place has. lean: phones get rounder parts with fewer corners. on(eye): when its things may be drawn
+export function areaKit({ scene, W, small, pre, shelves, shapes = {}, on, lean }) {
   // things far off dissolve instead of being switched off; each crowd has its own distance
   const lodN = gone => litMat(false, { lod: 1, dec: 'uniform vec3 eye;', uni: { gone } }),
     lodF = gone => litMat(false, { lod: -1, dec: 'uniform vec3 eye;', uni: { gone } }),
@@ -201,19 +201,38 @@ export function areaKit({ scene, W, small, pre, shelves, shapes = {}, on }) {
       W.heightAt(x - w, z + d),
       W.heightAt(x + w, z + d)
     ) - 0.02;
-  const shape = (k, seed, far) => {
-    Build.lite = small;
-    const b = new Build(seed);
+  // a shape, drawn and finished with pauses in between
+  function* making(k, seed, far) {
+    const b = new Build(seed),
+      turn = f => {
+        Build.lite = small;
+        light.on = !!(small && lean);
+        try {
+          return f();
+        } finally {
+          Build.lite = false;
+          light.on = false;
+        }
+      };
     b.far = !!far;
-    (shapes[k] || YARD[k] || KIND[k])(b);
+    const it = turn(() => (shapes[k] || YARD[k] || KIND[k])(b));
+    if (it?.next) while (!turn(() => it.next()).done) yield;
+    yield;
     const n = b.p.length / 9,
-      g = b.finish();
-    Build.lite = false;
+      g = yield* b.finishing();
+    yield;
     return { g: g.geo, col: g.col, rl: b.rl, n };
+  }
+  const through = it => {
+    let r;
+    while (!(r = it.next()).done);
+    return r.value;
   };
-  function things(k, list, o = {}) {
-    let A = shape(k, 4000 + info.kinds * 31),
-      F = A.n > 2200 ? shape(k, 4000 + info.kinds * 31, 1) : null;
+  const shape = (k, seed, far) => through(making(k, seed, far));
+  function* putting(k, list, o = {}) {
+    const seed = 4000 + info.kinds++ * 31;
+    let A = yield* making(k, seed),
+      F = A.n > 2200 ? yield* making(k, seed, 1) : null;
     if (small && F && F.n < A.n * 0.72 && A.n > 9000) {
       F.col = A.col;
       F.rl = A.rl;
@@ -221,18 +240,29 @@ export function areaKit({ scene, W, small, pre, shelves, shapes = {}, on }) {
       F = null;
     }
     const two = F && F.n < A.n * 0.72;
-    info.kinds++;
     info.tris += A.n * list.length;
     const key = pre + k + (o.up ? '^' : '');
     W.key2[key] = A.g;
-    crowd(A.g, two ? F.g : null, two ? [lodN, lodF] : [plain], list, o.to);
     A.g.userData.top = W.tops(A.g);
+    yield;
+    crowd(A.g, two ? F.g : null, two ? [lodN, lodF] : [plain], list, o.to);
     for (const q of list) {
       if (A.col.length || A.rl) q.cols = walls(A.col, A.rl, q);
       if (A.col.length || o.up) shelves.push([q, key]);
       stand.push({ k, ...q });
     }
     thinner(A.g, two ? F.g : null);
+  }
+  const things = (...a) => through(putting(...a));
+  // the same while you may be walking about: with a breath every dozen thousandths of a second
+  async function slowly(it) {
+    let r;
+    for (let t = performance.now(); !(r = it.next()).done;)
+      if (performance.now() - t > 12) {
+        await rest();
+        t = performance.now();
+      }
+    return r.value;
   }
   // one empty triangle of each material, so that they can be compiled before the first thing stands
   const probe = () => {
@@ -435,6 +465,9 @@ export function areaKit({ scene, W, small, pre, shelves, shapes = {}, on }) {
     shape,
     has: k => !!(shapes[k] || YARD[k] || KIND[k]),
     things,
+    making,
+    putting,
+    slowly,
     probe,
     land,
     shade
