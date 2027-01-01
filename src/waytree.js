@@ -2,7 +2,7 @@
 // makeWayTree(kind) gives { body, glow, ring, hang, solids, mouth, pivot }, all in the tree's own space with the door towards +z.
 // growWayTree(kind) is the same as a generator, for a maker that stops for breath.
 import * as THREE from 'three';
-import { MT } from './look.js';
+import { MT, TILE } from './look.js';
 import { Build } from './models.js';
 import { TAU, on, plate, tuftOf, raw, made } from './kit.js';
 import { few, hull, limb, green, star } from './firstbits.js';
@@ -308,68 +308,105 @@ const DEEP = [
   [-0.56, 0.49]
 ];
 
+// round clumps, dark underneath and warm on top, with many small sprigs standing out of them. Every corner knows which way the clump faces, so the light runs softly over it
 const crown = (b, L) => {
+  const C = [L.under, L.leaf[0], L.leaf[1], L.leaf[2]].map(c => new THREE.Color(c)),
+    tone = (k, hue = 0) =>
+      C[0]
+        .clone()
+        .multiplyScalar(0.8)
+        .lerp(C[1 + (hue % 2)], Math.min(1, k * 1.7))
+        .lerp(C[2], Math.max(0, k - 0.6) * 1.1),
+    nu = few(b, 10, 8, 6),
+    nv = few(b, 5, 4, 3),
+    O = b.m || new THREE.Matrix4();
   for (const [i, [a, out, y, , sawn]] of BOUGHS.entries()) {
     if (sawn) continue;
     const x = Math.sin(a) * out * 1.12,
       z = Math.cos(a) * out * 1.12,
       h = i * 2.3,
-      rx = 0.84 + 0.08 * Math.sin(h),
+      rx = 0.82 + 0.08 * Math.sin(h),
       ry = 0.6,
       lump = (th, c, k = 1) => {
-        const q = 1 + 0.17 * Math.sin(th * 3 + h + c * 3) + 0.12 * Math.sin(th * 5 - h + c * 5);
-        return [
+        const q = 1 + 0.1 * Math.sin(th * 3 + h + c * 3) + 0.06 * Math.sin(th * 5 - h + c * 4);
+        return new THREE.Vector3(
           x + Math.cos(th) * Math.cos(c) * rx * q * k,
-          y + 0.12 + Math.sin(c) * ry * (c < 0 ? 0.8 : 1) * k + 0.06 * Math.sin(th * 4 + h) * Math.cos(c),
+          y + 0.12 + Math.sin(c) * ry * (c < 0 ? 0.8 : 1) * k,
           z + Math.sin(th) * Math.cos(c) * rx * q * k
-        ];
+        );
+      },
+      out1 = (th, c) =>
+        lump(th + 0.06, c)
+          .sub(lump(th - 0.06, c))
+          .cross(lump(th, Math.min(1.56, c + 0.06)).sub(lump(th, Math.max(-1.56, c - 0.06))))
+          .negate()
+          .normalize(),
+      high = c => 0.5 + 0.5 * Math.sin(c),
+      put = (u, v) => {
+        const th = ((u % nu) / nu) * TAU,
+          c = (v / nv - 0.5) * Math.PI,
+          p = lump(th, c),
+          n = v === 0 ? new THREE.Vector3(0, -1, 0) : v === nv ? new THREE.Vector3(0, 1, 0) : out1(th, c),
+          k = tone(high(c) * 0.7, i).multiplyScalar(0.72);
+        b.l.push(p.x + h, p.y, p.z + i, MT.LEAF);
+        p.applyMatrix4(O);
+        n.transformDirection(O);
+        b.p.push(p.x, p.y, p.z);
+        b.n.push(n.x, n.y, n.z);
+        b.c.push(k.r, k.g, k.b);
+        b.f.push(0.04, 0);
+        b.iw.push(b.w);
       };
-    // a soft lump of green, and leaves standing out of it
-    made(b, MT.LEAF, () => {
-      hull(
-        b,
-        (u, v) => lump(u * TAU, (v - 0.5) * 3.1),
-        few(b, 10, 7, 6),
-        few(b, 5, 3, 3),
-        (u, v) => (v < 0.4 ? L.under : L.leaf[i % 2]),
-        {
-          sway: 0.04,
-          vary: 0.16
-        }
-      );
-      // every leaf is folded along its middle
-      for (const [q, c] of L.leaf.entries()) {
-        const at = [],
-          m = few(b, 17, 7, 4),
-          len = few(b, 0.36, 0.52, 0.7);
-        for (let k = 0; k < m; k++) {
-          const th = ((k + q / 3 + 0.5 * b.R()) / m) * TAU * 2.4,
-            c0 = -1.15 + 2.5 * b.R(),
-            o = new THREE.Vector3(Math.cos(th) * Math.cos(c0), Math.sin(c0), Math.sin(th) * Math.cos(c0)),
-            d = o
-              .clone()
-              .add(new THREE.Vector3(b.R() - 0.5, 0.2 + b.R() * 0.4, b.R() - 0.5))
-              .normalize(),
-            s = new THREE.Vector3(b.R() - 0.5, 0.4, b.R() - 0.5).cross(d).normalize(),
-            l = len * (0.75 + 0.55 * b.R()),
-            up = d.clone().cross(s),
-            A = new THREE.Vector3(...lump(th, c0, 0.93)),
-            to = (f, w, h) =>
-              A.clone()
-                .addScaledVector(d, f * l)
-                .addScaledVector(s, w * l)
-                .addScaledVector(up, h * l)
-                .toArray(),
-            mid = to(0.5, 0, -0.07),
-            tip = to(1, 0, -0.1);
-          for (const w of [-0.27, 0.27]) {
-            const e = to(0.42, w, 0.05);
-            at.push(...(w > 0 ? [A.toArray(), mid, e, e, mid, tip] : [A.toArray(), e, mid, e, tip, mid]).flat());
-          }
-        }
-        raw(b, at, c, { sway: 0.06, vary: 0.3 });
+    for (let v = 0; v < nv; v++)
+      for (let u = 0; u < nu; u++) {
+        if (v > 0)
+          [
+            [u, v],
+            [u, v + 1],
+            [u + 1, v]
+          ].forEach(q => put(...q));
+        if (v < nv - 1)
+          [
+            [u + 1, v],
+            [u, v + 1],
+            [u + 1, v + 1]
+          ].forEach(q => put(...q));
       }
-    });
+    const m = few(b, 165, 68, 26),
+      len = few(b, 0.32, 0.43, 0.65);
+    for (let k = 0; k < m; k++) {
+      // they lie over the clump like shingles, each one lifting a little at its tip
+      const th = k * 2.39996 + h,
+        sn = -0.97 + 1.95 * ((k + 0.5) / m),
+        c = Math.asin(Math.max(-1, Math.min(1, sn))),
+        n = out1(th, c),
+        along = new THREE.Vector3(Math.cos(th), -0.5 - 0.5 * b.R(), Math.sin(th))
+          .applyAxisAngle(n, (b.R() - 0.5) * 2.4)
+          .projectOnPlane(n)
+          .normalize(),
+        d = along
+          .clone()
+          .addScaledVector(n, 0.3 + 0.4 * b.R())
+          .normalize(),
+        s = n
+          .clone()
+          .cross(d)
+          .addScaledVector(n, (b.R() - 0.5) * 0.5)
+          .normalize(),
+        l = len * (0.75 + 0.5 * b.R()),
+        A = lump(th, c, 0.95 + 0.12 * b.R()).addScaledVector(d, -l * 0.35),
+        q = tone(high(c) + 0.16 * b.R(), k);
+      if (k % 9 === 3) q.lerp(C[3], 0.6);
+      b.strip(
+        TILE.sprig,
+        [A.toArray(), A.clone().addScaledVector(d, l).toArray()],
+        s.toArray(),
+        l * 0.95,
+        q,
+        n.toArray(),
+        { stiff: 1, pure: 1, sway: 0.08, vary: 0.07 }
+      );
+    }
   }
 };
 
