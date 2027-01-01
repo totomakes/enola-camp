@@ -1,4 +1,5 @@
 // The place: ground, water, sky, forest and every object, drawn with one inked-light shader.
+import { dice } from './kit.js';
 import { offTree } from './waymap.js';
 import { makeBoards } from './boards.js';
 import * as THREE from 'three';
@@ -1117,6 +1118,8 @@ export async function makeWorld(scene, D, tick = () => {}) {
   for (const key of Object.keys(by)) {
     const h = HOST.find(q => q[0].test(key));
     if (!h || key.endsWith('^')) continue;
+    // each plant rolls its own dice, so that changing one never moves another
+    const R = dice(...[...key].reduce((q, c, i) => ((q[i % 4] += c.charCodeAt(0) * (i + 1)), q), [1, 2, 3, 4]));
     await tick(0.57, 'Growing the plants');
     const m = made[key],
       P = m.g.geo.attributes.position.array,
@@ -1154,7 +1157,7 @@ export async function makeWorld(scene, D, tick = () => {}) {
         put = (k, p, sc, a) => {
           const x = o.x + (p[0] * c + p[2] * s) * o.s,
             z = o.z + (p[2] * c - p[0] * s) * o.s;
-          if (clearOf(x, z, 1.5)) grow(k, x, o.y + p[1] * o.s - 0.05, z, sc, a);
+          if (clearOf(x, z, 1.5)) grow(k, x, o.y + p[1] * o.s - 0.05, z, sc, a ?? R() * 6.28);
         },
         got = [];
       const far = (p, d) => got.every(q => Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) > d);
