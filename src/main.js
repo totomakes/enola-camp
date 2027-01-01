@@ -50,7 +50,7 @@ import { makeKart } from './ripkart.js';
 import { makeCraneRide } from './craneride.js';
 import { makeGinger, RIGS, MADE, COSTK, GARAGE } from './ginger.js';
 import { makeFinds, CASES } from './finds.js';
-import { makeTinker, PARTS, DOG, STOPS, KEEP } from './tinker.js';
+import { makeTinker, PARTS, DOG, STOPS, KEEP, KEEPJ } from './tinker.js';
 import { makeExtras } from './extras.js';
 import { LOOKS } from './kartlooks.js';
 import { BODIES, SLOTS, STATS, slotOf, deal } from './karts.js';
@@ -1237,7 +1237,43 @@ const first = makeFirst({
   furnish: o => camp1.furnish(o),
   grown: () => camp1.grown()
 });
+// the robot head, the crew's lights and the hanging scales, on the map of the carnival they lie next to
+const headOn = (x, P, disc, name) => {
+  const [a, b] = P(HEAD);
+  x.save();
+  x.translate(a, b);
+  x.rotate(-HEAD.a);
+  x.fillStyle = '#c94a3a';
+  x.strokeStyle = '#efe4cd';
+  x.lineWidth = 3;
+  x.beginPath();
+  x.moveTo(-17, 12);
+  x.lineTo(-46, -18);
+  x.lineTo(-20, -8);
+  x.lineTo(-14, -28);
+  x.lineTo(-4, -12);
+  x.lineTo(12, -12);
+  x.lineTo(20, -26);
+  x.lineTo(22, -6);
+  x.lineTo(34, -8);
+  x.lineTo(17, 12);
+  x.lineTo(0, 24);
+  x.closePath();
+  x.fill();
+  x.stroke();
+  if (G.fortOn) {
+    x.fillStyle = '#ffd38a';
+    x.beginPath();
+    x.arc(7, 6, 4.5, 0, 7);
+    x.fill();
+  }
+  x.restore();
+  for (const s of fort.spots) disc(s.l, s.i === 4 ? 8 : 6, fort.lit(s.i) ? '#ffc45e' : '#141d21', '#ffc45e');
+  name(HEAD, 'Robot head', -40);
+};
 const jest = makeJest({
+  marks: headOn,
+  keeps: () => KEEPJ,
   scene,
   W,
   renderer,
@@ -1635,6 +1671,7 @@ const tinker = makeTinker(
     small: touch,
     shop: () => showBench(),
     once: (...a) => once(...a),
+    jest: () => jest,
     stops: () => showStops(),
     busy: () =>
       kart.on ||
@@ -1914,6 +1951,7 @@ function showBook() {
           ]
     ),
     sec('The First Camp', camp1.book()),
+    sec('Jesterday', jest.book()),
     sec('Who sells what', [
       'Sprite\u2019s stall in the relic field: masks and hats. The Burukatz machine: tricks for the slingshot and for your feet.',
       ...(G.first?.far
@@ -2732,7 +2770,13 @@ function showStops() {
     const here = tinker.C.at === i;
     row(
       n,
-      here ? 'You are here.' : i && i < 4 ? 'Back towards camp.' : 'Out among the cars.',
+      here
+        ? 'You are here.'
+        : i === 3 || i === 6
+          ? 'East, past the river.'
+          : i && i < 4
+            ? 'Back towards camp.'
+            : 'Out among the cars.',
       btn(
         here ? 'Here' : 'Ride',
         () => {
@@ -3027,7 +3071,7 @@ const mods0 = {
           ? mods0.go(V(251, 2.4, -109.5), V(250.6, 2.5, -118), 0)
           : mods0.go(V(242, 2.4, -46.8), V(242, 2, -52.2), 0)
     },
-    extras: () => [...extras.menu, ...camp1.menu()],
+    extras: () => [...extras.menu, ...camp1.menu(), ...jest.menu()],
     tinker: {
       shop: () => showBench(),
       all: () => {
@@ -3778,7 +3822,7 @@ function toggleMap() {
         b = r >> 1,
         u = wx(k / 2 + 0.25),
         v = wx(r / 2 + 0.25),
-        f = Math.min(outside(u, v), v > 50 ? beyond(u, v) : 99, house.on ? meadow(u, v) : 99);
+        f = Math.min(v > 50 ? beyond(u, v) : 99, house.on ? meadow(u, v) : 99);
       y.fillStyle =
         a >= 0 && a < n && b < n
           ? W.groundColor(a, b)
@@ -3846,38 +3890,6 @@ function toggleMap() {
   disc(topP, 11, G.done ? '#ff7cc4' : '#141d21', '#ff7cc4');
   for (const m of mems) disc(m.p, 6, G.read.includes(m.i) ? '#bfe9e4' : '#141d21', '#bfe9e4');
   for (const k of keeps) disc(k.p, 5, G.kept.includes(k.i) ? '#b9e07a' : '#141d21', '#b9e07a');
-  {
-    const [a, b] = P(HEAD);
-    x.save();
-    x.translate(a, b);
-    x.rotate(-HEAD.a);
-    x.fillStyle = '#c94a3a';
-    x.strokeStyle = '#efe4cd';
-    x.lineWidth = 3;
-    x.beginPath();
-    x.moveTo(-17, 12);
-    x.lineTo(-46, -18);
-    x.lineTo(-20, -8);
-    x.lineTo(-14, -28);
-    x.lineTo(-4, -12);
-    x.lineTo(12, -12);
-    x.lineTo(20, -26);
-    x.lineTo(22, -6);
-    x.lineTo(34, -8);
-    x.lineTo(17, 12);
-    x.lineTo(0, 24);
-    x.closePath();
-    x.fill();
-    x.stroke();
-    if (G.fortOn) {
-      x.fillStyle = '#ffd38a';
-      x.beginPath();
-      x.arc(7, 6, 4.5, 0, 7);
-      x.fill();
-    }
-    x.restore();
-  }
-  for (const s of fort.spots) disc(s.l, s.i === 4 ? 10 : 8, fort.lit(s.i) ? '#ffc45e' : '#141d21', '#ffc45e');
   for (const f of fires.fires) disc(f.p, 8, fires.left(f) > 0 ? '#ff6a2a' : '#30343c', '#ffb27a');
   if (G.done) for (const k in play.MARK) disc(play.MARK[k], 9, '#c39bff', '#f0e4ff');
   if (G.done) disc(redAt, 9, '#e8281e', '#ffc9bd');
@@ -3932,33 +3944,35 @@ function toggleMap() {
     x.stroke();
     x.restore();
   }
-  {
-    const e = { x: 47, z: -29.8 },
-      [a, b] = P(e);
+  const east = (word, e, size, col) => {
+    const [a, b] = P(e),
+      k = size / 40;
     x.save();
-    x.font = '800 40px system-ui,sans-serif';
-    const w = x.measureText('Ripio').width,
-      W1 = w + 92;
+    x.font = `800 ${size}px system-ui,sans-serif`;
+    const w = x.measureText(word).width;
     x.shadowColor = 'rgba(0,0,0,.5)';
     x.shadowBlur = 14;
-    x.fillStyle = '#d8641e';
+    x.fillStyle = col;
     x.beginPath();
-    x.roundRect(a - 8, b - 34, W1, 68, 34);
+    x.roundRect(a - 8, b - 34 * k, w + 92 * k, 68 * k, 34 * k);
     x.fill();
     x.shadowBlur = 0;
-    x.fillStyle = '#fff6e6';
-    x.fillText('Ripio', a + 20, b + 14);
-    x.strokeStyle = '#fff6e6';
-    x.lineWidth = 6;
+    x.fillStyle = x.strokeStyle = '#fff6e6';
+    x.fillText(word, a + 20 * k, b + 14 * k);
+    x.lineWidth = 6 * k;
     x.lineCap = x.lineJoin = 'round';
     x.beginPath();
-    x.moveTo(a + w + 36, b);
-    x.lineTo(a + w + 66, b);
-    x.moveTo(a + w + 54, b - 12);
-    x.lineTo(a + w + 66, b);
-    x.lineTo(a + w + 54, b + 12);
+    x.moveTo(a + w + 36 * k, b);
+    x.lineTo(a + w + 66 * k, b);
+    x.moveTo(a + w + 54 * k, b - 12 * k);
+    x.lineTo(a + w + 66 * k, b);
+    x.lineTo(a + w + 54 * k, b + 12 * k);
     x.stroke();
     x.restore();
+  };
+  east('Jesterday', { x: 51, z: 30 }, 30, '#8a5aa8');
+  east('Ripio', { x: 47, z: -29.8 }, 40, '#d8641e');
+  {
     const K = kart.at;
     for (const q of kart.spots) if (q.x < 150 && !q.out) disc(q, 6, '#3f9a94', '#efe4cd');
     if (K.x < 130) disc(K, 10, '#3f9a94', '#efe4cd');
@@ -4453,7 +4467,7 @@ function step(dt) {
       if (me.p.x < -14 && !G.told.den && toastT <= 0)
         once('den', 'The ground is shaking. Something very big lives at this end.', 6);
     }
-    const w = fort.inside(me.p) ? 1 : relics.inside(me.p) ? 2 : 0;
+    const w = fort.inside(me.p) ? 1 : relics.inside(me.p) ? 2 : jest.ready && jest.inside(me.p) ? 3 : 0;
     inT = w === wasIn ? 0 : inT + dt;
     if (inT > 0.6) {
       inT = 0;

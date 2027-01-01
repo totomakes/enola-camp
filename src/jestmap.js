@@ -193,7 +193,8 @@ export const laneJ = (x, z) => {
     b = (z - GZ) / GS,
     i = Math.floor(a),
     j = Math.floor(b);
-  if (!(i >= 0 && j >= 0 && i <= NX - 2 && j <= NZ - 2)) return x > 44 && x < 330 ? Math.min(wayOutJ(x, z), 9) : 9;
+  if (!(i >= 0 && j >= 0 && i <= NX - 2 && j <= NZ - 2))
+    return x > 44 && x < 330 ? Math.min(wayOutJ(x, z), wayOutJ(x, z, EASTJ), 9) : 9;
   const f = grid(),
     u = a - i,
     v = b - j,

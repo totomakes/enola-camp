@@ -102,8 +102,8 @@ const ropeBridge = L => b => {
     b.beam([-w - 0.1, 0.02, 0], [w + 0.1, 0.02, 0], 0.09, '#6f4a34', { seg: 8 });
     for (const s of [-1, 1]) b.box(w * 2 + 0.3, 0.1, 0.5, '#7e5a40', 0, 0.12, s * (half + 0.1), [s * 0.12, 0, 0]);
   });
-  stormLamp(b, w - 0.15, y(-half + 0.5) + 0.05, -half + 0.45, 0.9, 1.9);
-  stormLamp(b, -w + 0.15, y(half - 0.5) + 0.05, half - 0.45, 0.9, 1.9);
+  stormLamp(b, w + 0.1, 2.01, -half + 0.15, 0.72, 1.9);
+  stormLamp(b, -w - 0.1, 2.01, half - 0.15, 0.72, 1.9);
 };
 // a hump of boards on two bent beams, with a railing of crooked sticks
 const archBridge = (L, tint) => b => {
@@ -164,12 +164,18 @@ const archBridge = (L, tint) => b => {
         b.rail([s * w, y(z0), z0], [s * w, y(q), q], 0.95);
       }
     }
-  stormLamp(b, w - 0.18, y(0) + 0.05, 0, 0.9, 1.9);
+  // a stout post at every corner, and a lamp on two of them
+  for (const s of [-1, 1])
+    for (const e of [-1, 1]) {
+      stake(b, s * (w + 0.14), -1.4, 1.5, e * (half - 0.1), 0.13);
+      b.post(0.15, 1.5, s * (w + 0.14), e * (half - 0.1));
+      if (s === e) stormLamp(b, s * (w + 0.14), 2.09, e * (half - 0.1), 0.72, 1.9);
+    }
   for (const s of [-1, 1]) tuftOf(b, s * (w + 0.5), 0, s * (half - 0.2), 14, 0.6);
 };
 export const JESTYARD = {
   ...Object.fromEntries(
-    ['bench', 'camp-chair', 'couch', 'market-stalls', 'kerb-log', 'kerb-stone', 'kerb-cap']
+    ['bench', 'camp-chair', 'couch', 'market-stalls', 'dock-rope', 'kerb-log', 'kerb-stone', 'kerb-cap']
       .filter(k => FIRSTYARD[k])
       .map(k => [k, FIRSTYARD[k]])
   ),
@@ -211,7 +217,7 @@ export const JESTYARD = {
     wrap(b, 0, 2.5, 0.02, 0.1, 4);
     wrap(b, 0.02, 0.95, -0.03, 0.13, 3);
     made(b, 8, () => b.beam([0, 3.03, 0.72], [0, 2.9, 0.72], 0.012, ROPE));
-    stormLamp(b, 0, 2.32, 0.72, 1.3, 0.25);
+    stormLamp(b, 0, 2.94, 0.72, 1.3, 0.25);
     // a mask nailed to it, and a scrap of a poster
     W(b, () => b.box(0.34, 0.42, 0.03, '#ead4a8', 0, 1.62, 0.12, [0, 0, 0.07]));
     made(b, MT.PAINT, () => {

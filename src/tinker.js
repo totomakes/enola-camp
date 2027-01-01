@@ -48,15 +48,18 @@ export const STOPS = [
   ['The relic field', [12.9, 76.7], Math.PI],
   ['The giant helmet', [347.2, 121.8], 2.75],
   ['The middle of Ripio', [255.9, -73.4], 1.57],
-  ['The junk pit', [321.6, -108.3], 0.39]
+  ['The junk pit', [321.6, -108.3], 0.39],
+  ['Jesterday, by the rope bridge', [131, 70], 0]
 ];
 // no tree grows where the bus stands
-export const KEEP = [0, 4, 5].flatMap(i => {
+const round = i => {
   const [, [x, z], a] = STOPS[i],
     s = Math.sin(a),
     c = Math.cos(a);
   return [-4.5, -1.5, 1.5, 4.5].flatMap(f => [0, 2.2].map(r => [x + s * f + c * r, z + c * f - s * r]));
-});
+};
+export const KEEP = [0, 4, 5].flatMap(round),
+  KEEPJ = [3, 6].flatMap(i => round(i).map(p => [...p, 2]));
 const GATE = { x: 184, z: -47 };
 export function makeTinker(X, rip, junk, finds) {
   const { scene, W, snd, me, kids, say, small } = X,
@@ -535,6 +538,8 @@ export function makeTinker(X, rip, junk, finds) {
     bus = null,
     P = null,
     built = 0;
+  // the land a stop is on may not have been built yet
+  const there = i => (i === 3 || i === 6 ? X.jest().ready : !i || i > 3 ? rip.ready : true);
   const posts = STOPS.map(() => null),
     col = [];
   let col2 = [];
@@ -943,19 +948,14 @@ export function makeTinker(X, rip, junk, finds) {
         return;
       }
       for (let i = 0; i < STOPS.length; i++)
-        if (
-          !posts[i] &&
-          ((i && i < 4) || rip.ready) &&
-          Math.hypot(STOPS[i][1][0] - me.p.x, STOPS[i][1][1] - me.p.z) < 70
-        ) {
-          if (i || rip.ready) {
-            stand(i);
-            return;
-          }
+        if (!posts[i] && there(i) && Math.hypot(STOPS[i][1][0] - me.p.x, STOPS[i][1][1] - me.p.z) < 70) {
+          stand(i);
+          return;
         }
       if (
         !bus &&
-        (rip.ready || (runs() && st().bus > 0 && st().bus < 4)) &&
+        (rip.ready || runs()) &&
+        there(st().bus) &&
         Math.hypot(STOPS[st().bus][1][0] - me.p.x, STOPS[st().bus][1][1] - me.p.z) < 90
       ) {
         makeBus();
@@ -983,7 +983,7 @@ export function makeTinker(X, rip, junk, finds) {
                 V(x + Math.sin(a) * 9, y + 2, z + Math.cos(a) * 9)
               ).then(
                 () => {
-                  if ((i > 3 || !i) && !rip.ready) {
+                  if (!there(i)) {
                     C.sent = 0;
                     park(C.at);
                     return;

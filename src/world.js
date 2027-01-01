@@ -9,7 +9,7 @@ import { S, KIND, Build, ON_WATER, LONG, rng } from './models.js';
 import { fortHeight, fortGround, outside, THINGS, EDGE, scar, FIRE, TOWER, POLES, HEAD, neck } from './fortmap.js';
 import { ripioHeight, ripioGround, wayOut, trail } from './ripiomap.js';
 import { firstHeight, firstGround, firstOut, firstBox, campOut } from './firstmap.js';
-import { jestHeight, jestGround, jestOut, jestBox } from './jestmap.js';
+import { laneJ, jestHeight, jestGround, jestOut, jestBox } from './jestmap.js';
 import { offWay, wayHeight, inWay, layWays, wayLamps, POSTS } from './ways.js';
 import { meadow, treeHeight, treeGround, TREE, track, WIDE } from './treemap.js';
 import { relicHeight, relicGround, beyond, giantAt, path, REST, DEN, POOL } from './relicmap.js';
@@ -969,7 +969,11 @@ export async function makeWorld(scene, D, tick = () => {}) {
   items.push(...fortT);
   items.push(...wayT);
   const inFort = (x, z) =>
-    x > 300 && outside(x, z) < 1.5 && scar(x, z) > 2.6 && Math.hypot(x - FIRE[0], z - FIRE[1]) > 3.4;
+    x > 300 &&
+    outside(x, z) < 1.5 &&
+    laneJ(x, z) > 2.6 &&
+    scar(x, z) > 2.6 &&
+    Math.hypot(x - FIRE[0], z - FIRE[1]) > 3.4;
   const made = {},
     make = key => {
       const flip = key.endsWith('~'),

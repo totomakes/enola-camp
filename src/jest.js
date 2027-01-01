@@ -73,9 +73,8 @@ export function makeJest(X) {
     pool = null,
     hushed = false;
   const st = () => {
-      const s = (X.G().jest ||= {});
-      s.lamps ||= [];
-      return s;
+      const g = X.G();
+      return { lamps: (g.jestLamps ||= []) };
     },
     lamps = LAMPSJ.map(([x, z], i) => ({ i, x, z, p: V(x, 3, z), k: 0 })),
     // what shines here: { p, r, c, k }. Anybody may add to it; the nearest ones are lit
@@ -120,9 +119,48 @@ export function makeJest(X) {
     });
     for (const [i, o] of by['jest-lamp'].entries())
       lamps[i].p.set(o.x + Math.sin(o.a) * 0.72, o.y + 2.62, o.z + Math.cos(o.a) * 0.72);
+    // a dock wherever the old map had one, its foot on the nearest dry bank
+    for (const [x0, z0] of [
+      [197.8, 145.2],
+      [218.3, 161.4],
+      [262, 168]
+    ]) {
+      let best = null,
+        d0 = 1e9;
+      for (let x = x0 - 14; x <= x0 + 14; x += 0.7)
+        for (let z = z0 - 14; z <= z0 + 14; z += 0.7) {
+          const w = wetJ(x, z);
+          if (w < 0.12 || w > 0.2 || jestOut(x, z) > -1) continue;
+          const gx = wetJ(x + 1, z) - wetJ(x - 1, z),
+            gz = wetJ(x, z + 1) - wetJ(x, z - 1),
+            l = Math.hypot(gx, gz);
+          if (l < 0.05) continue;
+          const u = gx / l,
+            v = gz / l,
+            d = Math.hypot(x - x0, z - z0);
+          if (d >= d0 || wetJ(x + u * 4, z + v * 4) < 0.5 || wetJ(x + u * 6.5, z + v * 6.5) < 0.6) continue;
+          if (
+            BRIDGES.some(
+              ([, p, q, o, e]) => Math.hypot(x - (e === 'x' ? (p + q) / 2 : o), z - (e === 'x' ? o : (p + q) / 2)) < 15
+            )
+          )
+            continue;
+          if (Object.values(KEY).some(k => Math.hypot(k.x - x, k.z - z) < 7)) continue;
+          if (JEST.things.some(t => Math.hypot(t[1] - x, t[2] - z) < 4)) continue;
+          [best, d0] = [[x, z, u, v], d];
+        }
+      if (best)
+        (by['dock-rope'] ||= []).push({
+          x: best[0] + best[2] * 3.4,
+          z: best[1] + best[3] * 3.4,
+          a: Math.atan2(best[2], best[3]),
+          s: 1,
+          y: 0
+        });
+    }
     const dark = [];
     for (const k in by)
-      if (!/bridge|lamp/.test(k))
+      if (!/bridge|lamp|dock/.test(k))
         for (const o of by[k])
           dark.push([
             o.x,
@@ -219,16 +257,16 @@ export function makeJest(X) {
         if (full) continue;
         grid.set(i + ',' + j, [x, z]);
         const r = R();
-        if (r < 0.34) continue;
+        if (r < 0.16) continue;
         const a = -Math.atan2(q[1] - p[1], q[0] - p[0]) + (R() - 0.5) * 0.25,
           ex = Math.cos(a) * 0.5,
           ez = -Math.sin(a) * 0.5,
-          log = r < 0.72;
+          log = r < 0.64;
         (kerb[log ? 'kerb-log' : r < 0.93 ? 'kerb-stone' : 'kerb-cap'] ||= []).push({
           x,
           z,
           y: log
-            ? Math.min(W.heightAt(x, z), W.heightAt(x + ex, z + ez), W.heightAt(x - ex, z - ez)) - 0.03
+            ? Math.min(W.heightAt(x, z), W.heightAt(x + ex, z + ez), W.heightAt(x - ex, z - ez)) + 0.045
             : W.heightAt(x, z) + 0.01,
           a,
           s: 0.85 + R() * 0.35
@@ -298,7 +336,7 @@ export function makeJest(X) {
       const big = BIG.test(k) || k === 'moss-tree',
         w = wetJ(x, z);
       if (/lily/.test(k) ? w < 0.5 : /reed/.test(k) ? w < 0.14 || w > 0.55 : w > 0.16) continue;
-      if (laneJ(x, z) < LWJ + (big ? 1.4 : /bush/.test(k) ? 0.9 : 0.5)) continue;
+      if (laneJ(x, z) < LWJ + (big ? 1.4 : /bush/.test(k) ? 1.6 : 0.5)) continue;
       if (!room(x, z, big ? 1.5 : 0.45) || jestOut(x, z) > 2) continue;
       grow(k, x, z, 0.85 + R() * 0.3);
     }
@@ -329,6 +367,20 @@ export function makeJest(X) {
         if (p < 120 && W.collide(V(p, 1.5, q), 1.4)) continue; // the woods along the way reach this far
         grow(PINE[Math.floor(R() * 7)], p, q, 0.85 + R() * 0.5);
       }
+    // here and there some of them stand together inside, where nobody put anything
+    for (let x = 122; x < 284; x += 3.1)
+      for (let z = 22; z < 178; z += 3.1) {
+        const p = x + (R() - 0.5) * 2.4,
+          q = z + (R() - 0.5) * 2.4;
+        if (++n % 90 === 89) await rest();
+        if (jestOut(p, q) > 0 || wetJ(p, q) > 0.1 || laneJ(p, q) < 4.2 || wayOutJ(p, q) < 3) continue;
+        const c = ns(p * 0.075 + 60, q * 0.075);
+        if (R() > cl((c - 0.5) * 5) * 0.5 || !room(p, q, 2.1)) continue;
+        if ((pl.near ||= []).some(t => Math.hypot(t[0] - p, t[1] - q) < 2.6)) continue;
+        pl.near.push([p, q]);
+        grow(R() < 0.3 ? 'oak' : PINE[Math.floor(R() * 6)], p, q, 0.75 + R() * 0.5);
+      }
+    delete pl.near;
     const UNDER = [
       'fern-a',
       'fern-b',
@@ -344,15 +396,15 @@ export function makeJest(X) {
       'flora-fiddle',
       'bush-ochre'
     ];
-    for (let i = 0; i < (small ? 1900 : 5200); i++) {
+    for (let i = 0; i < (small ? 5200 : 17000); i++) {
       const x = 118 + R() * 200,
         z = 8 + R() * 184,
         o = jestOut(x, z);
       if (i % 250 === 249) await rest();
-      if (o > 1.4 || laneJ(x, z) < LWJ + 0.4 || wetJ(x, z) > 0.15) continue;
+      if (o > 1.4 || laneJ(x, z) < LWJ + 0.6 || wetJ(x, z) > 0.15) continue;
       const wood = o > -3.5,
         l = letterJ(x, z) || 'm';
-      if (R() > (wood ? 0.9 : /[gfm]/.test(l) ? 1 : 0.3) || !room(x, z, 0.3)) continue;
+      if (R() > (wood ? 0.9 : /[gfm]/.test(l) ? 1 : 0.5) || !room(x, z, 0.3)) continue;
       const t = R();
       grow(
         wood && t < 0.5
@@ -394,7 +446,7 @@ export function makeJest(X) {
         thin || null,
         thin ? [u => W.leafOut(1, u), u => W.leafOut(-1, u)] : [m.comes || plain],
         pl[k],
-        BIG.test(k) ? 84 : /flora-(grass|clover)/.test(k) ? 38 : 62,
+        BIG.test(k) ? 165 : /flora-(grass|clover)/.test(k) ? 38 : 62,
         !/^flora/.test(k)
       );
       if (BIG.test(k))
@@ -442,8 +494,27 @@ export function makeJest(X) {
     for (const o of away) o.visible = !on;
     hushed = on;
   };
-  const tmp = V();
+  const tmp = V(),
+    rides = {};
   const api = {
+    // the rides and tents that come after the ground, by their name in KEY: what a maker gives back.
+    // They become solid here; whoever adds them steps, draws and powers them
+    rides,
+    add(id, r, solids = [r.solid].flat().filter(Boolean)) {
+      rides[id] = r;
+      for (const c of solids)
+        walls(
+          [
+            c.hx
+              ? { t: 1, x: 0, z: 0, w: c.hx, d: c.hz, y0: c.y0, y1: c.y1 }
+              : { t: 0, x: 0, z: 0, r: c.r, y0: c.y0, y1: c.y1 }
+          ],
+          null,
+          { x: c.x, y: 0, z: c.z, a: c.a || 0, s: 1 }
+        );
+      if (r.root) r.root.visible = group.visible;
+      return r;
+    },
     info,
     group,
     stand,
@@ -451,6 +522,8 @@ export function makeJest(X) {
     lights,
     KEY,
     POWER,
+    way: (x, z) => Math.min(laneJ(x, z), wayOutJ(x, z)),
+    wet: wetJ,
     get ready() {
       return state === 2;
     },
@@ -476,13 +549,35 @@ export function makeJest(X) {
       kit.pace = 0;
     },
     inside: p => p.x > 118 && p.x < 306 && p.z > 6,
+    // for the notebook, and for the workshop
+    book: () => [
+      state || st().lamps.length
+        ? `The lost carnival lies east of camp, past the river. Seven trail lamps show the way: ${st().lamps.length} of 7 burn.`
+        : 'A path leaves camp to the east. The finger post says JESTERDAY. Nobody has come back from there lately.',
+      ...(st().lamps.length > 4
+        ? ['The robot head lies on the far side of the carnival, at the end of the east lane.']
+        : [])
+    ],
+    menu: () => [
+      [
+        st().lamps.length < lamps.length ? 'Light the lamps to Jesterday' : 'Put the lamps to Jesterday out',
+        () => {
+          const L = st().lamps,
+            all = L.length < lamps.length;
+          L.length = 0;
+          if (all) L.push(...lamps.map(l => l.i));
+          X.store();
+          X.hud();
+        }
+      ]
+    ],
     goal: () => `Jesterday: ${st().lamps.length} of ${lamps.length} trail lamps lit`,
     tick(dt, T, go) {
       if (state !== 2) return;
       const s = st();
       for (const l of lamps) {
         const on = s.lamps.includes(l.i);
-        if (!on && go && me.p.distanceToSquared(l.p) < 11) {
+        if (!on && go && Math.hypot(me.p.x - l.p.x, me.p.z - l.p.z) < 5.2 && Math.abs(me.p.y - l.p.y) < 6) {
           s.lamps.push(l.i);
           X.snd.chord(
             [0, 4, 7, 11].map(n => n + l.i),
@@ -624,9 +719,7 @@ export function makeJest(X) {
         name(KEY[k], t, -r * q - 8);
       }
       for (const p of POWER) if (p.id !== 'plaza-fire') disc(KEY[p.id], 6, '#30343c', '#ffb27a');
-      disc({ x: 345, z: 112 }, 13, '#c94a3a', '#efe4cd');
-      name({ x: 345, z: 112 }, 'Robot head', -20);
-      X.marks?.(P, disc, name);
+      X.marks?.(x, P, disc, name);
       go(P);
       x.restore();
       return true;
@@ -637,6 +730,7 @@ export function makeJest(X) {
       const here = state === 2 && near(eye),
         mine = api.mine(eye);
       group.visible = here;
+      for (const id in rides) if (rides[id].root) rides[id].root.visible = here;
       if (pool) pool.visible = here;
       if (mine) wearShadows(eye.x > 303 ? S2 : S);
       const h = mine && eye.x > 200;

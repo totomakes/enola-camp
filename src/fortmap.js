@@ -148,11 +148,11 @@ export const THINGS = [
   ['rock-moss-b', 342.3, 132],
   ['e-rock', 368.6, 113.2],
   ['rock-moss-a', 315.6, 106.8],
-  ['log-fern', 316.6, 116.2, 1.9],
+  ['log-fern', 317.6, 121.4, 1.9],
   ['stump', 324.2, 107.6],
   ['root-stump', 320.6, 106.6],
   ['stump', 320.2, 125.7],
-  ['dead-tree', 315.2, 109.4],
+  ['dead-tree', 315.2, 104.6],
   ['dead-tree', 336.8, 92],
   ['snag-moss', 368.8, 104.7],
   ['root-stump', 361.1, 147.4],
@@ -181,7 +181,7 @@ export const THINGS = [
   ['flowers-pink', 336.8, 133.5],
   ['flowers-pink', 323.9, 121],
   ['flowers-pink', 351.2, 127.4],
-  ['marsh-flowers', 318.5, 114.6]
+  ['marsh-flowers', 319.6, 118.4]
 ];
 // tall trees at the edge of the clearing, close enough to need real leaves
 export const EDGE = ['pine-a', 'pine-b', 'spruce-a', 'pine-a', 'oak', 'pine-c', 'spruce-a', 'birch'];
