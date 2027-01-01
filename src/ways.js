@@ -1,7 +1,7 @@
 // The ways through Enola. Worn, pale earth from where you wake to the van, the tents, the fire, the tower, and out of every side of the camp: if it is pale, you can walk on it. Where the swamp comes up, the way is banked so your feet stay dry.
 import { WAYJ } from './jestmap.js';
 import * as THREE from 'three';
-import { on, board, rope, stormLamp, plate, brush, WOODS } from './kit.js';
+import { on, board, rope, stormLamp, plate, brush, tuftOf, WOODS } from './kit.js';
 import { write } from './letters.js';
 const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
   sm = (a, b, v) => {
@@ -214,38 +214,92 @@ export const inWay = (k, x, z) =>
 // ---- along the edges
 const STONE = ['#cfc4a8', '#bdb094', '#d9cfb4', '#a79b82'];
 export const WAYKIND = {
+  // stones of every size that somebody set along the way: each one worn to its own few faces
   'way-rocks': b => {
-    const R = b.R;
+    const R = b.R,
+      few = b.far || b.constructor.lite;
     b.mt = 3;
-    for (let i = 0; i < 3; i++)
-      b.blob(
-        0.1 + R() * 0.07,
+    [
+      [-0.33, 0.02, 0.15, 1.15, 0.8],
+      [-0.02, -0.03, 0.17, 1.2, 0.72],
+      [0.31, 0.04, 0.145, 1.05, 0.95],
+      [-0.17, 0.13, 0.065, 1.2, 0.8],
+      [0.15, 0.14, 0.055, 1, 0.9],
+      [0.46, -0.08, 0.06, 1.1, 0.8]
+    ].forEach(([x, z, r, wide, high], i) => {
+      if (few && i > 3) return;
+      const cut = Array.from({ length: 9 }, (_, j) => {
+          const y = 1 - (2 * (j + 0.5)) / 9,
+            a = j * 2.4 + R() * 1.2,
+            q = Math.sqrt(1 - y * y);
+          return [Math.cos(a) * q, y, Math.sin(a) * q, 0.68 + R() * 0.3];
+        }),
+        g = new THREE.IcosahedronGeometry(1, few || i > 2 ? 1 : 2),
+        a = g.attributes.position;
+      for (let k = 0; k < a.count; k++) {
+        const p = [a.getX(k), a.getY(k), a.getZ(k)];
+        let m = 0;
+        for (const c of cut) m += Math.exp(((p[0] * c[0] + p[1] * c[1] + p[2] * c[2]) / c[3]) * 11);
+        const l = 11 / Math.log(m);
+        a.setXYZ(k, p[0] * l, p[1] * l, p[2] * l);
+      }
+      b.add(
+        g,
         STONE[Math.floor(R() * 4)],
-        (i - 1) * 0.3 + (R() - 0.5) * 0.08,
-        0.03,
-        (R() - 0.5) * 0.16,
-        [1.1 + R() * 0.4, 0.6 + R() * 0.3, 0.9 + R() * 0.3],
-        { vary: 0.14 }
+        [x + (R() - 0.5) * 0.06, r * high * 0.5, z + (R() - 0.5) * 0.06],
+        [0, R() * 6, 0],
+        [r * wide, r * high, r],
+        0,
+        0,
+        0.2
       );
-    b.mt = 9;
-    b.blob(0.09, '#8a9a45', (R() - 0.5) * 0.5, 0.05, 0.1, [1.4, 0.4, 0.9], { vary: 0.2 });
-  },
-  'way-rocks-log': b => {
-    const R = b.R;
-    b.mt = 2;
-    b.cyl(0.09, 0.11, 1, '#8a6a4c', 0, 0.06, 0, [0, 0, Math.PI / 2 + (R() - 0.5) * 0.06], {
-      seg: b.far ? 6 : 12,
-      vary: 0.16
     });
+    tuftOf(b, 0.14, 0, -0.1, 7, 0.16, ['#8fa23f', '#6f8a35'], { r: 0.05 });
+  },
+  // a length of branch, held by two pointed pegs
+  'way-rocks-log': b => {
+    const R = b.R,
+      k = (R() - 0.5) * 0.05;
+    b.mt = 8;
+    b.tube(
+      [
+        [-0.5, 0.07, 0],
+        [-0.18, 0.075, 0.025 + k],
+        [0.2, 0.06, -0.02],
+        [0.5, 0.07, 0.01]
+      ],
+      0.112,
+      0.092,
+      '#8a6a4c',
+      { per: 2, vary: 0.28 }
+    );
+    b.beam([0.17, 0.1, -0.04], [0.23, 0.24, -0.08], 0.034, '#8a6a4c', { r2: 0.026 });
+    b.mt = 2;
+    b.beam([0.229, 0.238, -0.0796], [0.231, 0.245, -0.081], 0.022, '#d6b98c');
+    // sawn ends, with their rings and the split that drying made
     for (const s of [-1, 1])
-      b.cyl(0.078, 0.078, 0.015, '#d6b98c', s * 0.505, 0.06, 0, [0, 0, Math.PI / 2], {
-        seg: b.far ? 6 : 12,
-        vary: 0.1
+      on(b, [s * 0.5, 0.07, s > 0 ? 0.01 : 0], [0, (s * Math.PI) / 2, 0], () => {
+        const r = s > 0 ? 0.085 : 0.104;
+        b.cyl(r, r, 0.012, '#dcbb88', 0, 0, 0.004, [Math.PI / 2, 0, 0], { vary: 0.1 });
+        b.cyl(r * 0.5, r * 0.5, 0.012, '#b98f5f', 0, 0, 0.007, [Math.PI / 2, 0, 0]);
+        brush(
+          b,
+          [
+            [0, 0],
+            [r * 0.5, r * 0.3],
+            [r * 0.9, r * 0.25]
+          ],
+          0.005,
+          '#4b3222',
+          0.016
+        );
       });
-    for (const s of [-0.34, 0.36])
-      b.cyl(0.025, 0.03, 0.3, '#6f543d', s, 0.08, 0.13, [0.1, 0, 0.06], { seg: 7, vary: 0.1 });
-    b.mt = 9;
-    b.blob(0.1, '#8a9a45', 0.16, 0.14, -0.02, [2, 0.34, 0.8], { vary: 0.2 });
+    for (const s of [-0.34, 0.36]) {
+      b.cyl(0.027, 0.033, 0.3, '#6f543d', s, 0.08, 0.13, [0.1, 0, 0.06], { seg: 7, vary: 0.1 });
+      b.add(new THREE.ConeGeometry(0.029, 0.05, 6), '#d6b98c', [s - 0.011, 0.253, 0.147], [0.1, 0, 0.06]);
+    }
+    b.mt = undefined;
+    tuftOf(b, -0.2, 0, -0.12, 7, 0.17, ['#8fa23f', '#6f8a35'], { r: 0.05 });
   },
   // a crooked stick with a lantern, so the next bend can be seen from this one
   'way-lamp': b => {

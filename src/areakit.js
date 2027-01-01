@@ -1,5 +1,6 @@
 // What every far place needs to be put together while you walk towards it: many copies of one shape, walls that turn with the thing, ground in strips, and shadows of its own. The First Camp is built with it, the same way as Ripio.
 import * as THREE from 'three';
+import { weld, weldNow } from './weld.js';
 import { Build, KIND } from './models.js';
 import { YARD } from './yard.js';
 import { litMat, pack, U } from './world.js';
@@ -136,6 +137,7 @@ export function areaKit({ scene, W, small, pre, shelves, shapes = {}, on, lean }
   // a shape nobody reads again: phones drop their own copy as soon as the graphics chip has it
   const spare = g => {
     if (!small) return;
+    weldNow(g);
     thinner(g);
     for (const n of ['position', 'fx']) {
       const a = g.attributes[n];
@@ -233,7 +235,7 @@ export function areaKit({ scene, W, small, pre, shelves, shapes = {}, on, lean }
     const seed = 4000 + info.kinds++ * 31;
     let A = yield* making(k, seed),
       F = A.n > 2200 ? yield* making(k, seed, 1) : null;
-    if (small && F && F.n < A.n * 0.72 && A.n > 9000) {
+    if (small && F && F.n < A.n * 0.72 && A.n > (o.most ?? 9000)) {
       F.col = A.col;
       F.rl = A.rl;
       A = F;
@@ -245,6 +247,12 @@ export function areaKit({ scene, W, small, pre, shelves, shapes = {}, on, lean }
     W.key2[key] = A.g;
     A.g.userData.top = W.tops(A.g);
     yield;
+    if (small)
+      for (const g of [A.g, two && F.g])
+        if (g) {
+          g.computeBoundingSphere();
+          info.saved = (info.saved || 0) + (yield* weld(g, true));
+        }
     crowd(A.g, two ? F.g : null, two ? [lodN, lodF] : [plain], list, o.to);
     for (const q of list) {
       if (A.col.length || A.rl) q.cols = walls(A.col, A.rl, q);

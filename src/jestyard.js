@@ -1,10 +1,12 @@
 // What only Jesterday has: its bridges, its lamps, and what the carnival people left behind. Every shape is built by hand from planks, cloth, rope and tin, like the rest of the world.
 import { MT } from './look.js';
-import { TAU, on, rope, wrap, made, pick, rr, tuftOf, stormLamp, cloth, ROPE } from './kit.js';
+import { TAU, on, rope, made, pick, rr, tuftOf, ROPE } from './kit.js';
 import { FIRSTYARD } from './firstyard.js';
 import { BRIDGES } from './jestmap.js';
-import { TENTS } from './jesttents.js';
+import { TENTS, wound, lampOf, sheet as cloth } from './jesttents.js';
 import { BITS } from './jestbits.js';
+import { CARTS } from './jestcarts.js';
+import { ODDS } from './jestodds.js';
 const W = (b, f) => made(b, MT.WOOD, f),
   B = (b, f) => made(b, MT.BARK, f),
   M = (b, f) => made(b, MT.METAL, f);
@@ -18,7 +20,7 @@ const stake = (b, x, y0, y1, z, r = 0.12) => {
       seg: 11
     })
   );
-  wrap(b, x, y1 - 0.24, z, r * 1.06, 3);
+  wound(b, x, y1 - 0.24, z, r * 1.06, 3);
   W(b, () => b.cyl(r * 0.84, r * 0.84, 0.02, '#c39a68', x, y1 + 0.006, z, [0, 0, 0], { seg: 11 }));
 };
 // little flags along a rope: p and q its ends
@@ -38,8 +40,8 @@ const pennants = (b, p, q, sag, n) => {
         y - 0.02 - t * 0.3,
         z + dz * (s - 0.5) * 0.7 * (1 - t) + Math.sin(t * 2) * 0.03
       ],
-      3,
-      4,
+      b.far ? 1 : 2,
+      b.far ? 1 : 3,
       c,
       { th: 0.008, sway: 0.09 }
     );
@@ -104,8 +106,8 @@ const ropeBridge = L => b => {
     b.beam([-w - 0.1, 0.02, 0], [w + 0.1, 0.02, 0], 0.09, '#6f4a34', { seg: 8 });
     for (const s of [-1, 1]) b.box(w * 2 + 0.3, 0.1, 0.5, '#7e5a40', 0, 0.12, s * (half + 0.1), [s * 0.12, 0, 0]);
   });
-  stormLamp(b, w + 0.1, 2.01, -half + 0.15, 0.72, 1.9);
-  stormLamp(b, -w - 0.1, 2.01, half - 0.15, 0.72, 1.9);
+  lampOf(b, w + 0.1, 2.01, -half + 0.15, 0.72, 1.9);
+  lampOf(b, -w - 0.1, 2.01, half - 0.15, 0.72, 1.9);
 };
 // a hump of boards on two bent beams, with a railing of crooked sticks
 const archBridge = (L, tint) => b => {
@@ -171,13 +173,20 @@ const archBridge = (L, tint) => b => {
     for (const e of [-1, 1]) {
       stake(b, s * (w + 0.14), -1.4, 1.5, e * (half - 0.1), 0.13);
       b.post(0.15, 1.5, s * (w + 0.14), e * (half - 0.1));
-      if (s === e) stormLamp(b, s * (w + 0.14), 2.09, e * (half - 0.1), 0.72, 1.9);
+      if (s === e) lampOf(b, s * (w + 0.14), 2.09, e * (half - 0.1), 0.72, 1.9);
     }
   for (const s of [-1, 1]) tuftOf(b, s * (w + 0.5), 0, s * (half - 0.2), 14, 0.6);
 };
+// which of these a phone always sees in their lighter make
+export const LEAN = new Set([
+  ...Object.keys({ ...TENTS, ...BITS, ...CARTS, ...ODDS }),
+  ...BRIDGES.map((_, i) => 'jest-bridge-' + i)
+]);
 export const JESTYARD = {
   ...TENTS,
   ...BITS,
+  ...CARTS,
+  ...ODDS,
   ...Object.fromEntries(
     ['bench', 'camp-chair', 'couch', 'market-stalls', 'dock-rope', 'kerb-log', 'kerb-stone', 'kerb-cap']
       .filter(k => FIRSTYARD[k])
@@ -218,10 +227,10 @@ export const JESTYARD = {
       );
       b.beam([0, 2.3, 0.05], [0.02, 3.02, 0.42], 0.032, '#8a5c40', { seg: 7 });
     });
-    wrap(b, 0, 2.5, 0.02, 0.1, 4);
-    wrap(b, 0.02, 0.95, -0.03, 0.13, 3);
+    wound(b, 0, 2.5, 0.02, 0.1, 4);
+    wound(b, 0.02, 0.95, -0.03, 0.13, 3);
     made(b, 8, () => b.beam([0, 3.03, 0.72], [0, 2.9, 0.72], 0.012, ROPE));
-    stormLamp(b, 0, 2.94, 0.72, 1.3, 0.25);
+    lampOf(b, 0, 2.94, 0.72, 1.3, 0.25);
     // a mask nailed to it, and a scrap of a poster
     W(b, () => b.box(0.34, 0.42, 0.03, '#ead4a8', 0, 1.62, 0.12, [0, 0, 0.07]));
     made(b, MT.PAINT, () => {

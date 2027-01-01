@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { MT, Ring, Tin, Turned } from './look.js';
 import {
+  brush,
   TAU,
   V,
   WOODS,
@@ -349,11 +350,38 @@ const pole = b => {
       0.25,
       0.19,
       '#8a6a49',
-      { per: 5 }
+      { per: 5, vary: 0.16 }
     );
     b.cyl(0.13, 0.19, 0.1, '#6f5339', 0, POLE_H + 0.04, 0);
   });
   b.post(0.32, POLE_H);
+  // drying split it lengthwise, and the foot was dipped in tar
+  made(b, MT.BARK, () => b.cyl(0.262, 0.275, 0.9, '#3a2d26', 0, 0.28, 0, [0, 0, 0], { seg: 14, vary: 0.2 }));
+  ink(b, 0, () => {
+    for (const [a, y, l] of b.far
+      ? []
+      : [
+          [2.2, 3.1, 1.7],
+          [3.6, 3.7, 1.9],
+          [-0.9, 2.95, 1.5]
+        ])
+      on(b, [0, y, 0], a, () =>
+        on(b, [0, 0, 0], [-0.0061, 0, 0], () =>
+          brush(
+            b,
+            [
+              [0, 0],
+              [0.025, l * 0.3],
+              [-0.01, l * 0.65],
+              [0.015, l]
+            ],
+            0.012,
+            '#2f211a',
+            0.25 - (y + 0.6) * 0.0061 + 0.004
+          )
+        )
+      );
+  });
   board(b, [-1.25, POLE_H - 0.7, 0.2], [1.25, POLE_H - 0.62, 0.2], 0.22, 0.17, '#7c5d40');
   for (const s of [-1, 1]) board(b, [s * 0.8, POLE_H - 0.68, 0.2], [0, POLE_H - 1.5, 0.2], 0.1, 0.08, '#6b4f36');
   for (const s of [-1, 1]) {
@@ -409,16 +437,27 @@ const pole = b => {
   );
   wrap(b, 0, 2.7, 0, 0.25, 4);
   wrap(b, 0, 7.4, 0, 0.22, 3);
-  made(b, MT.CLOTH, () =>
-    cloth(
-      b,
-      (u, v) => [0.22 + u * 0.16 + v * 0.1, 7.25 - v * 0.85 + Math.sin(u * 5) * 0.03, 0.1 + Math.sin(v * 5 + u) * 0.07],
-      5,
-      8,
-      '#c65a44',
-      { sway: 0.5, th: 0.008 }
-    )
-  );
+  // a red rag tied round it, its two tails in the wind
+  made(b, MT.CLOTH, () => {
+    b.add(new Tin(0.232, 0.24, 0.13, 14, 1, true), '#c9402f', [0, 6.72, 0], [0.06, 0, 0.05]);
+    b.blob(0.075, '#b23325', 0.24, 6.72, 0.04, [0.8, 1, 1.2], { rough: 0.8, d: 1 });
+    for (const [k, l] of [
+      [0, 0.75],
+      [1, 0.52]
+    ])
+      cloth(
+        b,
+        (u, v) => [
+          0.26 + v * (0.3 - k * 0.14) + (u - 0.5) * 0.05,
+          6.72 - v * l + (v > 0.9 ? (u > 0.3 && u < 0.7 ? 0.09 : 0) : 0),
+          0.05 + (u - 0.5) * (0.06 + 0.12 * v) - k * v * 0.2 + Math.sin(v * 7 + k) * 0.05
+        ],
+        3,
+        9,
+        k ? '#b23325' : '#d24a35',
+        { sway: 0.5, th: 0.006, as: 1 }
+      );
+  });
   tuftOf(b, 0.1, 0, 0.2, 20, 0.75, undefined, { r: 0.35 });
   moss(b, 0, 0.1, 0, 0.45, 0.42, 0);
 };
