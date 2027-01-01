@@ -30,7 +30,15 @@ export const RIDENAMES = {
   stove: 'the kettle stove',
   'big-top': 'the big top'
 };
-const LEADS = 3,
+// who you can talk to, and what the button says
+const FOLK = {
+    hooded: 'Talk to the Hooded Kid',
+    nan: 'Talk to Not-A-Number',
+    jada: 'Talk to jada1437',
+    cleric1: 'Talk to the tall cleric',
+    cleric2: 'Talk to the small cleric'
+  },
+  LEADS = 3,
   ROUND = 30,
   ENOUGH = 8;
 
@@ -335,6 +343,24 @@ export function makeJestPlay(X, { POWER, things, out }) {
         if (!t || is(p.id)) continue;
         put(t.spot, 2.4, 0, () => poke(p.id), WAKING[p.id].ask);
       }
+      for (const id in FOLK)
+        if (things[id])
+          put(
+            things[id].spot,
+            1.9,
+            (st().met || []).includes(id) ? 1 : 0,
+            () => {
+              const s = st();
+              s.met ||= [];
+              if (!s.met.includes(id)) {
+                s.met.push(id);
+                X.store();
+              }
+              snd.chord([5, 9], 0.05, 0.06);
+              say(things[id].say(), 6);
+            },
+            FOLK[id]
+          );
       const ok = id => things[id] && woken(id);
       if (ok('carousel')) {
         const c = things.carousel;

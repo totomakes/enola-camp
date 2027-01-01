@@ -11,6 +11,12 @@ import { makeTreasury } from './treasury.js';
 import { makeTicketBooth, makeMarket, makeJarStall } from './jeststalls.js';
 import { makeStage } from './jeststage.js';
 import { makeStack } from './jeststack.js';
+import { makeTinkerTent } from './tinkertent.js';
+import { makeTeaTent, makeStove } from './teatent.js';
+import { makeCavern } from './clowncave.js';
+import { makeListening } from './listening.js';
+import { makePlazaFire, makeBarrel } from './jestfires.js';
+import { makeHooded, makeNaN, makeJada, makeCleric1, makeCleric2 } from './jestpeople.js';
 
 // what stands where: [name, maker, a place of its own where the map has none]
 const ALL = [
@@ -29,7 +35,21 @@ const ALL = [
   ['market', makeMarket, { x: 208.03, z: 135.56, a: 0 }],
   ['jars', makeJarStall, { x: 193.58, z: 138.26, a: Math.PI / 2 }],
   ['stage', makeStage, { x: 161.81, z: 22.2, a: 0 }],
-  ['stack', makeStack, { x: 229.43, z: 25.07, a: 0 }]
+  ['stack', makeStack, { x: 229.43, z: 25.07, a: 0 }],
+  ['plaza-fire', makePlazaFire],
+  ['barrel-a', makeBarrel],
+  ['barrel-b', (X, p) => makeBarrel(X, { ...p, kind: 1 })],
+  ['stove', makeStove],
+  ['tinker', makeTinkerTent],
+  ['tea', makeTeaTent],
+  ['cavern', makeCavern],
+  ['listen', makeListening],
+  // who lives here. Three of them stand in a tent, where the tent says
+  ['hooded', makeHooded, t => t.tinker.place],
+  ['cleric1', makeCleric1, t => t.tea.places[0]],
+  ['cleric2', makeCleric2, t => t.tea.places[1]],
+  ['jada', makeJada, t => ({ x: t.listen.spot.x + 1.3, z: t.listen.spot.z + 0.9, a: -2.2 })],
+  ['nan', makeNaN, { x: 143.6, z: 35.4, a: 0.5 }]
 ];
 
 // a flat deck you can stand on: { x, y, z, hx, hz, a }
@@ -49,7 +69,7 @@ export async function placeRides(X, jest, rest) {
     things = {},
     ms = {};
   for (const [id, make, at] of ALL) {
-    const p = at || KEY[id],
+    const p = (typeof at === 'function' ? at(things) : at) || KEY[id],
       t0 = performance.now(),
       r = make({ ...X, scene: jest.group }, { x: p.x, z: p.z, a: p.a || 0, y: W.heightAt(p.x, p.z) });
     jest.add(id, r, [r.solids || r.solid].flat().filter(Boolean));
