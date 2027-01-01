@@ -8,6 +8,7 @@ import { LOOK, SHADE, MT, CARD, TILE, small as weak, bakeShadows } from './look.
 import { S, KIND, Build, ON_WATER, LONG, rng } from './models.js';
 import { fortHeight, fortGround, outside, THINGS, EDGE, scar, FIRE, TOWER, POLES, HEAD, neck } from './fortmap.js';
 import { ripioHeight, ripioGround, wayOut, trail } from './ripiomap.js';
+import { offWay, wayHeight, inWay, layWays, wayLamps, POSTS } from './ways.js';
 import { meadow, treeHeight, treeGround, TREE, track, WIDE } from './treemap.js';
 import { relicHeight, relicGround, beyond, giantAt, path, REST, DEN, POOL } from './relicmap.js';
 export const NL = 17,
@@ -541,7 +542,11 @@ export async function makeWorld(scene, D, tick = () => {}) {
   const cellH = (c, r) => H[cell(c, r)] ?? 0.55 + hash(c, r) * 0.35;
   const pads = []; // level ground under everything that was built
   const heightAt = (x, z) => {
-    let h = ripioHeight(x, z, treeHeight(x, z, relicHeight(x, z, fortHeight(x, z, rawHeight(x, z), ns), ns), ns), ns),
+    let h = wayHeight(
+        x,
+        z,
+        ripioHeight(x, z, treeHeight(x, z, relicHeight(x, z, fortHeight(x, z, rawHeight(x, z), ns), ns), ns), ns)
+      ),
       t = 0,
       sum = 0;
     for (const p of pads) {
@@ -879,9 +884,24 @@ export async function makeWorld(scene, D, tick = () => {}) {
         });
       }
   }
+  // the ways through the camp: what grew on them goes, and stones and lanterns line them
+  for (const l of [items, woods, fortT, relicT])
+    for (let i = l.length; i--;) if (inWay(l[i].k, l[i].x, l[i].z)) l.splice(i, 1);
+  const wayT = [],
+    ways = layWays({
+      ns,
+      small: weak,
+      blocked: (x, z) => way.near(x, z, 1.2) || items.some(o => LONG.test(o.k) && Math.hypot(o.x - x, o.z - z) < 1.6)
+    });
+  for (const o of [
+    ...POSTS,
+    ...ways.spots,
+    ...wayLamps((x, z) => way.near(x, z, 1.3) || items.some(o => Math.hypot(o.x - x, o.z - z) < 1.7))
+  ])
+    wayT.push({ ...o, y: heightAt(o.x, o.z), f: 0, fort: 1 });
   fortT.push(...relicT);
   for (const o of woods) o.far = 1;
-  for (const o of items.concat(woods, fortT)) {
+  for (const o of items.concat(woods, fortT, wayT)) {
     const k = o.k + (o.far ? '^' : o.f ? '~' : '');
     (by[k] = by[k] || []).push(o);
   }
@@ -913,6 +933,7 @@ export async function makeWorld(scene, D, tick = () => {}) {
     }
   };
   items.push(...fortT);
+  items.push(...wayT);
   const inFort = (x, z) =>
     x > 55 && outside(x, z) < 1.5 && scar(x, z) > 2.6 && Math.hypot(x - FIRE[0], z - FIRE[1]) > 3.4;
   const made = {},
@@ -1003,6 +1024,7 @@ export async function makeWorld(scene, D, tick = () => {}) {
   const grown = [],
     grow = (k, x, y, z, s, a = R() * 6.28) => {
       if (y < 1.5 && x < 54 && z < 54 && way.near(x, z, 1.15)) return;
+      if (y < 1.5 && offWay(x, z) < 0.3) return;
       if (x > 80 && neck(x, z) < (/grass|clover/.test(k) ? 2.9 : 3.9)) return;
       const o = { k, x, y, z, a, s, f: 0, deck: 1 };
       grown.push(o);
@@ -1920,6 +1942,31 @@ export async function makeWorld(scene, D, tick = () => {}) {
   g.computeVertexNormals();
   const gm = new THREE.Mesh(g, grd);
   scene.add(gm);
+  {
+    // the ways lie on the ground as it is drawn, with the shadows that fall on it
+    const on = f => (x, z) => {
+      const a = cl((x - MID + span / 2) / st, 0, seg - 0.001),
+        b = cl((z + span / 2) / st, 0, seg - 0.001),
+        i = Math.floor(a),
+        j = Math.floor(b),
+        u = a - i,
+        v = b - j,
+        k = j * (seg + 1) + i,
+        A = f(k),
+        B = f(k + seg + 1),
+        C = f(k + seg + 2),
+        D = f(k + 1);
+      return u + v < 1 ? A + (D - A) * u + (B - A) * v : C + (B - C) * (1 - u) + (D - C) * (1 - v);
+    };
+    for (const m of ways.surface(
+      on(k => p.getY(k)),
+      on(k => Math.max(0.4, sh[k])),
+      grd
+    ))
+      scene.add(m);
+    // and the ground itself ducks a little under them, so it never pokes through
+    for (let i = 0; i < p.count; i++) if (offWay(p.getX(i), p.getZ(i)) < -0.2) p.setY(i, p.getY(i) - 0.07);
+  }
   // a plainer ground for slower computers: the same points, every second one
   const fine = g.index,
     few = new Uint32Array(((seg * seg) / 4) * 6);

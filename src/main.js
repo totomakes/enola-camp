@@ -35,6 +35,7 @@ import { makeCrossing, makeScales, RIVER, SCALES } from './courses.js';
 import { makeTreehouse } from './treehouse.js';
 import { makeRipio } from './ripio.js';
 import { makeRipQuest, LORE as RIPLORE } from './ripquest.js';
+import { CAMPWAYS } from './ways.js';
 import { along, ripioBounds, wayOut, RIP } from './ripiomap.js';
 import { TREE, meadow } from './treemap.js';
 import { hold, edge } from './edges.js';
@@ -5609,6 +5610,7 @@ if (new URLSearchParams(location.search).has('debug'))
     rip,
     rq,
     wayOut,
+    ways: CAMPWAYS,
     ripioBounds,
     land: (x, z) => !fence(x, z, 18.6 * S, false) || !bounds(x, z),
     tower: vanish,
