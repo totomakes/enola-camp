@@ -1,6 +1,7 @@
 // Jesterday, the lost carnival. The ground, the river and its bridges, the footpaths, the woods and everything that stands about, put together a piece at a time while you walk towards it, like Ripio and the First Camp.
 // The rides and the tents people live in come from files of their own: they hang on to furnish().
 import { offTree } from './waymap.js';
+import { makeGlow, POLE } from './jestglow.js';
 import * as THREE from 'three';
 import { rng } from './models.js';
 import { areaKit, cutSheet } from './areakit.js';
@@ -103,7 +104,7 @@ export function makeJest(X) {
   const { scene, W, renderer, small, me } = X,
     group = new THREE.Group(),
     near = e => e.x > 70 && e.z > -40 && e.x < 430,
-    kit = areaKit({ scene, W, small, pre: 'je-', shelves: W.shelves4, shapes: JESTYARD, on: near }),
+    kit = areaKit({ scene, W, small, pre: 'je-', shelves: W.shelves4, shapes: { ...JESTYARD, ...POLE }, on: near }),
     { meshes, cast, stand, info, step, rest, walls, spare, crowd, heights, shape, things, plain } = kit;
   group.name = 'jesterday';
   group.visible = false;
@@ -121,7 +122,8 @@ export function makeJest(X) {
     lamps = LAMPSJ.map(([x, z], i) => ({ i, x, z, p: V(x, 3, z), k: 0 })),
     // what shines here: { p, r, c, k }. Anybody may add to it; the nearest ones are lit
     lights = [];
-  const WARM = new THREE.Color(1, 0.56, 0.22);
+  const WARM = new THREE.Color(1, 0.56, 0.22),
+    glow = makeGlow(X);
   async function build() {
     const t0 = performance.now(),
       R = rng(1977),
@@ -381,6 +383,8 @@ export function makeJest(X) {
       });
       await step(0.24 + (0.36 * (i + 1)) / ks.length);
     }
+    // lanterns over every path: they stand before the plants do
+    await glow.build({ group, things, heights, rest, lights });
     await X.furnish?.({ group, stand, step, shape, walls, cast, things, heights, spare, rest, lights, pool });
     await step(0.62);
     // ---- plants
@@ -602,6 +606,11 @@ export function makeJest(X) {
     }
     W.addCol(cols);
     info.trees = cols.length;
+    glow.trees(
+      Object.keys(pl)
+        .filter(k => BIG.test(k))
+        .flatMap(k => pl[k].map(o => [o.x, o.z, /pine|spruce/.test(k)]))
+    );
     await X.rides?.(api, rest, () => !kit.pace);
     // ---- shadows of its own, and a second, smaller set for the crew fort behind it
     S = shadowSet(96, V(206, 0, 98), small ? 1408 : 2560, small ? 640 : 1024);
@@ -664,6 +673,7 @@ export function makeJest(X) {
       return r;
     },
     info,
+    glow,
     group,
     stand,
     lamps,

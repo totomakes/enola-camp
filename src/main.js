@@ -769,7 +769,7 @@ let sparkT = 0;
 scene.add(body);
 
 // ---- every point of light: wild ones, your swarm, ones in flight, far embers, drifting motes
-const MAX = 900,
+const MAX = 1700,
   PG = new THREE.BufferGeometry(),
   pp = new Float32Array(MAX * 3),
   pc = new Float32Array(MAX * 4),
@@ -1289,10 +1289,16 @@ const jest = makeJest({
     Build.lite = was;
     climbs.push(makeClimb(climbX, { ...things['big-top'].course, on: () => jest.ready }));
     fair = makeJestPlay(
-      { ...climbX, pop: p => wilds.burst(p), card: (L, n, m, k) => showLore(L, n, m, k) },
+      {
+        ...climbX,
+        woke: id => jest.glow.wake(id),
+        pop: p => wilds.burst(p),
+        card: (L, n, m, k) => showLore(L, n, m, k)
+      },
       { POWER: POWER.filter(p => things[p.id]), things, out: fairOut }
     );
     fair.restore();
+    jest.glow.set(fair.state.on, fair.state.air);
   },
   marks: headOn,
   keeps: () => KEEPJ,
@@ -4290,6 +4296,10 @@ const light = (i, p, r, c, k) => {
 const SNOW = ['#8fa9b8', '#a9bfca', '#dbe9f2']
     .map(c => new THREE.Color(c))
     .concat(new THREE.Color().setRGB(1.9, 2.3, 2.9)),
+  GOLD = ['#e0a87c', '#d8a48c', '#ffc078', '#f0a070'].map(c => new THREE.Color(c)),
+  FAIR = ['#55304c', '#b0707a', '#d0a080']
+    .map(c => new THREE.Color(c))
+    .concat(new THREE.Color().setRGB(0.5, 0.17, 0.13), new THREE.Color().setRGB(0.05, 0.022, 0.1)),
   TEAL = ['#0d2b31', '#2c5660', '#5d757c']
     .map(c => new THREE.Color(c))
     .concat(new THREE.Color().setRGB(0.03, 0.12, 0.125), new THREE.Color().setRGB(0.008, 0.04, 0.05)),
@@ -4684,7 +4694,10 @@ function step(dt) {
   extras.tick(dt, T, go);
   first.tick(dt);
   jest.tick(dt, T, go);
-  if (fair && jest.ready && near3(JMID, 170)) fair.tick(dt, T, go);
+  if (fair && jest.ready && near3(JMID, 170)) {
+    fair.tick(dt, T, go);
+    jest.glow.step(dt, T, fair.state, cam.position);
+  }
   camp1.tick(dt, T, go);
   chat.tick(dt, T, go);
   ripSign.tick(dt, T, cam.position);
@@ -5210,9 +5223,26 @@ function step(dt) {
       U.moonC.value.lerp(TEAL[2], q * 0.85);
       U.dusk.value.lerp(TEAL[3], q * damp(2.5, dt));
       U.zen.value.lerp(TEAL[4], q * damp(2.5, dt));
+      // the more of the carnival is awake, the warmer its evening: teal gives way to plum and gold
+      const w = q * jest.glow.mood;
+      if (w > 0.001) {
+        U.fogC.value.lerp(FAIR[0], w * 0.85);
+        U.sky.value.lerp(FAIR[1], w * 0.8);
+        U.moonC.value.lerp(FAIR[2], w * 0.6);
+        U.dusk.value.lerp(FAIR[3], w * damp(2.5, dt));
+        U.zen.value.lerp(FAIR[4], w * damp(2.5, dt));
+      }
     }
   }
   const thick = dk > 0.02 ? 1 : mods.sky(dt, renderer);
+  if (U.day.value > 0.01) {
+    // by day the waking carnival stands in late gold light
+    const w = THREE.MathUtils.smoothstep(cam.position.x, 160, 196) * jest.glow.mood * U.day.value;
+    U.fogC.value.lerp(GOLD[0], w * 0.4);
+    U.sky.value.lerp(GOLD[1], w * 0.4);
+    U.moonC.value.lerp(GOLD[2], w * 0.5);
+    U.dusk.value.lerp(GOLD[3], w * damp(5, dt) * 0.5);
+  }
   if (camp1.snow > 0) {
     // somebody shook the globe: the whole world goes white
     const q = camp1.snow * (1 - look46) * 0.75;
@@ -5420,6 +5450,7 @@ function step(dt) {
   camp1.draw(dot, T, cam.position);
   if (fair && jest.ready && near3(JMID, 170)) fair.draw(dot, T, cam.position);
   jest.draw(dot, T, cam.position);
+  if (fair && jest.ready && near3(JMID, 170)) jest.glow.draw(dot, T);
   if (stall.is('goggles'))
     for (const b of junk.bits)
       if (b.t <= 0) {

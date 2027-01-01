@@ -76,6 +76,7 @@ export function makeJestPlay(X, { POWER, things, out }) {
     const s = st();
     s.on.push(id);
     X.store();
+    X.woke?.(id);
     X.jolt(0.3);
     snd.chord([0, 4, 7, 11], 0.07, 0.12);
     say(WAKING[id].done, 4.5);
