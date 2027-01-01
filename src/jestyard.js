@@ -3,6 +3,8 @@ import { MT } from './look.js';
 import { TAU, on, rope, wrap, made, pick, rr, tuftOf, stormLamp, cloth, ROPE } from './kit.js';
 import { FIRSTYARD } from './firstyard.js';
 import { BRIDGES } from './jestmap.js';
+import { TENTS } from './jesttents.js';
+import { BITS } from './jestbits.js';
 const W = (b, f) => made(b, MT.WOOD, f),
   B = (b, f) => made(b, MT.BARK, f),
   M = (b, f) => made(b, MT.METAL, f);
@@ -174,6 +176,8 @@ const archBridge = (L, tint) => b => {
   for (const s of [-1, 1]) tuftOf(b, s * (w + 0.5), 0, s * (half - 0.2), 14, 0.6);
 };
 export const JESTYARD = {
+  ...TENTS,
+  ...BITS,
   ...Object.fromEntries(
     ['bench', 'camp-chair', 'couch', 'market-stalls', 'dock-rope', 'kerb-log', 'kerb-stone', 'kerb-cap']
       .filter(k => FIRSTYARD[k])

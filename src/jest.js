@@ -6,6 +6,7 @@ import { areaKit, cutSheet } from './areakit.js';
 import { letGo, U } from './world.js';
 import { shadowSet, wearShadows } from './look.js';
 import { JESTYARD } from './jestyard.js';
+import { DROPPED } from './jestbits.js';
 import { fortGround, outside } from './fortmap.js';
 import {
   JEST,
@@ -57,6 +58,19 @@ const SAME = {
 };
 const BIG = /pine|spruce|oak|birch|dead|snag/;
 
+// how much floor somebody has: half as wide, half as deep, and how far its middle lies to the front
+const ROOMY = {
+  'jest-yellow-tent': [2.95, 2.95],
+  'jest-striped-tent': [2.7, 2.7],
+  'jest-fallen-tent': [2.4, 2.3],
+  'jest-skull-tent': [1.5, 1.9],
+  'jest-pavilion': [2.2, 2.2],
+  'jest-stump-deck': [1.3, 1.3],
+  'jest-kat-shack': [2.1, 1.9, 0.2],
+  'jest-patch-hut': [1.8, 1.9, 0.3],
+  'jest-bed-sand': [1.15, 1, -0.1],
+  'jest-bed-teal': [1.15, 1, -0.1]
+};
 export function makeJest(X) {
   const { scene, W, renderer, small, me } = X,
     group = new THREE.Group(),
@@ -158,9 +172,54 @@ export function makeJest(X) {
           y: 0
         });
     }
+    // pennants over the open ground, and what people dropped when the music stopped
+    {
+      const Q = rng(77),
+        busy = (x, z, r) =>
+          JEST.things.some(
+            t =>
+              Math.hypot(t[1] - x, t[2] - z) <
+              r + (ROOMY[t[0]] ? 3.2 : /stalls|stage|contain|car|van|truck/.test(t[0]) ? 4 : 1.2)
+          ) ||
+          Object.entries(KEY).some(
+            ([k, o]) =>
+              Math.hypot(o.x - x, o.z - z) <
+              r + ({ 'big-top': 10.4, wheel: 9, carousel: 6.4, cavern: 5.6, tea: 3.6, tinker: 3.6 }[k] || 2.6)
+          ) ||
+          wetJ(x, z) > 0.02 ||
+          jestOut(x, z) > -2.5 ||
+          lamps.some(o => Math.hypot(o.x - x, o.z - z) < r + 1),
+        lines = (by['jest-line'] = []),
+        bits = small ? 46 : 90;
+      for (let i = 0; i < 2600 && lines.length < 11; i++) {
+        const x = 150 + Q() * 122,
+          z = 30 + Q() * 124,
+          a = Q() * Math.PI,
+          dx = Math.cos(a) * 4.5,
+          dz = -Math.sin(a) * 4.5;
+        if (lines.some(o => Math.hypot(o.x - x, o.z - z) < 15)) continue;
+        if (laneJ(x, z) > 4.5 || Math.min(laneJ(x + dx, z + dz), laneJ(x - dx, z - dz)) < LWJ + 0.7) continue;
+        if (busy(x + dx, z + dz, 0.5) || busy(x - dx, z - dz, 0.5) || busy(x, z, 0.3)) continue;
+        if (Math.abs(W.heightAt(x + dx, z + dz) - W.heightAt(x - dx, z - dz)) > 0.25) continue;
+        lines.push({ x, z, a, s: 1, y: Math.min(W.heightAt(x + dx, z + dz), W.heightAt(x - dx, z - dz)) });
+      }
+      for (let i = 0, n = 0; i < 2200 && n < bits; i++) {
+        const x = 148 + Q() * 126,
+          z = 26 + Q() * 130,
+          l = laneJ(x, z);
+        if (l < LWJ * 0.5 || l > 9 || (l > LWJ - 0.5 && l < LWJ + 0.6) || busy(x, z, 0.3)) continue;
+        (by[DROPPED[n++ % DROPPED.length]] ||= []).push({
+          x,
+          z,
+          a: Q() * TAU,
+          s: 1,
+          y: W.heightAt(x, z) + (l < LWJ ? 0.06 : 0.015)
+        });
+      }
+    }
     const dark = [];
     for (const k in by)
-      if (!/bridge|lamp|dock/.test(k))
+      if (!/bridge|lamp|dock|line|bit/.test(k))
         for (const o of by[k])
           dark.push([
             o.x,
@@ -200,6 +259,11 @@ export function makeJest(X) {
           w2 = (ns(x * 0.8 + 9, z * 0.8 + 4) - 0.5) * 3.4;
         t1.copy(pal[g1(x + w, z + w2)] || pal.d)
           .lerp(t2.copy(pal[g1(x + w + 1.3, z + w2 + 1.3)] || pal.d), 0.5)
+          // moss creeps over the trodden earth where nobody walks any more
+          .lerp(
+            pal.g,
+            cl((ns(x * 0.13 + 30, z * 0.13) - 0.4) * 2.6) * cl((laneJ(x, z) - LWJ) * 0.7) * cl(-jestOut(x, z)) * 0.72
+          )
           .multiplyScalar(Math.max(0.4, sh) * (0.88 + 0.24 * ns(x * 1.7, z * 1.7)));
       }
     });
@@ -278,7 +342,7 @@ export function makeJest(X) {
     // ---- everything people built and dragged here
     const ks = Object.keys(by);
     for (const [i, k] of ks.entries()) {
-      things(k, by[k], { to: /stage|tent|pavilion|bridge|swing/.test(k) ? 110 : 80 });
+      things(k, by[k], { to: /stage|tent|pavilion|bridge|swing|line/.test(k) ? 110 : /bit/.test(k) ? 34 : 80 });
       await step(0.24 + (0.36 * (i + 1)) / ks.length);
     }
     await X.furnish?.({ group, stand, step, shape, walls, cast, things, heights, spare, rest, lights, pool });
@@ -318,7 +382,21 @@ export function makeJest(X) {
             )
         ) &&
         (X.keeps?.() || []).every(q => Math.hypot(q[0] - x, q[1] - z) > r + (q[2] || 0.9)),
+      // nothing grows through a floor or a bed, and no tree in front of a door
+      homes = stand.filter(o => ROOMY[o.k]),
+      free = (x, z, big) =>
+        homes.every(o => {
+          const [hx, hz, oz = 0] = ROOMY[o.k],
+            c = Math.cos(o.a || 0),
+            s = Math.sin(o.a || 0),
+            u = (x - o.x) * c - (z - o.z) * s,
+            v = (x - o.x) * s + (z - o.z) * c - oz;
+          return big
+            ? Math.abs(u) > hx + 1.6 || v < -hz - 1.6 || v > hz + 6.5
+            : Math.abs(u) > hx || Math.abs(v) > hz || (/tent/.test(o.k) && Math.hypot(u / hx, v / hz) > 1.12);
+        }),
       grow = (k, x, z, s = 1) => {
+        if (!free(x, z, BIG.test(k))) return;
         k = SAME[k] || k;
         if (!W.made[k]) k = W.made[k + '~'] ? k + '~' : BIG.test(k) ? 'pine-a' : 'bush-green';
         if (!W.made[k]) return;
@@ -404,7 +482,7 @@ export function makeJest(X) {
       if (o > 1.4 || laneJ(x, z) < LWJ + 0.6 || wetJ(x, z) > 0.15) continue;
       const wood = o > -3.5,
         l = letterJ(x, z) || 'm';
-      if (R() > (wood ? 0.9 : /[gfm]/.test(l) ? 1 : 0.5) || !room(x, z, 0.3)) continue;
+      if (R() > (wood ? 0.9 : /[gfm]/.test(l) ? 1 : 0.8) || !room(x, z, 0.3)) continue;
       const t = R();
       grow(
         wood && t < 0.5
@@ -422,6 +500,37 @@ export function makeJest(X) {
         z,
         0.7 + R() * 0.7
       );
+    }
+    // the open ground: not a tuft here and a tuft there, but whole patches of one flower, thick in the middle
+    {
+      const beds = [
+        'flora-bloom',
+        'flora-clover',
+        'flora-star',
+        'flora-grass',
+        'flora-moss',
+        'flora-clover',
+        'flora-shroom',
+        'flora-grass'
+      ];
+      let m = 0;
+      for (let i = 0; i < 7000 && m < (small ? 170 : 330); i++) {
+        const x = 142 + R() * 136,
+          z = 24 + R() * 140,
+          l = laneJ(x, z);
+        if (i % 60 === 59) await rest();
+        if (l < LWJ + 0.9 || jestOut(x, z) > -2 || wetJ(x, z) > 0.05 || !room(x, z, 0.6)) continue;
+        const k = beds[m++ % beds.length],
+          r = 0.9 + R() * 1.7;
+        for (let j = Math.round(r * (small ? 6 : 11)); j--;) {
+          const t = R() * TAU,
+            d = r * R() ** 0.75,
+            p = x + Math.sin(t) * d,
+            q = z + Math.cos(t) * d * 0.8;
+          if (laneJ(p, q) < LWJ + 0.5 || wetJ(p, q) > 0.12 || !room(p, q, 0.2)) continue;
+          grow(R() < 0.82 ? k : 'flora-grass', p, q, (1.15 - (0.45 * d) / r) * (0.8 + R() * 0.3));
+        }
+      }
     }
     await step(0.7);
     {
