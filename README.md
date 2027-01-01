@@ -97,6 +97,10 @@ The online copy also keeps a small record of how far each player gets: lanterns,
 
 A copy goes to `web/`, the folder that is put online.
 
+## Work on it with us
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md): how to start, where a new feature goes, and how changes get merged without losing anybody's work.
+
 ## What is in here
 
 | Path | What it is |
@@ -137,6 +141,7 @@ A copy goes to `web/`, the folder that is put online.
 | `src/cars.js`, `yard.js` | The vehicles and everything else that stands in the junkyard |
 | `src/gaze.js` | How the camera turns: always eased, never a jump |
 | `src/edges.js` | The edge of the world: one smooth line round every area |
+| `src/extras.js`, `src/extras/` | New features, each in its own file |
 | `src/rigs.js` | The joints, lights and screen that bring the relics to life |
 | `src/boards.js` | The plank walks over the water |
 | `src/mods.js` | The workshop behind Y |
