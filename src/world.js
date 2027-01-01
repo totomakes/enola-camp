@@ -380,7 +380,11 @@ function slim(g, names) {
   }
 }
 // where on a surface a point is, as half numbers: millimetres close to the middle of a thing, and only where nothing moves by more than a centimetre
+// three converts half numbers itself: hand it a list that already is one, or it converts them twice. Phones without such lists keep the full numbers
+const HALVES = typeof Float16Array !== 'undefined';
+export const halves = (bits, n) => new THREE.BufferAttribute(new Float16Array(bits.buffer), n);
 function halve(g) {
+  if (!HALVES) return;
   const a = g.attributes.lc;
   if (
     !a ||
@@ -412,7 +416,7 @@ function halve(g) {
       }
       o[i] = THREE.DataUtils.toHalfFloat(v);
     }
-    if (fine) q = new THREE.Float16BufferAttribute(o, 4);
+    if (fine) q = halves(o, 4);
     packed.set(a, q);
   }
   if (q) g.setAttribute('lc', q);

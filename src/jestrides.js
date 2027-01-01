@@ -1,6 +1,7 @@
 // Puts the rides, booths and tents of Jesterday in their places, one after the other so that the game keeps running
 import { Group } from 'three';
 import { calmly } from './sculpt.js';
+import { weldAll } from './weld.js';
 import { KEY } from './jestmap.js';
 import { makeCarousel } from './carousel.js';
 import { makeWheel } from './bigwheel.js';
@@ -73,13 +74,16 @@ export async function placeRides(X, jest, rest, fast) {
   const { W } = X,
     things = {},
     ms = {};
+  let saved = 0;
   // a maker that stops for breath by itself: make.steps is the same maker as a generator
   const walk = async g => {
     let r;
     while (!(r = g.next()).done) if (!fast()) await rest();
     return r.value;
   };
+  jest.info.rides = ms;
   for (const [id, make, at] of ALL) {
+    jest.info.now = id;
     let hold = 0;
     const p = (typeof at === 'function' ? at(things) : at) || KEY[id],
       t0 = performance.now(),
@@ -96,6 +100,7 @@ export async function placeRides(X, jest, rest, fast) {
         : SLOW.includes(id) && !fast()
           ? await calmly(build, rest)
           : build(false);
+    saved += await weldAll(r.root, rest);
     jest.add(id, r, [r.solids || r.solid].flat().filter(Boolean));
     if (r.floor) W.extra.push(r.floor);
     if (r.deck) W.extra.push(deckFloor(r.deck));
@@ -104,6 +109,7 @@ export async function placeRides(X, jest, rest, fast) {
     await rest();
   }
   things.antenna = things['big-top'].antenna;
-  jest.info.rides = ms;
+  jest.info.now = '';
+  jest.info.saved = Math.round(saved / 1e6);
   return things;
 }
