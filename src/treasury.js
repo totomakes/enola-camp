@@ -104,11 +104,12 @@ const { PI, TAU } = J,
       );
     }
   };
-function treasury(X, o) {
+function* treasury(X, o) {
   const S = J.stand(X, o),
-    b = new Build(9921),
+    b = J.build(9921),
     TURN = 0.42;
   // the pallet: three bearers, blocks, seven boards, one broken
+  yield;
   at(b, 0.02, 0, 0, TURN - 0.07, () => {
     for (const z of [-0.72, 0, 0.72]) {
       at(b, 0, 0.055, z, 0, () => board(b, 1.9, 0.15, 0.05, '#8a6a44', { split: 0.3 }));
@@ -129,6 +130,7 @@ function treasury(X, o) {
         })
       );
   });
+  yield;
   at(b, 0, Y, 0, TURN, () => {
     const C = 0.07 + H / 2;
     // feet
@@ -390,6 +392,7 @@ function treasury(X, o) {
     b.add(new Ring(0.032, 0.01, 7, 20), IRON, [-W - 0.014, 1.47, 0.05], [0, 0, 0]);
   });
   // a pencil on a string, and a cup of caps somebody meant to bring in
+  yield;
   at(b, -0.64, 0.25, 0.68, 0.5, () => {
     b.mt = 7;
     b.add(
@@ -421,6 +424,7 @@ function treasury(X, o) {
   });
   cap(b, '#ffc21f', 0.52, 0.262, 0.86, [0, 0, 0], 0.072);
   cap(b, '#0ba39a', -0.3, 0.262, 0.92, [0, 1, 0], 0.072);
+  yield;
   for (const [x, z, k] of [
     [-0.95, 0.5, 1],
     [0.98, -0.45, 2],
@@ -430,7 +434,7 @@ function treasury(X, o) {
     tuftOf(b, x, 0, z, 11, 0.34 + 0.05 * k, { lean: 0.5 });
     moss(b, x * 0.92, 0.03, z * 0.92, 0.2, 0.15, 0.1);
   }
-  S.show(b);
+  yield* S.show(b);
   // the parts that move: the dial, the handle, the lock
   const c = Math.cos(TURN),
     s = Math.sin(TURN),
@@ -440,8 +444,9 @@ function treasury(X, o) {
     lock = S.group(...P(-0.06, Y + 0.53, D + 0.14));
   for (const g of [dial, grip, lock]) g.rotation.order = 'YXZ';
   for (const g of [dial, grip, lock]) g.rotation.y = TURN;
+  yield;
   {
-    const q = new Build(9922);
+    const q = J.build(9922);
     q.mt = 4;
     const face = (pts, col) =>
       q.add(
@@ -453,6 +458,7 @@ function treasury(X, o) {
         [0, 0, 0],
         [PI / 2, 0, 0]
       );
+    yield;
     face(
       [
         [0.12, 0],
@@ -462,6 +468,7 @@ function treasury(X, o) {
       ],
       '#2f3338'
     );
+    yield;
     face(
       [
         [0.052, 0.03],
@@ -471,8 +478,11 @@ function treasury(X, o) {
       ],
       '#b9bcc4'
     );
+    yield;
     for (let i = 0; i < 20; i++) {
+      yield;
       const a = (i / 20) * TAU;
+      yield;
       q.beam(
         [Math.cos(a) * (i % 5 ? 0.092 : 0.078), Math.sin(a) * (i % 5 ? 0.092 : 0.078), 0.034],
         [Math.cos(a) * 0.106, Math.sin(a) * 0.106, 0.034],
@@ -480,6 +490,7 @@ function treasury(X, o) {
         '#efe6d0',
         { seg: 5 }
       );
+      yield;
       q.beam(
         [Math.cos(a) * 0.053, Math.sin(a) * 0.053, 0.036],
         [Math.cos(a) * 0.052, Math.sin(a) * 0.052, 0.074],
@@ -488,10 +499,11 @@ function treasury(X, o) {
         { seg: 5 }
       );
     }
-    S.show(q, dial);
+    yield* S.show(q, dial);
   }
+  yield;
   {
-    const q = new Build(9923);
+    const q = J.build(9923);
     q.mt = 4;
     q.cyl(0.06, 0.07, 0.03, '#5d5a55', 0, 0, 0.012, [PI / 2, 0, 0], { seg: 24 });
     q.cyl(0.03, 0.034, 0.09, '#a9abb3', 0, 0, 0.05, [PI / 2, 0, 0], { seg: 18 });
@@ -501,11 +513,13 @@ function treasury(X, o) {
       q.blob(0.026, BRASS, Math.cos(a) * 0.13, Math.sin(a) * 0.13, 0.09, [1, 1, 1], { rough: 0 });
     }
     q.blob(0.036, '#c8cad0', 0, 0, 0.092, [1, 1, 0.6], { rough: 0 });
-    S.show(q, grip);
+    yield* S.show(q, grip);
   }
+  yield;
   {
-    const q = new Build(9924);
+    const q = J.build(9924);
     q.mt = 4;
+    yield;
     q.tube(
       [
         [-0.055, -0.1, 0],
@@ -521,6 +535,7 @@ function treasury(X, o) {
       '#c8cad0',
       { per: 4 }
     );
+    yield;
     plate(
       q,
       rr(0.1, 0.085, 0.03).map(([x, y]) => [x, y - 0.165]),
@@ -529,6 +544,7 @@ function treasury(X, o) {
       BRASS,
       { bevel: 0.012 }
     );
+    yield;
     plate(
       q,
       rr(0.07, 0.055, 0.02).map(([x, y]) => [x, y - 0.165]),
@@ -539,6 +555,7 @@ function treasury(X, o) {
     );
     q.mt = 1;
     q.cyl(0.015, 0.015, 0.006, '#2b2320', 0, -0.152, 0.042, [PI / 2, 0, 0], { seg: 14 });
+    yield;
     plate(
       q,
       [
@@ -552,7 +569,7 @@ function treasury(X, o) {
       '#2b2320',
       { bevel: 0 }
     );
-    S.show(q, lock);
+    yield* S.show(q, lock);
   }
   let on = 0,
     k = 0,

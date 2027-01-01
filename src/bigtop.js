@@ -2,7 +2,6 @@
 // Inside there is a ring with sawdust, benches that go up, and the king pole, with footholds nailed to it all the way to the nest and its antenna.
 // Built about its middle on the ground; the door looks along +z. Nothing stands further out than 9.6.
 import * as THREE from 'three';
-import { Build } from './models.js';
 import { Turned } from './look.js';
 import { plate, rope, moss } from './kit.js';
 import { corr } from './yard.js';
@@ -110,10 +109,12 @@ const TIERS = [
     { y: 0.98, r: 6.12 }
   ],
   B0 = 0.72;
-function canvas(b) {
+function* canvas(b) {
   b.mt = 5;
   // the roof, one gore after the other
+  yield;
   for (let k = 0; k < N; k++) {
+    yield;
     const t0 = k * DA,
       T = u => t0 + (1 - u) * DA,
       f = (u, v) => roof(T(u), v),
@@ -153,6 +154,7 @@ function canvas(b) {
       );
     }
     // the seam between two gores, sewn double
+    yield;
     b.tube(
       [0.03, 0.2, 0.4, 0.6, 0.8, 1]
         .filter(v => !tear(t0) || v < tear(t0)[0] || v > tear(t0)[1])
@@ -169,12 +171,15 @@ function canvas(b) {
     );
   }
   // rags left hanging round the tear
+  yield;
   for (let i = 0; i < 9; i++) {
+    yield;
     const t = TEAR.c - TEAR.w * 0.86 + (i / 8) * TEAR.w * 1.72,
       q = tear(t),
       p = roof(t, q[0] - 0.012),
       w = 0.2 + 0.12 * ((i * 5) % 4) * 0.3,
       l = 0.45 + 0.28 * ((i * 7) % 3);
+    yield;
     at(b, ...p, t, () =>
       cloth(
         b,
@@ -193,7 +198,9 @@ function canvas(b) {
   // the wall, with a door, two long rips, and a side that hangs in tatters
   const SLIT = { 20: [0.66, 0.2], 18: [0.55, 0.13], 9: [0.7, 0.16] },
     low = (k, t) => (k >= 3 && k <= 5 ? 0.8 + 0.11 * fray(t * 4.4, k) : 0.985 + 0.03 * Math.min(0, fray(t * 5, k)));
+  yield;
   for (let k = 0; k < N; k++) {
+    yield;
     const c = wallC(k),
       t0 = k * DA,
       go = (a, e, lo, hi, nu = 12, nv = 14) => {
@@ -250,8 +257,11 @@ function canvas(b) {
       );
   }
   // scallops round the eave, hanging over the wall
+  yield;
   for (let k = 0; k < N; k++) {
+    yield;
     const gone = k === 4 ? 0.35 : 1;
+    yield;
     cloth(
       b,
       (u, v) => {
@@ -269,7 +279,9 @@ function canvas(b) {
   for (let i = 0; i <= 96; i++) Q.push(P((i / 96) * TAU, R + 0.1, E + 0.07));
   b.tube(Q, 0.035, 0.035, CORD, { per: 1 });
   // the door flaps, drawn back and tied
+  yield;
   for (const s of [-1, 1]) {
+    yield;
     cloth(
       b,
       (u, v) => {
@@ -293,6 +305,7 @@ function canvas(b) {
       { th: 0.014, under: PINK, sway: 0.012 }
     );
     const p = P(s * (DW + 0.045), R + 0.36, 1.48);
+    yield;
     at(b, ...p, s * DW, () => {
       for (let i = 0; i < 3; i++)
         b.add(new Ring(0.17, 0.02, 7, 22), CORD, [0, i * 0.036, 0], [PI / 2 + 0.1 * i, 0, 0], [1, 1.15, 1]);
@@ -351,6 +364,7 @@ function canvas(b) {
   sheet(1.16, 0.27, 0.66, 2.35, BLUE, 1);
   sheet(0.47, 0.2, 0.8, 1.55, '#4a86b8', 4);
   // moss where water stands: on the eave and in the folds of the roof
+  yield;
   for (const [t, v, r] of [
     [0.02, 0.95, 0.42],
     [0.2, 0.985, 0.3],
@@ -364,12 +378,14 @@ function canvas(b) {
     at(b, p[0], p[1] + 0.1, p[2], t, () => moss(b, 0, 0, 0, r, r * 0.6, 0.09), Math.atan(0.95));
   }
 }
-function skeleton(b) {
+function* skeleton(b) {
   // twelve rafters on twelve wall posts, hoops across them, a ring at the crown
   for (let i = 0; i < N / 2; i++) {
+    yield;
     const t = (i + 0.5) * DA * 2;
     J.trunk(b, P(t, R - 0.12, -0.2), P(t, R - 0.12, E - 0.02), 0.085, { k: i * 1.7, bend: 0.006, stubs: 1 });
     b.mt = 2;
+    yield;
     b.tube(
       [CR - 0.03, 3.2, 4.6, 6, R - 0.05].map(r =>
         P(t, r, roofY(r) - 0.13 - (r < 2.1 ? 0 : 0.03 * Math.sin(r * 3 + i)))
@@ -381,6 +397,7 @@ function skeleton(b) {
     );
     J.wound(b, ...[P(t, R - 0.12, E - 0.3)].flatMap(p => [p[0], p[1], p[1] + 0.22, p[2]]), 0.085, 0.015);
   }
+  yield;
   for (const [r, w] of [
     [3.25, 0.045],
     [4.6, 0.05],
@@ -402,7 +419,9 @@ function skeleton(b) {
   }
   J.wound(b, 0, 9.6, 9.95, 0, 0.17, 0.022);
   // six poles that lean out to carry the roof half way
+  yield;
   for (let i = 0; i < 6; i++) {
+    yield;
     const t = ((i + 0.5) / 6) * TAU,
       p = P(t, 4.5, -0.1),
       q = P(t, 4.62, roofY(4.6) - 0.24);
@@ -415,9 +434,11 @@ function skeleton(b) {
   hang(0.72, 4.6, 2.1, 0.55, 1.9, BLUE, 1);
   hang(1.05, 3.25, 1.3, 1.25, 1.1, '#376b9b', 3);
   b.mt = 7;
+  yield;
   {
     const t = 0.36,
       r = 5.15;
+    yield;
     at(
       b,
       ...P(t, r, roofY(r) + 0.1),
@@ -426,7 +447,9 @@ function skeleton(b) {
       -PI / 2 + 0.66
     );
   }
+  yield;
   for (let i = 0; i < 12; i++) {
+    yield;
     const t = (i + 0.5) * DA * 2,
       far = Math.abs(t) < 0.3 || t > TAU - 0.3 ? t + (t > PI ? -0.07 : 0.07) : t;
     J.guy(b, P(t, R + 0.1, E + 0.05), P(far, BIGTOP.peg - 0.1 * (i % 3), 0), {
@@ -434,6 +457,7 @@ function skeleton(b) {
       sag: 0.08 + 0.05 * (i % 3)
     });
   }
+  yield;
   for (const [t, r] of [
     [0.36, 0.5],
     [1.55, 0.6],
@@ -538,7 +562,7 @@ const club = (b, c) => {
   ])
     b.add(new Ring(r, 0.012, 7, 24), c, [0, y, 0], [PI / 2, 0, 0], [1, 1, 2]);
 };
-function inside(b) {
+function* inside(b) {
   // sawdust, thick in the ring and thin where people walked
   b.mt = 9;
   const O = [];
@@ -547,6 +571,7 @@ function inside(b) {
     O.push([Math.sin(t) * (R - 0.25 + 0.1 * Math.sin(t * 9)), Math.cos(t) * (R - 0.25 + 0.1 * Math.sin(t * 7))]);
   }
   at(b, 0, 0.05, 0, 0, () => slabOf(b, O, 0.5, '#b08a5a', { vary: 0.04 }));
+  yield;
   b.add(
     new Turned(
       [
@@ -569,7 +594,9 @@ function inside(b) {
   // the ring: curved blocks, painted by turns, with a gap in front of the door
   const M = 22,
     w = (TAU - 0.5) / M;
+  yield;
   for (let i = 0; i < M; i++) {
+    yield;
     if (i === 5) continue; // one rolled off years ago
     const t = 0.25 + i * w,
       h = 0.44 + 0.015 * Math.sin(i * 3);
@@ -582,6 +609,7 @@ function inside(b) {
       [4.1, h - 0.05],
       [4.1, 0]
     ].map(q => VL(...q));
+    yield;
     b.add(
       new THREE.LatheGeometry(Q.reverse(), 8, t, w * 0.97),
       i % 2 ? CREAM : RED,
@@ -592,6 +620,7 @@ function inside(b) {
       0,
       0.06
     );
+    yield;
     for (const e of [0, 1])
       (plate(
         at0(b, t + w * 0.97 * e),
@@ -603,6 +632,7 @@ function inside(b) {
       ),
         (b.m = b.m0));
     b.mt = 7;
+    yield;
     for (const [r, s] of [
       [4.1, 0],
       [3.7, PI]
@@ -614,7 +644,9 @@ function inside(b) {
   // benches going up, all the way round but for the door
   const n = 20,
     d = (TAU - B0 * 2) / n;
+  yield;
   for (let i = 0; i <= n; i++) {
+    yield;
     const t = B0 + i * d;
     b.mt = 2;
     const leg = (r, y0, r1, y1, k) => b.tube([P(t, r, y0), P(t, r1, y1)], k, k * 0.9, '#5f4029', { per: 1 });
@@ -625,6 +657,7 @@ function inside(b) {
     leg(5.85, 0.9, 6.5, 0.9, 0.045);
     leg(6.45, 0.05, 5.3, 0.4, 0.03);
     if (i === n) break;
+    yield;
     TIERS.forEach((q, j) => {
       const m = t + d / 2,
         L = d * q.r;
@@ -664,6 +697,7 @@ function inside(b) {
   ].forEach(([x, y, z, a], i) => at(b, x, y, z, a, () => club(b, i ? RED : '#3d8f8c')));
   at(b, 1.25, 0.24, -2.65, 2.2, () => club(b, GOLD), PI / 2);
   // a hoop that was jumped through, on its stand
+  yield;
   at(b, -2.5, 0.08, 1.05, 0.75, () => {
     b.mt = 4;
     b.add(new Ring(0.62, 0.032, 10, 56), IRON, [0, 1.42, 0]);
@@ -687,6 +721,7 @@ function inside(b) {
       b.beam([0, 0.16, 0], [Math.cos(i * 2.09) * 0.42, 0.01, Math.sin(i * 2.09) * 0.42], 0.028, IRON, { seg: 9 });
   });
   // a trapeze, tied up out of the way at one end
+  yield;
   {
     const y = roofY(3.25) - 0.25,
       a = P(5.35, 3.25, y),
@@ -708,7 +743,7 @@ function at0(b, t) {
   b.m = (g ? g.clone() : new THREE.Matrix4()).multiply(new THREE.Matrix4().makeRotationY(t - PI / 2));
   return b;
 }
-function pole(b) {
+function* pole(b) {
   J.trunk(b, [0, -0.3, 0], [0, H + 0.1, 0], 0.21, { k: 2, bend: 0.0012, stubs: 5, thin: 0.72, col: '#7d5a3c' });
   // paint that once ran round it from top to bottom
   b.mt = 7;
@@ -719,13 +754,16 @@ function pole(b) {
     Q.push([Math.cos(u * 42) * r, 0.25 + u * 8.9, Math.sin(u * 42) * r]);
   }
   b.tube(Q, 0.026, 0.022, '#c56f78', { per: 1, vary: 0.1 });
+  yield;
   for (const s of UPS) {
+    yield;
     const r0 = 0.2 * (1 - 0.027 * s.y);
     if (s.k === 'tub') {
       at(b, s.x, 0.02, s.z, 0.3, () => tub(b, s.R, s.y - 0.045, RED, CREAM));
       continue;
     }
     // everything hangs on two arms and two struts, tied and nailed
+    yield;
     at(b, 0, s.y, 0, -s.a, () => {
       const o = s.r + s.R * 0.62;
       b.mt = 2;
@@ -771,6 +809,7 @@ function pole(b) {
           [1, 1.2, 1]
         );
     });
+    yield;
     at(b, s.x, s.y, s.z, -s.a, () => {
       if (s.k === 'boards') floor(b, 0.56, 0.58, WOOD, { n: 3, h: 0.07, i: s.a | 0, loose: 0.09, bear: 0 });
       else if (s.k === 'deck') {
@@ -838,9 +877,10 @@ function pole(b) {
   }
 }
 // the nest on top of the pole, and what the kids hope somebody far away can hear
-function nest(b) {
+function* nest(b) {
   const r = 1.34;
   b.mt = 2;
+  yield;
   for (let i = 0; i < 8; i++) {
     const X = (i - 3.5) * 0.33;
     at(b, X, H, 0, PI / 2, () =>
@@ -848,6 +888,7 @@ function nest(b) {
     );
   }
   for (const a of [0, PI / 2]) at(b, 0, H - 0.065, 0, a, () => board(b, r * 1.9, 0.14, 0.11, '#5f4029', { nails: 0 }));
+  yield;
   for (let i = 0; i < 6; i++)
     b.tube(
       [P(i * 1.05, 0.15, H - 1), P(i * 1.05, 0.6, H - 0.62), P(i * 1.05, r * 0.86, H - 0.14)],
@@ -874,6 +915,7 @@ function nest(b) {
     for (let i = 0; i <= K * 4; i++) Q.push(P(S(i / 4), r - 0.01, H + y - 0.045 * Math.sin((PI * (i % 4)) / 4)));
     b.tube(Q, 0.02, 0.02, CORD, { per: 2 });
   }
+  yield;
   for (let k = 0; k < 16; k++)
     cloth(
       b,
@@ -890,7 +932,7 @@ function nest(b) {
     );
 }
 // the antenna: a thing of its own, so it can stay dark while the tent is lit
-function mast(b) {
+function* mast(b) {
   const r = 1.34,
     last = UPS[UPS.length - 1],
     up = Math.atan2(last.x, last.z),
@@ -902,6 +944,7 @@ function mast(b) {
   for (let i = 0; i < 3; i++)
     rope(b, [0, H + 2.28, 0], P(up + PI / 3 + i * 2.09, r - 0.02, H + 0.8), 0.02, 0.01, '#8d9096', 4);
   // a rake head, forks and coat hangers on a broomstick
+  yield;
   at(b, 0, H + 3.15, 0, 0.55, () => {
     b.mt = 2;
     b.beam([-0.75, 0, 0], [1.25, 0.04, 0], 0.026, '#a87849', { seg: 12 });
@@ -927,6 +970,7 @@ function mast(b) {
     }
   });
   // a dish that used to be an umbrella
+  yield;
   at(
     b,
     0.02,
@@ -975,6 +1019,7 @@ function mast(b) {
   b.mt = 4;
   b.cyl(0.075, 0.06, 0.05, '#8d9096', 0, top, 0, [0, 0, 0], { seg: 20 });
   b.mt = 1;
+  yield;
   b.add(
     new Turned(
       [
@@ -996,6 +1041,7 @@ function mast(b) {
     0.02
   );
   b.mt = 5;
+  yield;
   cloth(
     b,
     (u, v) => {
@@ -1013,6 +1059,7 @@ function mast(b) {
   );
   // a wire goes down to the radio in its bag
   b.mt = 1;
+  yield;
   b.tube(
     [
       [0.03, H + 2.6, 0.03],
@@ -1026,6 +1073,7 @@ function mast(b) {
     '#2b2a2d',
     { per: 4 }
   );
+  yield;
   at(b, -0.56, H + 0.17, -0.56, 0.8, () => {
     pillow(b, 0.44, 0.32, 0.26, '#7d6a48', '#3a2f2e', { button: 0 });
     b.mt = 4;
@@ -1035,19 +1083,19 @@ function mast(b) {
     b.add(new Ring(0.07, 0.01, 7, 26), '#c8cad0', [-0.07, 0, 0.145]);
   });
 }
-function aerial(X, o) {
+const aerial = J.light(function* (X, o) {
   const S = J.stand(X, o),
     tip = S.w(0, H + 4.07, 0),
     v = new THREE.Vector3(),
-    b = new Build(9906);
-  mast(b);
-  S.show(b);
+    b = J.build(9906);
+  yield* mast(b);
+  yield* S.show(b);
   let on = 0,
     k = 0;
   return {
     root: S.root,
     // in the nest, at the height of whoever stands there
-    spot: S.w(0, H + 1, 0.6),
+    spot: S.w(0, H + 2.3, 0),
     tip,
     power(w, now) {
       on = w ? 1 : 0;
@@ -1077,24 +1125,25 @@ function aerial(X, o) {
       }
     }
   };
-}
-function bigTop(X, o) {
+});
+function* bigTop(X, o) {
   const S = J.stand(X, o),
     { x, z, y, a = 0 } = o,
     lamps = [];
   {
-    const b = new Build(9901);
-    canvas(b);
-    S.show(b);
+    const b = J.build(9901);
+    yield* canvas(b);
+    yield* S.show(b);
   }
   {
-    const b = new Build(9902);
-    skeleton(b);
-    S.show(b);
+    const b = J.build(9902);
+    yield* skeleton(b);
+    yield* S.show(b);
   }
+  yield;
   {
-    const b = new Build(9903);
-    inside(b);
+    const b = J.build(9903);
+    yield* inside(b);
     // six strings from the crown to the eave, and one over the door
     for (let i = 0; i < 6; i++) {
       const t = (i / 6) * TAU + 0.02;
@@ -1107,15 +1156,16 @@ function bigTop(X, o) {
     );
     J.pennants(b, P(0.52, 4.5, 4.6), P(2.62, 4.5, 4.6), 0.5, 15);
     J.pennants(b, P(3.67, 4.5, 4.6), P(4.71, 4.5, 4.6), 0.3, 9, { k: 3 });
-    S.show(b);
+    yield* S.show(b);
   }
+  yield;
   {
-    const b = new Build(9904);
-    pole(b);
-    nest(b);
-    S.show(b);
+    const b = J.build(9904);
+    yield* pole(b);
+    yield* nest(b);
+    yield* S.show(b);
   }
-  const antenna = aerial(X, o);
+  const antenna = yield* aerial.steps(X, { ...o, edge: 4.8 });
   const wl = lamps.map(p => S.w(...p)),
     solids = [S.post(0, 0, 0.24, -1, H - 0.2)];
   // the wall, as posts side by side, with the door left open
@@ -1149,6 +1199,7 @@ function bigTop(X, o) {
     s = Math.sin(a),
     R2 = (px, pz) => [px * c + pz * s, pz * c - px * s];
   const api = {
+    stand: S,
     root: S.root,
     spot: S.w(0, 1.2, R + 2),
     solids,

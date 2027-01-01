@@ -1,7 +1,6 @@
 // Two shipping containers, one on the other: an orange one with a blue beast painted on it, and a dark one below. Somebody hung shelves beside the ladder, so you can hop up, and made themselves a place on the roof.
 // The long side with the ladder looks along +z, the doors along -x.
 import * as THREE from 'three';
-import { Build } from './models.js';
 import { moss, plate, vineOn } from './kit.js';
 import { at, board, chain, pillow } from './trim.js';
 import * as J from './jestkit.js';
@@ -27,6 +26,18 @@ const wave = (b, x0, x1, y0, y1, cols, k) => {
     n = Math.round((x1 - x0) / P),
     w = (x1 - x0) / n;
   b.mt = 7;
+  // from far off the folds are finer than a dot: a few plain sheets, or the strips drop out and it turns into a cage
+  if (b.far) {
+    const m = 3,
+      q = (x1 - x0) / m;
+    for (let i = 0; i < m; i++)
+      b.add(new THREE.PlaneGeometry(q, y1 - y0), cols[(i * 2) % cols.length], [
+        x0 + (i + 0.5) * q,
+        (y0 + y1) / 2,
+        -dp / 2
+      ]);
+    return;
+  }
   for (let i = 0; i < n; i++) {
     const x = x0 + i * w,
       O = [
@@ -416,18 +427,20 @@ const tags = b => {
   for (const x of [-0.43, 0.04])
     plate(b, spot(x, 1.34, 0.035, 0.045, 2, 10), z + 0.005, z + 0.009, '#1d1a1b', { bevel: 0 });
 };
-function stack(X, o) {
+function* stack(X, o) {
   const S = J.stand(X, o),
     lamps = [],
     Y2 = H + GAP,
     TOP = Y2 + H;
+  yield;
   {
-    const b = new Build(9951);
+    const b = J.build(9951);
     steel(b, { main: '#4a6464', b: '#435c5d', c: '#536d6a', dark: '#364c4e' }, 1);
     tags(b);
     // it has sunk a little at one end: sleepers, stones, weeds
     for (const x of [-2.4, 2.4])
       at(b, x, 0.01, 0, PI / 2, () => board(b, 2.9, 0.26, 0.16, '#5f4029', { split: 0.8, nails: 0 }));
+    yield;
     for (const [x, z, r, k] of [
       [-2.9, 1.25, 0.4, 1],
       [-1.2, 1.3, 0.34, 2],
@@ -438,10 +451,11 @@ function stack(X, o) {
       [3.1, 0.3, 0.36, 7]
     ])
       J.overgrown(b, x, z, r, k);
-    S.show(b);
+    yield* S.show(b);
   }
+  yield;
   {
-    const b = new Build(9952);
+    const b = J.build(9952);
     at(b, 0.03, Y2, 0.02, 0.012, () => {
       steel(b, { main: '#c0663c', b: '#b55d37', c: '#c97348', dark: '#96482b' }, 4);
       at(b, -0.95, 0.2, 0, 0, () => beast(b));
@@ -451,13 +465,15 @@ function stack(X, o) {
     for (const x of [-1, 1])
       for (const z of [-1, 1])
         b.cyl(0.05, 0.05, GAP + 0.03, '#4a4746', x * (L - 0.1), H + GAP / 2, z * (D - 0.1), [0, 0, 0], { seg: 12 });
-    S.show(b);
+    yield* S.show(b);
   }
+  yield;
   {
-    const b = new Build(9953),
+    const b = J.build(9953),
       Z = D + 0.17;
     // the ladder: two pipes bent over the edge, rungs, brackets, one rung mended with rope
     b.mt = 4;
+    yield;
     for (const q of [-0.23, 0.23])
       b.tube(
         [
@@ -474,7 +490,9 @@ function stack(X, o) {
         '#a0693f',
         { per: 4 }
       );
+    yield;
     for (let i = 1; i < 17; i++) {
+      yield;
       const y = i * 0.3;
       if (i === 6) {
         b.mt = 2;
@@ -486,6 +504,7 @@ function stack(X, o) {
     for (const y of [0.5, 1.9, 2.9, 4.2])
       for (const q of [-0.23, 0.23]) b.beam([LAD + q, y, Z], [LAD + q, y, D - 0.04], 0.016, '#8f857b', { seg: 8 });
     // the shelves: two planks each, on brackets of angle iron, a chain up to the steel
+    yield;
     UPS.forEach(([x, y, w], i) => {
       if (i) {
         for (const z of [-0.15, 0.13])
@@ -545,6 +564,7 @@ function stack(X, o) {
         });
       }
     });
+    yield;
     for (const i of [1, 3]) {
       const [x, y, w] = UPS[i];
       chain(b, [x + w - 0.04, y, SHZ + 0.22], [x + w - 0.04, y + 0.62, D + 0.0], '#8b8a8c', 0.026);
@@ -552,6 +572,7 @@ function stack(X, o) {
       b.add(new Ring(0.035, 0.01, 7, 18), '#6f6660', [x + w - 0.04, y + 0.64, D + 0.015]);
     }
     // ---- a place on the roof: a chair with a striped seat, an umbrella, a tyre, a lamp
+    yield;
     at(b, -1.15, TOP, -0.2, 0.55, () => {
       b.mt = 2;
       for (const s of [-1, 1]) {
@@ -581,6 +602,7 @@ function stack(X, o) {
       );
       pillow2(b);
     });
+    yield;
     at(b, -1.95, TOP, 0.35, 0, () => {
       // the umbrella stands in a tin of stones
       b.mt = 7;
@@ -627,6 +649,7 @@ function stack(X, o) {
       b.mt = 2;
       b.beam([0.16, 2.2, -0.1], [0.17, 2.36, -0.105], 0.02, '#7d5533', { seg: 10, r2: 0.008 });
     });
+    yield;
     at(b, -0.35, TOP + 0.005, 0.45, 0.3, () => {
       // a crate for a table: a mug, a lamp, a spyglass
       for (let r = 0; r < 4; r++)
@@ -677,6 +700,7 @@ function stack(X, o) {
     });
     // the sheet that keeps the rain off the far end, weighed down with a tyre
     b.mt = 5;
+    yield;
     cloth(
       b,
       (u, v) => {
@@ -696,6 +720,7 @@ function stack(X, o) {
       (u, v) => (Math.sin(u * 15 + v * 9) > 0.9 ? '#5c93bd' : BLUE),
       { th: 0.012, sway: 0.006 }
     );
+    yield;
     at(b, 2.15, TOP + 0.13, -0.35, 0.3, () => {
       const g = b.m;
       b.m = g.clone().multiply(new THREE.Matrix4().makeRotationX(PI / 2));
@@ -714,6 +739,7 @@ function stack(X, o) {
     );
     lamps.push([-0.3, TOP + 0.5, 0.45]);
     // creeper up the corner where nobody goes
+    yield;
     vineOn(
       b,
       [
@@ -727,6 +753,7 @@ function stack(X, o) {
       ],
       0.028
     );
+    yield;
     vineOn(
       b,
       [
@@ -740,7 +767,7 @@ function stack(X, o) {
     );
     moss(b, 0.55, TOP - 0.01, -0.75, 0.36, 0.24, 0.07);
     moss(b, -2.6, TOP - 0.01, -0.85, 0.3, 0.24, 0.07);
-    S.show(b);
+    yield* S.show(b);
   }
   const wl = lamps.map(p => S.w(...p));
   let on = 0,
