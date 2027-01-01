@@ -183,7 +183,7 @@ const rust = (b, n, x0, x1, W, y0, y1, cols = [RUST, RUST2, '#5f4a40']) => {
 };
 
 // s: L half length, W half width, belt, hood, trunk, cab [rear foot, front foot, rear roof, front roof], H roof, wheels [rear, front], and what is left of it
-function car(b, s) {
+export function car(b, s) {
   const {
       L = 2.4,
       W = 0.98,
