@@ -504,13 +504,13 @@ export function makeWilds(X) {
   const own = id => (G().gear || []).includes(id),
     use = id => own(id) && !(G().off || []).includes(id),
     S = { k: 0, pull: 0, held: false, cool: 0, hits: 0, last: '' };
+  const handQ = new THREE.Quaternion();
   const hand = (i, out) => {
     const k = kids.kid;
     if (!k) return out.copy(me.p);
     k.m.updateMatrixWorld();
-    const J = k.R.J[i],
-      e = k.R.E[i === 7 ? 'tipL' : 'tipR'];
-    return out.copy(J).lerp(e, 0.55).applyMatrix4(k.R.bones[i]).applyMatrix4(k.m.matrixWorld);
+    sling.inHand(i, k, out, handQ);
+    return out;
   };
   // everything a seed can hit, nearest first. help: how generous the aim is
   function* marks() {
@@ -771,6 +771,7 @@ export function makeWilds(X) {
       const a = this.look(),
         full = S.pull > 0.9;
       this.send(a);
+      kids.act?.('loose');
       if (full && fit('sl-peg')) later = { t: 0.13, a };
       S.cool = fit('sl-tape') ? 0.11 : 0.22;
     },

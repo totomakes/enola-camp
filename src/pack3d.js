@@ -2,15 +2,15 @@
 import * as THREE from 'three';
 import { litMat } from './world.js';
 import { small as weak } from './look.js';
-const got = {},
-  bytes = s => {
-    const t = atob(s),
-      a = new Uint8Array(t.length);
-    for (let i = 0; i < a.length; i++) a[i] = t.charCodeAt(i);
-    return a;
-  };
+const got = {};
+export const bytes = s => {
+  const t = atob(s),
+    a = new Uint8Array(t.length);
+  for (let i = 0; i < a.length; i++) a[i] = t.charCodeAt(i);
+  return a;
+};
 // a script tag also works when the page was opened by double-clicking, where fetch does not
-const file = name =>
+export const pack = name =>
   new Promise((ok, no) => {
     const s = document.createElement('script');
     window.ENOLA_PACK ||= {};
@@ -29,7 +29,7 @@ const file = name =>
     document.head.append(s);
   });
 // numbers were stored as small steps, low bytes first
-function shape(R) {
+export function shape(R) {
   const n = R.n,
     N = n * 5,
     b = bytes(R.v),
@@ -104,7 +104,7 @@ function shape(R) {
   g.computeBoundingBox();
   return g;
 }
-const picture = async (src, srgb, most) => {
+export const picture = async (src, srgb, most) => {
   const blob = new Blob([bytes(src)], { type: 'image/webp' });
   let im;
   try {
@@ -138,7 +138,7 @@ const picture = async (src, srgb, most) => {
 };
 export const grab = name =>
   (got[name] ||= (async () => {
-    const R = await file(name),
+    const R = await pack(name),
       geo = shape(R),
       most = weak ? 512 : 1024,
       pic = {};
@@ -146,7 +146,7 @@ export const grab = name =>
       pic[k] = await picture(R.pic[k], k === 'c', most);
       await new Promise(r => setTimeout(r));
     }
-    return { geo, pic, cut: !!R.cut, joints: R.j, ends: R.e, lo: R.lo, hi: R.hi, eye: R.eye };
+    return { geo, pic, cut: !!R.cut, joints: R.j, ends: R.e, lo: R.lo, hi: R.hi, eye: R.eye, parts: R.g };
   })().catch(e => {
     delete got[name];
     throw e;

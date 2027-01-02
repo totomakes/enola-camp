@@ -67,6 +67,7 @@ const steam = (dot, v, T, n = 5, k = 1) => {
 const H = { hood: '#7c3f96', dark: '#55276c', line: '#e0922f', teal: '#2f9a94', rose: '#c9446a', cream: '#eadbb8' };
 const hooded = {
   name: 'Hooded Kid',
+  hold: [0.35, 0], // how freely each hand joins in when they talk
   lines: SAY.hooded,
   seed: 9300,
   iris: ['#d9861f', '#ffc857', '#5a2f10'],
@@ -365,6 +366,7 @@ const curl = (b, a, d, r, n, t, col, lean = [0, 0, 0]) => {
 };
 const nan = {
   name: 'Not-A-Number',
+  hold: [0.7, 0], // how freely each hand joins in when they talk
   lines: SAY.nan,
   seed: 9340,
   iris: ['#2f7f5f', '#7fd69a', '#16382c'],
@@ -757,6 +759,7 @@ const DIG = {
 };
 const jada = {
   name: 'jada1437',
+  hold: [0, 0.12], // how freely each hand joins in when they talk
   lines: SAY.jada,
   seed: 9380,
   iris: ['#5a2f1a', '#a8602c', '#2a140c'],
@@ -1392,6 +1395,7 @@ const wide = (col, cuff, c2) => ({
 });
 const cleric1 = {
   name: 'Jester cleric',
+  hold: [0, 0],
   lines: SAY.cleric1,
   seed: 9420,
   size: 1.06,
@@ -1581,6 +1585,7 @@ export const CUP = (b, x, y, z, col, s = 1) =>
   });
 const cleric2 = {
   name: 'Jester cleric',
+  hold: [0, 0.6],
   lines: SAY.cleric2,
   seed: 9460,
   size: 0.9,

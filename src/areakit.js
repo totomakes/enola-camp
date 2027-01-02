@@ -1,5 +1,6 @@
 // What every far place needs to be put together while you walk towards it: many copies of one shape, walls that turn with the thing, ground in strips, and shadows of its own. The First Camp is built with it, the same way as Ripio.
 import * as THREE from 'three';
+import { masks } from './masks.js';
 import { weld, weldNow } from './weld.js';
 import { Build, KIND } from './models.js';
 import { YARD } from './yard.js';
@@ -223,7 +224,7 @@ export function areaKit({ scene, W, small, pre, shelves, shapes = {}, on, lean }
     const n = b.p.length / 9,
       g = yield* b.finishing();
     yield;
-    return { g: g.geo, col: g.col, rl: b.rl, n };
+    return { g: g.geo, col: g.col, rl: b.rl, n, masks: b.masks };
   }
   const through = it => {
     let r;
@@ -236,6 +237,7 @@ export function areaKit({ scene, W, small, pre, shelves, shapes = {}, on, lean }
     let A = yield* making(k, seed),
       F = A.n > 2200 ? yield* making(k, seed, 1) : null;
     if (small && F && F.n < A.n * 0.72 && A.n > (o.most ?? 9000)) {
+      F.masks = A.masks;
       F.col = A.col;
       F.rl = A.rl;
       A = F;
@@ -254,9 +256,10 @@ export function areaKit({ scene, W, small, pre, shelves, shapes = {}, on, lean }
           info.saved = (info.saved || 0) + (yield* weld(g, true));
         }
     crowd(A.g, two ? F.g : null, two ? [lodN, lodF] : [plain], list, o.to);
+    if (A.masks) cast.push(masks.hang(A.masks, list.map(m4)));
     for (const q of list) {
       if (A.col.length || A.rl) q.cols = walls(A.col, A.rl, q);
-      if (A.col.length || o.up) shelves.push([q, key]);
+      if (A.col.length || o.up || /bridge/.test(k)) shelves.push([q, key]); // a bridge of ropes has no walls, but you stand on it
       stand.push({ k, ...q });
     }
     thinner(A.g, two ? F.g : null);

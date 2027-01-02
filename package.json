@@ -1,6 +1,6 @@
 {
   "name": "enola-camp",
-  "version": "54.7.0",
+  "version": "54.8.0",
   "private": true,
   "description": "Camp Enola from Fort Gotten, as a 3D game that runs in the browser",
   "scripts": {

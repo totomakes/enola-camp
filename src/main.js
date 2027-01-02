@@ -80,7 +80,7 @@ const LOADT = performance.now();
 const tick = async (f, what) => {
   shown = Math.max(shown, f);
   if (performance.now() - bite < 24) return;
-  $('#prog i').style.transform = `scaleX(${shown})`;
+  $('#load').style.setProperty('--p', shown);
   $('#prog').setAttribute('aria-valuenow', Math.round(shown * 100));
   $('#begin').textContent = `Loading ${Math.round(shown * 100)}%`;
   $('#what').textContent = what;
@@ -293,7 +293,8 @@ const KEY = 'enola3d-v1',
     fortOn: 0,
     rip: { b: [0, 0, 0, 0, 0, 0, 0], seen: [], on: [], far: 0 },
     seen: [],
-    who: 'wisp',
+    who: 'kid',
+    newkid: 1,
     caps: 0,
     moss: [],
     eyes: [],
@@ -309,7 +310,11 @@ const KEY = 'enola3d-v1',
 let G = fresh();
 try {
   const o = JSON.parse(localStorage.getItem(KEY));
-  if (o && Array.isArray(o.lan) && o.lan.length === D.lanterns.length) G = { ...fresh(), ...o };
+  if (o && Array.isArray(o.lan) && o.lan.length === D.lanterns.length) {
+    G = { ...fresh(), newkid: 0, ...o };
+    // the new kid is there once for everybody; who wants another one picks it again
+    if (!G.newkid) ((G.newkid = 1), (G.who = 'kid'));
+  }
   if (!G.told.dare30) {
     G.told.dare30 = 1;
     delete G.best.dare;
@@ -326,12 +331,15 @@ try {
     }
   }
 } catch {}
+// the world is built and you are standing in it, behind the title
+let woken = false;
 const store = () => {
   try {
-    G.pos = me.p.toArray();
+    // (before you have opened your eyes the last spot still counts)
+    G.pos = (playing || !left.p ? me.p : left.p).toArray();
     G.moved = 1;
-    G.look = [me.yaw, me.pitch];
-    G.ride = kart.on && !kart.race ? [kart.A.x, kart.A.y, kart.A.z, kart.A.h] : null;
+    if (playing || !G.look) G.look = [me.yaw, me.pitch];
+    if (playing) G.ride = kart.on && !kart.race ? [kart.A.x, kart.A.y, kart.A.z, kart.A.h] : null;
     localStorage.setItem(KEY, JSON.stringify(G));
   } catch {}
 };
@@ -736,7 +744,7 @@ if (G.pos && !G.moved && outside(G.pos[0] + MOVED.x, G.pos[2] + MOVED.z) < 3 && 
 G.moved = 1;
 if (G.pos) me.p.fromArray(G.pos);
 if (G.look) [me.yaw, me.pitch] = G.look;
-const left = { p: G.pos ? me.p.clone() : null, ride: G.ride };
+const left = { p: G.pos ? me.p.clone() : null, ride: G.ride, t: 0, was: me.p.clone() };
 // you: a will-o'-the-wisp. One flame drawn around a bending spine: round and bright below, a wavering tail above that leans away from where you fly
 const body = new THREE.Group(),
   BONES = 8,
@@ -976,6 +984,7 @@ function spill(k) {
 }
 let tugs = 0; // how often you have pulled: keys, or the stick changing its mind
 const kids = makeKids({
+    worn: () => (G.wear || {}).body,
     scene,
     W,
     compile,
@@ -1071,6 +1080,7 @@ const play = makePlay({
   ],
   kat,
   heap: () => chat,
+  note: at => kids.act('note', { at }),
   prize: first => {
     wilds.pay(chat.S.p.clone().setY(chat.S.p.y + 3), first ? 120 : 30);
     if (first) {
@@ -1208,6 +1218,8 @@ const rip = makeRipio({
       ),
   furnish: o => rq.furnish(o),
   ready: () => {
+    // the yard's flag is real cloth, like the others
+    flags.add('ripio', V(63.07, W.heightAt(63, 116.9) + 4.45, 116.9), 2.7, 1.5, 3.1);
     for (const q of RIPSPOTS) {
       SPOTS.push(q);
       for (let k = 0; k < 2; k++) {
@@ -1291,7 +1303,9 @@ const jest = makeJest({
     fair = makeJestPlay(
       {
         ...climbX,
-        woke: id => jest.glow.wake(id),
+        woke: id => {
+          jest.glow.wake(id);
+        },
         pop: p => wilds.burst(p),
         card: (L, n, m, k) => showLore(L, n, m, k)
       },
@@ -1754,10 +1768,12 @@ const extras = makeExtras({
 const camp1 = makeFirstQuest(
   {
     ...climbX,
+    flags,
     climbs,
     small: touch,
     touch,
     hud: () => hud(),
+    px: () => PM.uniforms.px.value,
     jump: () => keys.has('Space') || up > 0,
     bent: () => mods.bent(),
     pop: p => wilds.burst(p),
@@ -2004,7 +2020,7 @@ function showBook() {
         ? ['All of them found, and everything in them fits.']
         : ['Kids lose things. Listen for a small bell, and look for a glint.', ...finds.hints()]
     ),
-    sec(`Wardrobe: ${own.length} of ${WEAR.length}`, [
+    sec(`Wardrobe: ${own.length} of ${WEAR.filter(w => stall.fits(w[0])).length}`, [
       own.length
         ? own.map(w => w[2]).join(', ') + '.'
         : 'Sprite\u2019s mask stall stands in the relic field. Bring bottle caps.'
@@ -2041,7 +2057,7 @@ function showCook() {
     b.onclick = () => {
       closePanel();
       fishing.eat(id);
-      kids.wave();
+      kids.act('eat');
       hud();
     };
     r.append(b);
@@ -2089,7 +2105,7 @@ function myThings() {
     add = (title, id, n, how, on, f) => list.push({ title, id, n, how, on, f });
   for (const [id, slot, n, how] of WEAR)
     if (stall.has(id))
-      add('Clothes', id, n, how, (G.wear || {})[slot] === id, () => {
+      add('Clothes', id, n, how, stall.wears(id), () => {
         stall.toggle(id);
         dress();
       });
@@ -2098,7 +2114,7 @@ function myThings() {
   for (const [id, n, how, , where] of JUNK)
     if (junk.has(id)) gear(where === 'kart' ? 'Kart' : where === 'slings' ? 'Slingshot' : 'Pockets', id, n, how);
   if (r.glove) gear('Pockets', 'glove', 'Magnet glove', 'Scrap comes to you from further away.');
-  const who = kids.on ? kids.id : 'wisp';
+  const who = kids.on ? kids.kid?.fit || kids.id : 'wisp';
   if (ginger.has(who))
     add('Kart', 'look', LOOKS[who].n, LOOKS[who].p, !ginger.st().plain && !ginger.st().body, () =>
       takeKart(ginger.st().plain || ginger.st().body ? who : 'plain')
@@ -2168,7 +2184,7 @@ const give = id => {
   const w = WEAR.find(o => o[0] === id);
   stall.put(id);
   dress();
-  kids.wave();
+  kids.act('equip');
   store();
   hud();
   say(`${w[2]}! ${w[3]}${kids.on ? '' : ' It is cut for a kid.'}`, 7);
@@ -2196,7 +2212,7 @@ function showWear() {
   );
   const kind = w => (stall.has(w[0]) ? 0 : w[4] ? 1 : 2);
   let group = -1;
-  for (const w of [...WEAR].sort((a, b) => kind(a) - kind(b))) {
+  for (const w of WEAR.filter(w => stall.fits(w[0])).sort((a, b) => kind(a) - kind(b))) {
     const [id, slot, n, how, cost, lock] = w;
     if (kind(w) !== group) {
       group = kind(w);
@@ -2206,7 +2222,7 @@ function showWear() {
       t = el('div'),
       r = el('div', 'gb'),
       has = stall.has(id),
-      on = (G.wear || {})[slot] === id,
+      on = stall.wears(id),
       b = el(
         'button',
         'b' + (on || (!has && (G.caps || 0) >= cost) ? ' hot' : ''),
@@ -2222,7 +2238,7 @@ function showWear() {
       }
       snd.chord([3, 5, 8], 0.06, 0.07);
       stall.toggle(id);
-      kids.wave();
+      kids.act('equip');
       dress();
       store();
       hud();
@@ -2586,7 +2602,7 @@ function showGinger(line) {
     box = $('#plb'),
     s = ginger.st(),
     bits = junk.state().scrap,
-    me1 = kids.on ? kids.id : 'wisp',
+    me1 = kids.on ? kids.kid?.fit || kids.id : 'wisp',
     word = line || ginger.hello(),
     redo = () => {
       store();
@@ -4092,7 +4108,7 @@ function act() {
   if (viewing && !panel) return;
   if (!playing || cine || !focus) return;
   const f = focus;
-  kids.meet(f);
+  kids.meet(f, () => giving === f);
   if (f.play === 'bells' && !panel) return play.start.bells();
   if (f.play) return showPlay();
   if (f.x) return f.x();
@@ -4354,6 +4370,18 @@ function step(dt) {
     f();
   }
   const go = playing && !panel && !cine;
+  if (!playing) {
+    // nobody is pushed about while the world is still being built
+    me.p.copy(left.was);
+    me.v.set(0, 0, 0);
+  } else if ((left.t += dt) > 3 && !play.run) {
+    // phones close a page without a word: the spot is written down as you go
+    left.t = 0;
+    if (me.p.distanceToSquared(left.was) > 1) {
+      left.was.copy(me.p);
+      store();
+    }
+  }
   // flight: everything eases in and out
   let ix = 0,
     iz = 0,
@@ -4367,7 +4395,7 @@ function step(dt) {
     iz =
       (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) - (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) + stick.y;
     iy = (keys.has('Space') ? 1 : 0) - (keys.has('KeyC') ? 1 : 0) + up;
-    if (keys.has('ShiftLeft') || keys.has('ShiftRight')) slow = 0.36;
+    if (keys.has('ShiftLeft') || keys.has('ShiftRight')) slow = 0.18;
     const l = Math.hypot(ix, iz);
     if (l > 1) {
       ix /= l;
@@ -4527,7 +4555,7 @@ function step(dt) {
         (jest.ready && me.p.x > 46 && me.p.x < 392 && me.p.z > 6 && me.p.z < 190))
     )
       held = false;
-    if (held && hold(me.p, me.v, dt, EDGE) && go) once('edge', 'Past here the forest is dark.');
+    if (held && playing && hold(me.p, me.v, dt, EDGE) && go) once('edge', 'Past here the forest is dark.');
     if (go && fort.inside(me.p)) {
       once('fort', G.fortOn ? '' : 'Beyond the trees, something huge is lying in a clearing.', 6);
       if (!G.told.fort2 && toastT <= 0)
@@ -4966,7 +4994,7 @@ function step(dt) {
   play.update(dt, go);
   if (!panel) life.update(dt, herd);
   jolt += -jolt * damp(5, dt);
-  if (me.p.distanceTo(flagAt) < 90) flags.step(dt, me.p);
+  flags.step(dt, me.p);
   lamps.forEach((l, i) => {
     const e = Math.exp(-l.p.distanceToSquared(me.p) * 0.22) * (go ? 1 : 0);
     l.vz += (-l.sz * 15 - l.vz * 1.1 + me.v.x * e * 0.7) * dt;
@@ -5036,7 +5064,9 @@ function step(dt) {
       nights.see(see);
       extras.see(see);
       camp1.see(see);
-      if (jest.ready) fair?.see(see);
+      if (jest.ready) {
+        fair?.see(see);
+      }
     }
     if (!play.run) chat.see(see);
     see(stall.spot, 3, 0, { x: showWear, say: 'Look at the masks', p: stall.spot });
@@ -5449,7 +5479,9 @@ function step(dt) {
   nights.draw(dot, T, cam.position);
   extras.draw(dot, T, cam.position);
   camp1.draw(dot, T, cam.position);
-  if (fair && jest.ready && near3(JMID, 170)) fair.draw(dot, T, cam.position);
+  if (fair && jest.ready && near3(JMID, 170)) {
+    fair.draw(dot, T, cam.position);
+  }
   jest.draw(dot, T, cam.position);
   if (fair && jest.ready && near3(JMID, 170)) jest.glow.draw(dot, T);
   if (stall.is('goggles'))
@@ -5484,7 +5516,7 @@ function step(dt) {
   wonder.draw();
   PG.setDrawRange(0, pn);
   for (const k of ['position', 'col', 'sz']) PG.attributes[k].needsUpdate = true;
-  body.visible = playing;
+  body.visible = playing || woken;
   kids.size = mods.M.size;
   kids.head = mods.M.head ? 0.7 : 0;
   kart.show(cam.position);
@@ -5506,7 +5538,7 @@ function step(dt) {
       cam.updateProjectionMatrix();
     }
   }
-  kids.tick(dt, T, me, playing, me);
+  kids.tick(dt, T, me, playing || woken, me);
   wilds.show(dt);
   stall.show(dt);
   fishing.show(dt, T, cam);
@@ -5525,27 +5557,33 @@ function step(dt) {
     wispOff.lerp(tmp, damp(5, dt));
     wispAt.copy(me.p).add(wispOff);
     wispAt.y += Math.sin(T * 2.3) * 0.07;
+    kids.flame.tick(dt, me.p);
+    wispAt.x += kids.flame.S.x;
+    wispAt.y += kids.flame.S.y;
+    wispAt.z += kids.flame.S.z;
   }
   body.position.copy(wispAt);
   if (Math.hypot(me.v.x, me.v.z) > 0.6) {
     const a = Math.atan2(-me.v.x, -me.v.z);
     me.face += Math.atan2(Math.sin(a - me.face), Math.cos(a - me.face)) * damp(7, dt);
   }
-  body.rotation.set(-me.v.y * 0.03 - me.pace * 0.22, me.face, 0);
+  body.rotation.set(-me.v.y * 0.03 - me.pace * 0.22, me.face + kids.flame.S.spin, 0);
   tint.setRGB(mine.r ** 2.2, mine.g ** 2.2, mine.b ** 2.2);
   wispM.uniforms.tint.value.copy(tint);
-  wispM.uniforms.b.value = me.blink;
+  wispM.uniforms.b.value = me.blink + Math.max(0, kids.flame.S.wide - 1) * 1.1;
   wisp.position.copy(body.position);
   {
     const dir = V(-me.v.x * 0.085, Math.max(0.4, 1 - me.v.y * 0.06), -me.v.z * 0.085).normalize(),
       sx = Math.cos(me.yaw),
       sz = -Math.sin(me.yaw),
-      len = 0.125 * (1 + me.pace * 0.25);
+      len = 0.125 * (1 + me.pace * 0.25) * kids.flame.S.tall;
     for (let i = 1; i < BONES; i++) {
-      const w = (Math.sin(T * 4.2 - i * 0.85) * 0.1 * i) / BONES + (Math.sin(T * 6.7 - i * 1.3) * 0.045 * i) / BONES;
+      const sp = kids.flame.S.spin * 1.3 - i * 0.5,
+        cu = Math.min(1, Math.abs(kids.flame.S.tall - 1) * 2) * 0.05 * i,
+        w = (Math.sin(T * 4.2 - i * 0.85) * 0.1 * i) / BONES + (Math.sin(T * 6.7 - i * 1.3) * 0.045 * i) / BONES;
       t2.copy(dir).multiplyScalar(len * i);
-      t2.x += sx * w;
-      t2.z += sz * w;
+      t2.x += sx * w + Math.cos(sp) * cu;
+      t2.z += sz * w + Math.sin(sp) * cu;
       spine[i].lerp(t2, damp(13 - i * 1.2, dt));
     }
   }
@@ -5554,10 +5592,10 @@ function step(dt) {
   U.me.value.copy(me.p);
   gaze.tick(dt, wilds.aimK);
   if (!playing) {
-    const a = T * (calmMotion ? 0 : 0.045) + 2.2;
-    tmp.set(Math.cos(a) * 44, 25, Math.sin(a) * 44);
-    gaze.pose('title', tmp, gaze.look(tmp, t2.set(0, -1, 0), gq), 1, dt);
-    U.me.value.copy(cam.position);
+    // the title lies over the very picture you go on with
+    const c = camAt();
+    U.near.value = 4.2;
+    gaze.pose('me', c.p, gaze.look(c.p, c.l, gq), 1, dt);
   } else if (cine) {
     // the direction is turned, not the point looked at: a point that passes close by would whip the view round
     cine.t += dt;
@@ -5685,7 +5723,7 @@ function step(dt) {
       c =
         own ||
         (drv && cab.view(camAt(), gaze.yaw, gaze.pitch, innerWidth < innerHeight)) ||
-        chat.view(kat.view(sideView(camAt(), dt), dt));
+        nights.view(chat.view(kat.view(sideView(camAt(), dt), dt)), dt);
     gaze.pose(own ? 'game' : drv ? 'cab' : 'me', c.p, gaze.look(c.p, c.l, gq), T - beganT < 0.2 ? 2.4 : 1.4, dt);
   }
   if (stash) stash.update(cam.position);
@@ -5929,9 +5967,22 @@ $('#view').addEventListener('webglcontextrestored', () => {
   location.reload();
 });
 // left off on the way to Ripio or to the First Camp, or in one of them: all of it is built before you open your eyes, and you wake up on that very spot
-const inFirst = left.p && left.p.z < -48 && left.p.x > 40 && left.p.x < (left.p.z < -80 ? 168 : 130);
-const inJest = left.p && left.p.x > 100 && left.p.z >= 14;
-if (left.p && (inFirst || inJest || (left.p.x > 54 && left.p.z < 14))) {
+const unbuilt = o =>
+  edge(left.p.x, left.p.z, { shut: false, tree: false, rip: false, first: false, jest: false, ...o }) > -1;
+// (which of them: the one whose ground the spot is on, and on a path between two the nearer one)
+const needs =
+  left.p && unbuilt({})
+    ? left.p.z < -48 && left.p.x > 40 && left.p.x < (left.p.z < -80 ? 168 : 130)
+      ? 'first'
+      : [
+          ['rip', { rip: true }],
+          ['jest', { jest: true }],
+          ['first', { first: true }]
+        ].find(([, o]) => !unbuilt(o))?.[0] || (left.p.z >= 14 ? 'jest' : 'rip')
+    : '';
+const inFirst = needs === 'first',
+  inJest = needs === 'jest';
+if (needs) {
   try {
     let done = false;
     const job = (inFirst ? first : inJest ? jest : rip).load(true).then(() => (done = true));
@@ -5955,12 +6006,20 @@ if (left.p && (inFirst || inJest || (left.p.x > 54 && left.p.z < 14))) {
     }
   } catch {}
   rip.rush = false;
-  me.p.copy(left.p);
-  me.v.set(0, 0, 0);
-  if (G.look) [me.yaw, me.pitch] = G.look;
-  gaze.cut();
-  step(0.016);
 }
+if (left.p) me.p.copy(left.p);
+me.v.set(0, 0, 0);
+if (G.look) [me.yaw, me.pitch] = G.look;
+if (G.who !== 'wisp' && kids.id !== G.who) await be(G.who);
+woken = true;
+// whoever has legs stands on them from the first moment on
+if (kids.on) {
+  me.p.y = kids.ground(me.p.x, me.p.z, me.p.y - kids.floor) + kids.floor;
+  kids.hop.mode = 'ground';
+}
+left.was.copy(me.p);
+gaze.cut();
+for (let i = 0; i < 3; i++) step(0.016);
 richness(
   await climb(
     renderer,
@@ -5975,7 +6034,7 @@ richness(
 );
 bite = 0;
 await tick(1, 'Ready');
-$('#begin').textContent = G.told.caught || litN() ? 'Keep flying' : 'Start flying';
+$('#begin').textContent = G.told.caught || litN() ? 'Keep playing' : 'Play';
 $('#begin').disabled = false;
 $('#begin').onclick = begin;
 document.body.classList.add('ready');
@@ -6064,6 +6123,7 @@ if (new URLSearchParams(location.search).has('debug'))
     fishing,
     showCook,
     stall,
+    WEAR,
     showWear,
     wilds,
     showShop,

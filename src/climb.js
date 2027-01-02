@@ -1,6 +1,14 @@
 // A climb: any tower you go up on your own two feet. The list of steps says what each one does; this file makes them move, carry you, crumble, tick and come back.
 import * as THREE from 'three';
 import { Build } from './models.js';
+import { litMat } from './world.js';
+// small flags ripple from the stick outwards; where they stand sets the beat, so no two move alike
+let cloth = null;
+const CLOTH = () =>
+  (cloth ||= litMat(false, {
+    pose: `vec3 pose(vec3 p){float x=max(0.,p.x-.03),s=time*6.2+modelMatrix[3].x*1.7+modelMatrix[3].z*2.3,a=x*(.9+.25*sin(time*.9+modelMatrix[3].x));
+      p.z+=a*(.17*sin(s-x*9.+p.y*2.)+.07*sin(s*1.73-x*15.)+.1*sin(time*.8+modelMatrix[3].z));p.y+=x*(.05*sin(s*.5-x*4.)-.09*x);p.x-=x*x*.1;return p;}`
+  }));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z),
   cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
   sm = t => {
@@ -20,8 +28,8 @@ export function makeClimb(X, o) {
     tmp = V();
   root.position.set(o.x, gy, o.z);
   scene.add(root);
-  const mesh = (b, p = root) => {
-    const m = new THREE.Mesh(b.finish().geo, mat);
+  const mesh = (b, p = root, stuff = mat) => {
+    const m = new THREE.Mesh(b.finish().geo, stuff);
     m.castShadow = true;
     m.userData.always = true;
     p.add(m);
@@ -88,26 +96,36 @@ export function makeClimb(X, o) {
       az = Math.sin(rad) * s.R * 0.78;
     b.mt = 2;
     b.beam([0, 0, 0], [0, 1.25, 0], 0.028, '#7a5534', { seg: 9 });
-    b.mt = 5;
-    const P = [];
-    for (let i = 0; i < 7; i++) {
-      const f = u => [0.02 + u * 0.56, 1.2 - u * 0.03 + Math.sin(u * 5) * 0.025, Math.sin(u * 6) * 0.06],
-        a = f(i / 7),
-        c = f((i + 1) / 7),
-        h = 0.34 * (1 - i / 9),
-        h2 = 0.34 * (1 - (i + 1) / 9);
-      for (const q of [
-        [a, [a[0], a[1] - h, a[2]], [c[0], c[1] - h2, c[2]]],
-        [a, [c[0], c[1] - h2, c[2]], c]
-      ]) {
-        P.push(...q.flat());
-        P.push(...q[0], q[2][0], q[2][1], q[2][2] - 0.004, ...q[1]);
+    // the cloth: stitched edge, tied to the stick at two places, and always moving
+    b.blob(0.045, '#e0a53a', 0, 1.27, 0, [1, 0.8, 1], { rough: 0.03, seg: 8 });
+    for (const y of [1.17, 0.9]) b.cyl(0.04, 0.04, 0.035, '#d9cfb8', 0, y, 0, [0, 0, 0], { seg: 9 });
+    const c = new Build((o.seed || 9100) + 700 + s.i),
+      body = o.flag || '#e2557f',
+      NU = 14,
+      NV = 6,
+      tip = u => 0.36 * (1 - u * 0.3),
+      at = (i, j) => {
+        const u = i / NU,
+          v = j / NV,
+          notch = Math.max(0, u - 0.72) * (1 - Math.abs(v * 2 - 1)) * 0.9;
+        return [0.02 + (u - notch) * 0.62, 1.21 - u * 0.05 - v * tip(u), 0];
+      };
+    c.mt = 1.01;
+    for (const back of [0, 1])
+      for (const edge of [0, 1]) {
+        const Q = [];
+        for (let i = 0; i < NU; i++)
+          for (let j = 0; j < NV; j++) {
+            if ((j === 0 || j === NV - 1 || i === NU - 1 ? 1 : 0) !== edge) continue;
+            const q = [at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j)];
+            for (const t of back ? [2, 1, 0, 3, 2, 0] : [0, 1, 2, 0, 2, 3]) Q.push(...q[t]);
+          }
+        const fg = new THREE.BufferGeometry();
+        fg.setAttribute('position', new THREE.Float32BufferAttribute(Q, 3));
+        fg.computeVertexNormals();
+        c.add(fg, edge ? '#f2e4c4' : body, [0, 0, 0], [0, 0, 0], [1, 1, 1], 0, 0, 0.05);
       }
-    }
-    const fg = new THREE.BufferGeometry();
-    fg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
-    fg.computeVertexNormals();
-    b.add(fg, o.flag || '#e2557f', [0, 0, 0], [0, 0, 0], [1, 1, 1], 0, 0.12, 0.05);
+    mesh(c, g, CLOTH());
     mesh(b, g);
     g.position.set(s.x + ax, s.y, s.z + az);
     root.add(g);
@@ -575,6 +593,7 @@ export function makeClimb(X, o) {
           stop();
           cheer = 0;
           snd.chord([0, 4, 7, 9, 12], 0.09, 0.1);
+          kids.act?.('cheer');
           X.pay(V(o.x + tx, gy + o.H + 1.2, o.z + tz), first ? o.caps || 60 : 15);
           say(
             first

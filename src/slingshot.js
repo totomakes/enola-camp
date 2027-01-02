@@ -29,6 +29,20 @@ export const ADDONS = [
 ];
 // where a fist closes, for each kid, in the size you see: knuckles and middle joints (along the hand, towards the palm), how far they fold, where the stick lies, and how much of it stands out
 export const FIST = {
+  kid: {
+    s1: 0.08,
+    h1: -0.01,
+    s2: 0.12,
+    h2: 0,
+    w: 0.022,
+    // his hands are made half closed, round a hole: nothing to fold, the thing goes through it
+    a1: 0,
+    a2: 0,
+    g: [0.119, 0.052, 0],
+    r: [-0.02, 0.01],
+    fit: 1,
+    gy: -0.85
+  },
   cat: {
     s1: 0.15,
     h1: -0.01,
@@ -733,14 +747,15 @@ export function makeSling({ scene, W, kids, me, small, has, busy }) {
     tips = [V(), V()],
     bag = { p: V(), v: V(), new: true },
     last = V();
-  let stow = 0,
+  let calm = 9,
+    stow = 1,
     grab = 0,
     size = 0.1,
     glow = null,
     who = null;
   // where the stick lies in a closed hand: the palm follows the arm, the thumb points up it
   const inHand = (i, k, p, q0) => {
-    const f = FIST[k.id],
+    const f = FIST[k.fit || k.id],
       R = k.R,
       sd = i === 7 ? 1 : -1,
       d = R.bind[7],
@@ -756,10 +771,11 @@ export function makeSling({ scene, W, kids, me, small, has, busy }) {
     m4.makeBasis(X1, Y1, Z1);
     m4.setPosition(p).premultiply(R.bones[i]).premultiply(k.m.matrixWorld).decompose(p, q0, s1);
   };
-  const HIP = { cat: [0.66, 0.0, 0.1], fox: [0.5, 0.05, 0.1], gas: [0.56, 0.05, 0.1] };
+  const HIP = { kid: [0.52, 0.05, 0.1], cat: [0.66, 0.0, 0.1], fox: [0.5, 0.05, 0.1], gas: [0.56, 0.05, 0.1] };
   const place = (m, x, y, z) =>
     m.position.set(x, y, z).multiplyScalar(size).applyQuaternion(fork.quaternion).add(fork.position);
   return {
+    inHand,
     fork,
     adds,
     hang,
@@ -796,12 +812,17 @@ export function makeSling({ scene, W, kids, me, small, has, busy }) {
       }
       if (who !== k) {
         who = k;
-        stow = busy() ? 1 : 0;
+        stow = S.k < 0.05 ? 1 : 0;
+        calm = 9;
       } else bag.new = false;
-      const F = FIST[k.id],
+      const F = FIST[k.fit || k.id],
         big = k.m.scale.x / k.h;
       k.m.updateMatrixWorld();
-      stow += ((busy() && S.k < 0.05 ? 1 : 0) - stow) * damp(7, dt);
+      // it hangs in the belt, and comes out to be used: whatever else the hands and the body do, they do without it
+      calm = S.k > 0.05 || S.held || fresh > 0 ? 0 : calm + dt;
+      const away =
+        S.k < 0.05 && (calm > 2.5 || busy() || (kids.acts.busy && !kids.acts.idle) || kids.hop.mode !== 'ground');
+      stow += ((away ? 1 : 0) - stow) * damp(away ? 11 : 16, dt);
       const st = sm(stow),
         up = sm(S.k);
       size = 0.1 * F.fit * big;
@@ -816,7 +837,7 @@ export function makeSling({ scene, W, kids, me, small, has, busy }) {
       fork.quaternion.copy(qh);
       if (st > 0.002) {
         // pushed through the belt, where the hand finds it again
-        const H = HIP[k.id],
+        const H = HIP[k.fit || k.id],
           J = k.R.J[0];
         m4.compose(
           tmp.set(J.x + H[0], J.y + H[1], J.z + H[2]),

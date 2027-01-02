@@ -435,6 +435,9 @@ export function makeRadio(X) {
           .normalize()
           .lerp(t2.set(Math.sin(f) * 0.3, -1, Math.cos(f) * 0.3).normalize(), 1 - near)
           .normalize();
+        // the blade is always on the far side, never at his own knee
+        const fw = sd.x * Math.sin(f) + sd.z * Math.cos(f);
+        if (fw < 0.3) sd.addScaledVector(t2.set(Math.sin(f), 0, Math.cos(f)), 0.3 - fw).normalize();
         spade.position.copy(sr);
         q.setFromUnitVectors(t2.set(0, -1, 0), sd);
         spade.quaternion.copy(q).multiply(q.setFromAxisAngle(UP, f));

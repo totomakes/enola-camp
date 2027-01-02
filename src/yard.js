@@ -1,5 +1,6 @@
 // The junkyard's buildings, machines and scrap. Front faces look along +z unless it says otherwise.
 import * as THREE from 'three';
+import { hangMask } from './masks.js';
 import { light, Ring, Turned, Tin, MT, TILE } from './look.js';
 import {
   TAU,
@@ -2749,18 +2750,6 @@ export const YARD = {
   'flag-ripio': b => {
     M(b, () => b.cyl(0.06, 0.08, 5.4, '#8a7a6e', 0, 2.7, 0));
     tiresUp(b, 0, 0, 2, 0.6);
-    cloth(b, (u, v) => [0.06 + 2.3 * u, 5.2 - 1.5 * v - 0.12 * u, 0.12 * Math.sin(u * 7) * u], 22, 12, '#9a4825', {
-      th: 0.012,
-      sway: 0.18
-    });
-    for (const q of [1, -1])
-      on(b, [1.2, 0, 0], q > 0 ? 0 : Math.PI, () => {
-        ink(b, 0, () => {
-          const n = b.p.length;
-          word(b, 'RIPIO', -0.82, 4.2, 0.42, 0.03, '#f0dbb4', 0.15);
-          for (let i = (n / 3) * 2; i < b.f.length; i += 2) b.f[i] = 0.1;
-        });
-      });
     b.post(0.55, 0.7);
     beds(b, 0.6, 0.6, 4);
   },
@@ -2770,37 +2759,39 @@ export const YARD = {
       for (const x of [-2, 2]) b.box(0.18, 2.9, 0.18, '#6f5a4a', x, 1.45, -0.05);
       b.box(4.5, 0.1, 0.7, '#7d6654', 0, 2.72, 0.15);
     });
-    for (const [x, y, c, e] of [
+    for (const [i, [x, y, c, e]] of [
       [-1.4, 1.7, '#b5602f', 0],
       [-0.5, 1.85, '#5d9a97', 1],
       [0.45, 1.65, '#c4939a', 0],
       [1.4, 1.85, '#c99a3c', 1],
       [-0.9, 0.95, '#8a857c', 1],
       [0.9, 0.95, '#6b6880', 0]
-    ])
-      on(b, [x, y, 0.1], [0, 0, rr(b, -0.1, 0.1)], () => {
-        P(b, () => {
-          b.add(new THREE.SphereGeometry(0.34, 18, 12), c, [0, 0, 0], [0, 0, 0], [1, 1.15, 0.45], 0, 0, 0.03);
-          if (e)
-            for (const q of [-1, 1])
-              plate(
-                b,
-                [
-                  [q * 0.1, 0.28],
-                  [q * 0.32, 0.18],
-                  [q * 0.3, 0.6]
-                ].sort((a, k) => a[0] - k[0]),
-                -0.03,
-                0.03,
-                c,
-                { bevel: 0.01 }
-              );
-        });
-        ink(b, 0, () => {
-          for (const q of [-1, 1]) b.blob(0.07, DARK, q * 0.13, 0.06, 0.13, [1, 1.1, 0.4], { rough: 0 });
-          b.box(0.18, 0.035, 0.03, DARK, 0, -0.17, 0.135);
-        });
-      });
+    ].entries())
+      on(b, [x, y, 0.1], [0, 0, rr(b, -0.1, 0.1)], () =>
+        hangMask(b, 'rip' + (i + 1), 0.8, () => {
+          P(b, () => {
+            b.add(new THREE.SphereGeometry(0.34, 18, 12), c, [0, 0, 0], [0, 0, 0], [1, 1.15, 0.45], 0, 0, 0.03);
+            if (e)
+              for (const q of [-1, 1])
+                plate(
+                  b,
+                  [
+                    [q * 0.1, 0.28],
+                    [q * 0.32, 0.18],
+                    [q * 0.3, 0.6]
+                  ].sort((a, k) => a[0] - k[0]),
+                  -0.03,
+                  0.03,
+                  c,
+                  { bevel: 0.01 }
+                );
+          });
+          ink(b, 0, () => {
+            for (const q of [-1, 1]) b.blob(0.07, DARK, q * 0.13, 0.06, 0.13, [1, 1.1, 0.4], { rough: 0 });
+            b.box(0.18, 0.035, 0.03, DARK, 0, -0.17, 0.135);
+          });
+        })
+      );
     b.solid(4.2, 2.6, 0.25);
     beds(b, 2, 0.2, 7);
   },

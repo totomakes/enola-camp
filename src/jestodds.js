@@ -1,5 +1,6 @@
 // The small things of Jesterday: a swing that is a boat, horses that got off, masks, canes, a coat on a stick, somewhere to sit down.
 // Built about the middle on the ground, the best side to +z.
+import { hangMask, masks } from './masks.js';
 import * as THREE from 'three';
 import { MT, TILE } from './look.js';
 import { on, made, pick, rr, moss, tuftOf, plate, barrelOf } from './kit.js';
@@ -451,11 +452,13 @@ const maskRack = b => {
       [0.02, 1.55],
       [0.68, 1.68]
     ])
-      b.beam([x, H, 0.06], [x, y, 0.1], 0.013, CORD, { seg: 5 });
+      b.beam([x, H, 0.06], [x, masks.on ? y - 0.14 : y, masks.on ? 0.2 : 0.1], 0.013, CORD, { seg: 5 });
   });
-  on(b, [-0.66, 1.33, 0.12], [0, 0.1, 0.06], () => skull(b, 0.3));
-  on(b, [0.02, 1.24, 0.12], [0, 0, -0.08], () => stoneMask(b, 0.31, '#d98aa8', '#7a3a58'));
-  on(b, [0.68, 1.3, 0.12], [0, -0.08, 0.05], () => {
+  on(b, [-0.66, 1.33, 0.12], [0, 0.1, 0.06], () => hangMask(b, 'skull', 0.72, () => skull(b, 0.3)));
+  on(b, [0.02, 1.24, 0.12], [0, 0, -0.08], () =>
+    hangMask(b, 'stone', 0.72, () => stoneMask(b, 0.31, '#d98aa8', '#7a3a58'))
+  );
+  const shield = () => {
     const f = [
       [-0.27, 0.4],
       [-0.1, 0.33],
@@ -480,16 +483,19 @@ const maskRack = b => {
       for (const s of [-1, 1]) b.box(0.075, 0.58, 0.02, '#e3cf9a', 0, 0.02, 0.055, [0, 0, s * 0.62]);
     });
     M(b, () => lump(b, 0.06, GOLD, 0, 0.02, 0.07));
-  });
+  };
+  on(b, [0.68, 1.3, 0.12], [0, -0.08, 0.05], () => hangMask(b, 'crest', 0.72, shield));
 };
 const maskTotem = b => {
   const H = 3.1;
   trunk(b, [0, -0.2, 0], [0.05, H, 0], 0.125, { stubs: 2, bend: 0.01 });
-  on(b, [0.04, 2.72, 0.14], [-0.06, 0, -0.08], () => grin(b, 0.44));
+  on(b, [0.04, 2.72, 0.14], [-0.06, 0, -0.08], () => hangMask(b, 'grin', 0.86, () => grin(b, 0.44)));
   W(b, () => b.beam([-0.66, 2.2, 0.1], [0.68, 1.98, 0.1], 0.045, '#8a5f38', { seg: 7 }));
   wound(b, 0.03, 2.09, 0, 0.12, 3);
-  on(b, [0.02, 1.66, 0.14], [0, 0, 0.06], () => leafMask(b, 0.33));
-  on(b, [0, 0.95, 0.14], [0, 0, -0.07], () => stoneMask(b, 0.31, '#dd94ae', '#8a4566'));
+  on(b, [0.02, 1.66, 0.14], [0, 0, 0.06], () => hangMask(b, 'leaf', 0.72, () => leafMask(b, 0.33)));
+  on(b, [0, 0.95, 0.14], [0, 0, -0.07], () =>
+    hangMask(b, 'stone', 0.68, () => stoneMask(b, 0.31, '#dd94ae', '#8a4566'))
+  );
   for (const [x, y, l] of [
     [-0.58, 2.18, 0.7],
     [-0.46, 2.16, 0.5],

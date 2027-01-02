@@ -895,6 +895,14 @@ export const PLACES = [
   ['wash-line', 262.8, -46.8, 0.5],
   ['tent-tarp', 226.5, -16.4, 2.2]
 ];
+// how you lie in them: the middle of the mattress, its top, and which way the feet point
+const LIE = {
+  'bunk-house': [-2.6, 3.37, -0.95, Math.PI / 2],
+  'tent-quilt': [0.58, 0.29, -0.25, 0.06],
+  'tent-chute': [0.72, 0.28, -0.35, -0.5],
+  'tent-tarp': [-0.5, 0.41, -0.3, 0],
+  hammock: [0, 0.78, 0, Math.PI / 2]
+};
 // the beds that are waiting for somebody: in which of the places, and where in it
 const BED = {
   'bunk-house': [-2.6, 3.4, -0.5],
@@ -922,7 +930,14 @@ export function bunks({ W, things, small }) {
     const c = Math.cos(a),
       s = Math.sin(a),
       at = (p, q, r) => V(x + p * c + r * s, o.y + q, z + r * c - p * s);
-    if (BED[k]) beds.push({ k, p: at(...BED[k]), a, door: at(0, 0.2, k === 'bunk-house' ? 4 : 2.4) });
+    if (BED[k])
+      beds.push({
+        k,
+        p: at(...BED[k]),
+        a,
+        lie: { p: at(...LIE[k].slice(0, 3)), a: a + LIE[k][3] },
+        door: at(0, 0.2, k === 'bunk-house' ? 4 : 2.4)
+      });
     if (k === 'bunk-house') {
       for (const p of HB) BULBS.push(at(...p));
       BULBS.push(at(0.2, 2.1, 0.3), at(-2.5, 4.55, -1.34));

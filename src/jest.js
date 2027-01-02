@@ -3,6 +3,7 @@
 import { offTree } from './waymap.js';
 import { makeGlow, POLE } from './jestglow.js';
 import * as THREE from 'three';
+import { masks } from './masks.js';
 import { rng } from './models.js';
 import { areaKit, cutSheet } from './areakit.js';
 import { letGo, U } from './world.js';
@@ -125,6 +126,7 @@ export function makeJest(X) {
   const WARM = new THREE.Color(1, 0.56, 0.22),
     glow = makeGlow(X);
   async function build() {
+    await masks.ready;
     const t0 = performance.now(),
       R = rng(1977),
       ns = W.ns;

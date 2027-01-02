@@ -23,7 +23,7 @@ const V = (...a) => new THREE.Vector3(...a),
       i = Math.min(e - 1, Math.floor(t * e));
     return curve(R[Math.max(0, i - 1)], R[i], R[i + 1], R[Math.min(e, i + 2)], t * e - i);
   },
-  corner = (b, p, c, mt, g, o) => {
+  corner = (b, p, c, mt, g, o = {}) => {
     b.p.push(...p);
     b.c.push(...c);
     b.f.push(0, o.glow || 0);
@@ -38,6 +38,7 @@ const V = (...a) => new THREE.Vector3(...a),
           q => () =>
             q
         )(hue(c));
+export { corner, curve };
 export const mixc = (a, c, t) => {
   const r = [...a];
   blend(r, c, t);
@@ -80,7 +81,7 @@ export function loft(b, R, col, n = 14, mt = MT.SCALE, o = {}) {
   }
 }
 // a neck, a leg or a toe: one smooth skin along a bent line. R = how thick at each point; col(t, a) with t from start to end and a round it
-const limb = (b, P, R, col, o = {}) => {
+export const limb = (b, P, R, col, o = {}) => {
   const n = o.n ?? 7,
     m = o.m ?? (P.length - 1) * 2,
     C = tint(col),

@@ -487,7 +487,17 @@ export function* makeKid(X, pos, o) {
     wave = 0,
     met = 0,
     mouth = 0,
-    weight = 0;
+    weight = 0,
+    turn = 0, // the whole body, feet too: they come last, one small step at a time
+    aimed = 0,
+    stepT = 1,
+    from = 0,
+    beat = 0, // a word that gets a hand
+    beatV = 0,
+    beatT = 0,
+    side = 0,
+    lean = 0,
+    nod = 9;
   const api = {
     root,
     name: o.name,
@@ -513,7 +523,7 @@ export function* makeKid(X, pos, o) {
       talk += dt;
       const sees = d < 9,
         speaks = talk < len,
-        a = Math.atan2(px, pz) - (pos.a || 0),
+        a = Math.atan2(px, pz) - (pos.a || 0) - turn,
         to = Math.atan2(Math.sin(a), Math.cos(a));
       // nobody there: they look about, or at what they are doing
       if ((gt -= dt) < 0) {
@@ -532,6 +542,22 @@ export function* makeKid(X, pos, o) {
       hx = ease(hx, tx * 0.78, dt, 3.6);
       hy = ease(hy, ty * 0.75, dt, 3.6);
       bx = ease(bx, tx * 0.26, dt, 1.9);
+      // eyes, head, chest, and only then the feet
+      if (stepT >= 1) {
+        const want = sees && d < 6 ? Math.max(-0.75, Math.min(0.75, turn + to)) : 0;
+        if (Math.abs(want - turn) > (want ? 0.42 : 0.1) && Math.abs(hx) > (want ? 0.25 : -1)) {
+          from = turn;
+          aimed = want;
+          stepT = 0;
+        }
+      } else {
+        stepT = Math.min(1, stepT + dt / 0.55);
+        const was = turn;
+        turn = from + (aimed - from) * stepT * stepT * (3 - 2 * stepT);
+        // the head stays on you while the body comes round under it
+        lx -= turn - was;
+        hx -= turn - was;
+      }
       if (sees && !back && !met) {
         met = 1;
         wave = 1;
@@ -547,13 +573,37 @@ export function* makeKid(X, pos, o) {
       const br = Math.sin(T * 1.7 + seed),
         sw = Math.sin(T * 0.62 + seed * 1.7),
         hi = Math.sin(Math.min(1, wave * 1.3) * Math.PI) ** 0.6 || 0;
-      weight = ease(weight, sw, dt, 2);
-      hip.position.set(weight * 0.014, HIP + br * 0.0035 + (speaks ? 0.006 * Math.abs(Math.sin(T * 4.6)) : 0), 0);
-      hip.rotation.set(0.02 + br * 0.006, bx, -weight * 0.028);
+      // standing on one leg, then on the other, with a rest between
+      weight = ease(weight, Math.max(-1, Math.min(1, sw * 2.2)), dt, 2);
+      if (speaks) {
+        if ((beatT -= dt) < 0) {
+          beatT = 0.55 + 0.7 * (0.5 + 0.5 * Math.sin(T * 12.7 + seed));
+          beatV += 7;
+          side = Math.sin(T * 6.1 + seed) > 0 ? 1 : 0;
+          if (Math.sin(T * 4.9) > 0.2) nod = 0;
+        }
+      } else beatT = 0.15;
+      beatV += (-beat * 90 - beatV * 11) * dt;
+      beat += beatV * dt;
+      nod += dt;
+      const nd = nod < 0.5 ? Math.sin((nod / 0.5) * Math.PI) : 0,
+        stp = Math.sin(stepT * Math.PI);
+      lean = ease(lean, speaks ? 1 : 0, dt, 4);
+      me.rotation.y = turn;
+      me.position.y = Math.abs(Math.sin(stepT * TAU)) * 0.016;
+      hip.position.set(weight * 0.024, HIP + br * 0.0035 + (speaks ? 0.006 * Math.abs(Math.sin(T * 4.6)) : 0), 0);
+      hip.rotation.set(
+        0.02 + br * 0.009 + lean * 0.035 + beat * 0.05,
+        bx + beat * (side ? 0.1 : -0.1),
+        -weight * 0.045 + stp * 0.03 * Math.sign(aimed - from || 1)
+      );
       head.rotation.set(
-        hy + br * 0.012 + (speaks ? 0.05 * Math.sin(T * 4.6) : 0) + hi * 0.07 * Math.sin(T * 7),
+        hy + br * 0.012 + nd * 0.16 - beat * 0.06 + hi * 0.07 * Math.sin(T * 7),
         hx - bx,
-        (o.tilt ?? 0) + weight * 0.035 + (sees ? 0.05 * Math.sin(T * 0.8 + seed) : 0)
+        (o.tilt ?? 0) +
+          weight * 0.055 +
+          lean * 0.05 * (side ? 1 : -1) * Math.min(1, Math.abs(beat) * 3) +
+          (sees ? 0.05 * Math.sin(T * 0.8 + seed) : 0)
       );
       const gz = Math.max(-0.52, Math.min(0.52, lx - hx));
       for (const e of eyes) e.rotation.set(Math.max(-0.3, Math.min(0.3, ly - hy + 0.02)), gz, 0);
@@ -566,6 +616,13 @@ export function* makeKid(X, pos, o) {
       arms[0].rotation.set(-0.015 * br, 0, -0.02 + 0.02 * weight);
       arms[1].rotation.set(0.015 * br, 0, 0.02 + 0.02 * weight);
       if (o.idle) o.idle(q);
+      // the hand that is free talks along; a hand that holds something only lifts a little
+      const g0 = o.hold?.[0] ?? 0.35,
+        g1 = o.hold?.[1] ?? 0.35;
+      arms[0].rotation.x -= (lean * 0.1 + beat * (side ? 0.35 : 1)) * g0 + br * 0.012;
+      arms[1].rotation.x -= (lean * 0.1 + beat * (side ? 1 : 0.35)) * g1 + br * 0.012;
+      arms[0].rotation.z -= Math.max(0, beat) * (side ? 0 : 0.5) * g0;
+      arms[1].rotation.z += Math.max(0, beat) * (side ? 0.5 : 0) * g1;
     },
     draw(dot, T) {
       if (root.visible && o.draw) o.draw(dot, T, api.parts, S);

@@ -1639,7 +1639,33 @@ const walkBroken = b => {
   board(b, [-0.95, TOP - 0.2, -h], [-0.95, TOP - 0.1, 1.2], 0.2, 0.16, WOODS[1]);
   board(b, [-0.95, TOP - 0.1, 2], [-0.95, TOP - 0.2, h], 0.2, 0.16, WOODS[1]);
   board(b, [0.95, TOP - 0.2, -h], [0.95, TOP - 0.2, h], 0.2, 0.16, WOODS[1]);
-  board(b, [0.4, TOP + 0.1, -1.2], [-0.7, -0.7, -0.1], 0.4, 0.1, WOODS[2]);
+  // whoever still comes this way has laid boards over the holes: crooked, with gaps you can see the water through, none wide enough to fall into
+  const L = (2 * h) / 23;
+  for (const [i, n, list] of [
+    [6, 2, [-0.82, -0.3, 0.27, 0.85]],
+    [11, 2, [-0.86, -0.25, 0.3, 0.8]],
+    [15, 2, [-0.8, -0.28, 0.24, 0.84]],
+    [19, 1, [-0.84, -0.22, 0.33, 0.87]]
+  ])
+    list.forEach((x, k) => {
+      const q = (k * 7 + i) % 4,
+        z = -h + i * L;
+      const old = k === (i % 3) + 1 && n > 1,
+        one = () =>
+          board(
+            b,
+            [x + 0.03 * (q - 1), TOP + 0.1, z - 0.24 - q * 0.06],
+            [x - 0.03 * (q - 2), TOP + 0.1 + 0.008 * q, z + n * L + 0.22 + ((q + 2) % 4) * 0.06],
+            0.44 + 0.02 * q,
+            0.05,
+            old ? '#5d8580' : ['#b08a6c', '#9d8373', '#a67f69', '#8d6955'][q]
+          );
+      // some were a boat once: the paint has sunk into the grain
+      if (!old) return one();
+      made(b, MT.WOOD, one);
+    });
+  // one that fell, leaning on the edge with its foot in the water
+  board(b, [-1.28, TOP - 0.05, 0.1], [-1.95, -0.9, 0.7], 0.36, 0.08, WOODS[2]);
   for (const [x, z, l] of [
     [-1.1, -4.9, 0],
     [1.1, -4.9, 0],
