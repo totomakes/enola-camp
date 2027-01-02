@@ -1,6 +1,8 @@
 // Sprite's mask stall: road signs cut into faces, and other things to wear. What you have on changes what you can do.
 import * as THREE from 'three';
 import { Build } from './models.js';
+import { masks } from './masks.js';
+import { boots } from './boots.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z),
   damp = (k, dt) => 1 - Math.exp(-k * dt),
   TAU = Math.PI * 2,
@@ -9,7 +11,10 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z),
     return t * t * (3 - 2 * t);
   };
 // id, where it goes, name, what it does, caps
+// what everybody has from the start
+const YOURS = ['sampo', 'jacket', 'shirt', 'vest', 'cap'];
 export const WEAR = [
+  ['sampo', 'mask', 'Your own mask', 'Black lacquer and two sharp ears. It was always yours.', 0, 'You came with it'],
   [
     'foxy',
     'mask',
@@ -38,6 +43,31 @@ export const WEAR = [
   ['yield', 'mask', 'Yield mask', 'Fireflies never bolt, however fast you run.', 25],
   ['way', 'mask', 'Arrow mask', 'Its arrow lights up and points at the closest thing you have not found.', 45],
   ['kat', 'mask', 'Burukatz mask', 'The giant kat takes you for family, and lets you pass.', 40],
+  [
+    'jacket',
+    'body',
+    'Sheepskin jacket',
+    'Warm, with a striped shirt under it. What you wear when you wear nothing else.',
+    0,
+    'You came with it'
+  ],
+  [
+    'shirt',
+    'body',
+    'Patched shirt',
+    'With purple trousers, and a pack full of other people\u2019s treasures.',
+    0,
+    'You came with it'
+  ],
+  ['vest', 'body', 'Ranger\u2019s vest', 'Cords, pockets and a blue bedroll.', 0, 'You came with it'],
+  [
+    'cap',
+    'hat',
+    'Camp cap',
+    'Mustard yellow, with a green band and a long tail. Yours from the first day.',
+    0,
+    'You came with it'
+  ],
   ['crown', 'hat', 'Crown of Capz', 'The King of Capz had one. Everything that gives caps gives twice as many.', 60],
   ['bulb', 'hat', 'Bulb hat', 'A miner lost it, or threw it. It lights twice as much of the dark.', 20],
   ['shroom', 'hat', 'Toadstool hat', 'It hums when a mossling is hiding close to you.', 20],
@@ -185,6 +215,7 @@ export const WEAR = [
 export const STALL = { x: 3.4, z: 68.8, a: 1.25 };
 // where things sit on each of the three: middle of the hat, a mask over the face (height, how far out, size), back of the pack
 const FIT = {
+  kid: { high: 2.62, hat: [4.0, -0.04, 0.5], face: [3.59, 0.38, 0.695], pack: -0.4 },
   cat: { hat: [3.7, 0.03, 0.6], face: [3.12, 0.76, 1.2], pack: -0.42 },
   fox: { hat: [3.62, 0.03, 0.58], face: [3.02, 0.63, 1.16], pack: -0.42 },
   gas: { hat: [3.42, 0.06, 0.6], face: [2.9, 0.65, 1.16], pack: -0.42 }
@@ -605,6 +636,7 @@ export function makeStall(X) {
       const G1 = '#4f8a44',
         G2 = '#3c6d38';
       plate(b, face(poly(40, 1).map(([a, c]) => [a * 0.5, c * 0.46 + 0.04])), 0.06, G1);
+      b.blob(0.56, G1, 0, 0.04, -0.14, [1, 0.94, 0.62], { rough: 0.02 });
       for (const s of [-1, 1]) {
         b.blob(0.17, G1, s * 0.24, 0.36, 0.12, [1, 1, 0.9], { rough: 0.04 });
         b.blob(0.115, '#ffe08a', s * 0.25, 0.38, 0.22, [1, 1, 0.7], { vary: 0, glow: 0.5, rough: 0 });
@@ -659,13 +691,29 @@ export function makeStall(X) {
       lathe(
         b,
         [
-          [0.66, -0.06],
-          [0.64, 0.02],
-          [0.6, 0.1],
-          [0.56, 0.12]
+          [0.84, -0.03],
+          [0.83, 0.01],
+          [0.7, 0],
+          [0.61, 0.04],
+          [0.59, 0.2],
+          [0.53, 0.42],
+          [0.4, 0.55],
+          [0.2, 0.54],
+          [0, 0.5]
         ],
         '#2f8f86',
         { vary: 0.05 }
+      );
+      // a band of red felt round it
+      lathe(
+        b,
+        [
+          [0.625, 0.03],
+          [0.635, 0.09],
+          [0.62, 0.17]
+        ],
+        '#a8402f',
+        { vary: 0.03 }
       );
       b.mt = 4;
       b.cyl(0.13, 0.13, 0.05, '#c9962c', 0.5, 0.06, 0.36, [Math.PI / 2, 0, -0.9], { seg: 26 });
@@ -755,7 +803,7 @@ export function makeStall(X) {
       const A = [];
       for (let i = 0; i <= 18; i++) {
         const a = (Math.PI * i) / 18;
-        A.push([Math.cos(a) * 0.72, -0.5 + Math.sin(a) * 0.86, 0]);
+        A.push([Math.cos(a) * 0.8, -0.5 + Math.sin(a) * 1.0, 0]);
       }
       b.tube(A, 0.05, 0.05, '#2c2530');
       b.tube(
@@ -765,12 +813,12 @@ export function makeStall(X) {
         '#e0a23c'
       );
       for (const s of [-1, 1]) {
-        b.cyl(0.25, 0.25, 0.1, '#d8743a', s * 0.76, -0.5, 0, [0, 0, Math.PI / 2], { seg: 32 });
-        b.add(nx(new THREE.TorusGeometry(0.19, 0.07, 12, 32).rotateY(Math.PI / 2)), '#2c2530', [s * 0.69, -0.5, 0]);
-        b.cyl(0.13, 0.13, 0.03, '#f0dcb0', s * 0.82, -0.5, 0, [0, 0, Math.PI / 2], { seg: 26 });
+        b.cyl(0.25, 0.25, 0.1, '#d8743a', s * 0.83, -0.5, 0, [0, 0, Math.PI / 2], { seg: 32 });
+        b.add(nx(new THREE.TorusGeometry(0.19, 0.07, 12, 32).rotateY(Math.PI / 2)), '#2c2530', [s * 0.76, -0.5, 0]);
+        b.cyl(0.13, 0.13, 0.03, '#f0dcb0', s * 0.89, -0.5, 0, [0, 0, Math.PI / 2], { seg: 26 });
       }
-      b.beam([0.8, -0.36, -0.05], [0.98, 0.5, -0.18], 0.013, '#c9c5ba');
-      b.blob(0.035, '#ff6a4a', 0.98, 0.52, -0.18, [1, 1, 1], { glow: 1, vary: 0 });
+      b.beam([0.87, -0.36, -0.05], [1.05, 0.5, -0.18], 0.013, '#c9c5ba');
+      b.blob(0.035, '#ff6a4a', 1.05, 0.52, -0.18, [1, 1, 1], { glow: 1, vary: 0 });
     },
     sprout(b) {
       b.mt = 1;
@@ -814,10 +862,10 @@ export function makeStall(X) {
       lathe(
         b,
         [
-          [0.5, 0.1],
-          [0.44, 0.2],
-          [0.28, 0.28],
-          [0, 0.31]
+          [0.66, 0.05],
+          [0.62, 0.2],
+          [0.44, 0.35],
+          [0, 0.42]
         ],
         '#7a9a3a',
         { vary: 0.12 }
@@ -1092,7 +1140,7 @@ export function makeStall(X) {
         P = [];
       for (let i = 0; i <= 30; i++) {
         const a = (i / 30) * TAU;
-        P.push([Math.sin(a) * 0.4, 0.17 - 0.1 * Math.cos(a) + Math.sin(a * 3) * 0.012, Math.cos(a) * 0.38 + 0.08]);
+        P.push([Math.sin(a) * 0.3, 0.17 - 0.1 * Math.cos(a) + Math.sin(a * 3) * 0.012, Math.cos(a) * 0.28 + 0.05]);
       }
       // two turns of thick wool, striped by hand
       for (let i = 0; i < 30; i++) b.tube([P[i], P[i + 1]], 0.095, 0.095, C[Math.floor(i / 3) % 2], { per: 1 });
@@ -1166,27 +1214,29 @@ export function makeStall(X) {
       b.mt = 5;
       const P = [];
       for (let i = 0; i <= 24; i++) {
-        const a = (i / 24) * TAU;
-        P.push([Math.sin(a) * 0.4, 0.24 - 0.26 * (1 + Math.cos(a)) * 0.5, Math.cos(a) * 0.4 + 0.1]);
+        const a = (i / 24) * TAU,
+          // close round the neck, then down to a point on the chest
+          u = (1 + Math.cos(a)) / 2;
+        P.push([Math.sin(a) * 0.27, 0.27 - 0.5 * u ** 2.2, -0.2 + 0.66 * u ** 0.7]);
       }
       b.tube(P, 0.022, 0.022, '#c8402f', { per: 1 });
       b.tube(
         [
-          [0, -0.02, 0.5],
-          [0, -0.12, 0.53],
-          [0.01, -0.2, 0.54]
+          [0, -0.23, 0.46],
+          [0, -0.28, 0.46],
+          [0.01, -0.33, 0.44]
         ],
         0.018,
         0.016,
         '#c8402f'
       );
       b.mt = 4;
-      ring(b, 0.035, 0.01, '#c9c2b4', [0, -0.22, 0.55], [0, Math.PI / 2, 0]);
-      b.cyl(0.105, 0.105, 0.12, '#e0a82e', 0.03, -0.34, 0.55, [0, 0, Math.PI / 2], { seg: 28 });
-      b.box(0.1, 0.07, 0.2, '#e0a82e', 0.03, -0.275, 0.66, [0.06, 0, 0], { bevel: 0.015 });
-      b.box(0.075, 0.02, 0.05, '#2b2018', 0.03, -0.237, 0.6, [0, 0, 0]);
-      for (const e of [-1, 1]) ring(b, 0.1, 0.012, '#a8701a', [0.03 + e * 0.06, -0.34, 0.55], [0, Math.PI / 2, 0]);
-      b.blob(0.03, '#a8562e', 0.03, -0.3, 0.58, [1, 1, 1]);
+      ring(b, 0.035, 0.01, '#c9c2b4', [0, -0.35, 0.4], [0, Math.PI / 2, 0]);
+      b.cyl(0.105, 0.105, 0.12, '#e0a82e', 0.03, -0.47, 0.4, [0, 0, Math.PI / 2], { seg: 28 });
+      b.box(0.1, 0.07, 0.2, '#e0a82e', 0.03, -0.405, 0.51, [0.06, 0, 0], { bevel: 0.015 });
+      b.box(0.075, 0.02, 0.05, '#2b2018', 0.03, -0.367, 0.45, [0, 0, 0]);
+      for (const e of [-1, 1]) ring(b, 0.1, 0.012, '#a8701a', [0.03 + e * 0.06, -0.47, 0.4], [0, Math.PI / 2, 0]);
+      b.blob(0.03, '#a8562e', 0.03, -0.43, 0.43, [1, 1, 1]);
     },
     lantern(b) {
       b.mt = 2;
@@ -1922,9 +1972,26 @@ export function makeStall(X) {
     m.rotation.y = i - 0.6;
     root.add(m);
   }
-  const on = s => (G().wear || {})[s],
+  // the same shape as his own, as soon as the files are here
+  masks.start({ scene }).then(() =>
+    hung.forEach(({ g }, i) => {
+      const m = masks.one(['stop', 'way', 'kat', 'yield'][i]);
+      if (!m) return;
+      m.position.y = -0.24; // the string runs through behind the brow
+      m.scale.setScalar(0.36);
+      g.add(m);
+      g.children[0].visible = false;
+    })
+  );
+  // nothing chosen yet means his own mask; an empty name means none at all
+  const on = s => (G().wear || {})[s] ?? (s === 'mask' ? 'sampo' : undefined),
     is = id => kids.on && Object.values(G().wear || {}).includes(id),
-    has = id => (G().own || []).includes(id) || (id === 'moth' && (G().gear || []).includes('cloak'));
+    // the clothes of the camp kid of before are of no use to anybody without them
+    fits = id => !YOURS.includes(id) || id === 'sampo' || !!kids.kid?.dress,
+    has = id =>
+      (YOURS.includes(id) && fits(id)) ||
+      (G().own || []).includes(id) ||
+      (id === 'moth' && (G().gear || []).includes('cloak'));
   let pulse = 0,
     hum = 0,
     mark = null,
@@ -1933,10 +2000,21 @@ export function makeStall(X) {
     turnT = 0;
   const m6 = new THREE.Matrix4(),
     t2 = V(),
-    WAIST = { cat: [1.12, 0.04], fox: [1, 0.02], gas: [1, 0.02] },
-    BACK = { cat: -0.44, fox: 0.0, gas: -0.3 };
+    WAIST = { kid: [0.76, 0.0], cat: [1.12, 0.04], fox: [1, 0.02], gas: [1, 0.02] },
+    BACK = { kid: -0.02, cat: -0.44, fox: 0.0, gas: -0.3 };
   // shoes go over the shoes: how each foot lies in its own rest pose, where the sole is when it stands, and how big that foot is
   const FOOT = {
+    kid: [
+      [
+        [0, 0, 0, 0, 0, 0],
+        [0.45, -0.01, -0.03]
+      ],
+      [
+        [0, 0, 0, 0, 0, 0],
+        [-0.45, -0.01, -0.03]
+      ],
+      [1.62, 1.25, 1.66]
+    ],
     cat: [
       [
         [0.164, 0.007, -0.059, 0.003, -0.017, -0.01],
@@ -1977,6 +2055,7 @@ export function makeStall(X) {
     worn,
     wings,
     is,
+    fits,
     has,
     get open() {
       return open;
@@ -1986,10 +2065,15 @@ export function makeStall(X) {
     model(id) {
       const w = worn[id] || worn[id + 'L'];
       if (!w) return null;
-      const m = new THREE.Mesh(w.geometry, mat);
-      m.userData.s = 0.62;
+      // asked again until the file is here
+      if (boots.has(id) && !boots.ready() && !boots.none()) return null;
+      const m = masks.one(id, true) || (boots.has(id) && boots.one(id)) || new THREE.Mesh(w.geometry, mat);
+      m.userData.s = masks.has(id) ? 0.42 : 0.62;
       m.userData.always = true;
       return m;
+    },
+    wears(id) {
+      return on(this.slotOf(id)) === id;
     },
     put(id) {
       const g = G();
@@ -2000,7 +2084,8 @@ export function makeStall(X) {
       const g = G(),
         s = this.slotOf(id);
       g.wear ||= {};
-      if (g.wear[s] === id) delete g.wear[s];
+      if (s === 'mask') g.wear[s] = on(s) === id ? '' : id;
+      else if (g.wear[s] === id) delete g.wear[s];
       else g.wear[s] = id;
     },
     tick(dt, T, go) {
@@ -2041,26 +2126,54 @@ export function makeStall(X) {
         shown = kids.on && k.m.visible;
       for (const id in worn) worn[id].visible = false;
       for (const w of wings) w.visible = false;
+      masks.hide();
+      boots.hide();
+      masks.tick(me.p);
       if (!shown) return;
       k.m.updateMatrixWorld();
-      const F = FIT[k.id],
+      const fit = k.fit || k.id,
+        F = FIT[fit],
         B = k.R.bones;
       m4.multiplyMatrices(k.m.matrixWorld, B[4]);
-      const mask = on('mask'),
-        hat = on('hat');
-      k.bare(!!(mask && worn[mask]));
+      const hat = on('hat');
+      let mask = on('mask'),
+        mine = false,
+        bare = false;
+      if (masks.on) {
+        // on his own head it sits where his own sits
+        const shown = masks.wearMask(
+          k,
+          mask || null,
+          m4,
+          fit === 'kid' ? null : m5.makeScale(F.face[2], F.face[2], F.face[2]).setPosition(0, F.face[0], F.face[1])
+        );
+        mine = shown === 'sampo';
+        bare = !shown;
+        mask = null;
+      } else {
+        bare = !mask;
+        mine = !bare && !worn[mask];
+      }
+      k.bare(!mine);
+      k.parts?.(!mine, hat && worn[hat], on('back'), bare);
+      // some hats sit on the hair, some hide it
+      k.dress?.(on('body'));
+      k.cap?.(
+        hat === 'cap' ? 'cap' : hat && worn[hat] && !/^(crown|sprout|clock|bulb|phones)$/.test(hat) ? 'under' : 'hair'
+      );
       const both = mask && worn[mask] && hat && worn[hat] && BRIM.test(hat) ? 1 : 0,
         ms = F.face[2] * (1 - 0.07 * both),
         my = F.face[0] - 0.04 * both;
       if (mask && worn[mask]) {
         const m = worn[mask];
-        m5.makeScale(ms, ms, ms).setPosition(0, my, F.face[1]);
+        m5.makeScale(ms, ms, ms).setPosition(0, my, F.face[1] + (mask === 'yield' ? 0.11 : mask === 'kat' ? 0.05 : 0));
         m.matrix.multiplyMatrices(m4, m5);
         m.visible = true;
       }
       if (hat && worn[hat]) {
         const m = worn[hat],
-          s = F.hat[2] / 0.6,
+          // the cube goes over the whole head of hair
+          s = (F.hat[2] / 0.6) * (hat === 'cube' ? 1.42 : 1),
           tip = both ? 0.3 : 0.1,
           up = both
             ? Math.max(
@@ -2069,7 +2182,7 @@ export function makeStall(X) {
               )
             : 0;
         m5.compose(
-          tmp.set(0, F.hat[0] + up, F.hat[1] - 0.07 * both),
+          tmp.set(0, F.hat[0] + up - (hat === 'cube' ? 0.06 : 0), F.hat[1] - 0.07 * both + (hat === 'cube' ? 0.05 : 0)),
           q.setFromEuler(e.set(-tip, 0, 0.04 * (1 - both))),
           V(s, s, s)
         );
@@ -2089,9 +2202,9 @@ export function makeStall(X) {
         if (wt && worn[wt]) {
           const J = k.R.J[0];
           m5.compose(
-            tmp.set(0, J.y + (wt === 'tube' ? 0.06 : 0.1), J.z + WAIST[k.id][1]),
+            tmp.set(0, J.y + (wt === 'tube' ? 0.06 : 0.1), J.z + WAIST[fit][1]),
             q.setFromEuler(e.set(wt === 'tube' ? 0.06 : 0, 0, 0)),
-            V(1, 1, 1).multiplyScalar(WAIST[k.id][0] * (wt === 'tube' ? 1.04 : 1))
+            V(1, 1, 1).multiplyScalar(WAIST[fit][0] * (wt === 'tube' ? 1.04 : 1))
           );
           worn[wt].matrix.multiplyMatrices(m4.multiplyMatrices(k.m.matrixWorld, B[0]), m5);
           worn[wt].visible = true;
@@ -2110,21 +2223,29 @@ export function makeStall(X) {
           worn[nk].matrix.multiplyMatrices(m4.multiplyMatrices(k.m.matrixWorld, B[2]), m5);
           worn[nk].visible = true;
         }
-        if (ft && worn[ft + 'L'])
+        // (a boot does not bend where a shoe does)
+        k.boots = !!(ft && worn[ft + 'L']);
+        // made over his own shoe, as soon as the file is here; the ones of before only if it never comes
+        const made = k.boots && !!k.boot && boots.ready(),
+          old = k.boots && (!k.boot || boots.none());
+        k.boot?.(made ? boots.high(ft) : old ? (ft === 'welly' ? 0.66 : 0.58) : -9);
+        k.give = made; // these know what his toes do
+        if (made) boots.wear(k, ft, scene, (x, y, z) => Math.max(W.heightAt(x, z), W.below(x, y, z).y), W.heightAt, dt);
+        if (old)
           for (const [s, j] of [
             ['L', 13],
             ['R', 16]
           ]) {
             const w = worn[ft + s],
-              [I, at] = FOOT[k.id][s === 'L' ? 0 : 1];
+              [I, at] = FOOT[fit][s === 'L' ? 0 : 1];
             m5.compose(tmp.set(I[0], I[1], I[2]), q.setFromEuler(e.set(I[3], I[4], I[5], 'YXZ')), V(1, 1, 1)).multiply(
-              m6.compose(tmp.set(...at), q.identity(), t2.set(...FOOT[k.id][2]))
+              m6.compose(tmp.set(...at), q.identity(), t2.set(...FOOT[fit][2]))
             );
             w.matrix.multiplyMatrices(m4.multiplyMatrices(k.m.matrixWorld, B[j]), m5);
             w.visible = true;
           }
         if (bk && worn[bk]) {
-          m5.compose(tmp.set(0, 2.1, F.pack + BACK[k.id]), q.setFromEuler(e.set(0, 0, 0)), V(1, 1, 1));
+          m5.compose(tmp.set(0, F.high || 2.1, F.pack + BACK[fit]), q.setFromEuler(e.set(0, 0, 0)), V(1, 1, 1));
           worn[bk].matrix.multiplyMatrices(m4.multiplyMatrices(k.m.matrixWorld, B[2]), m5);
           worn[bk].visible = true;
         }
@@ -2139,7 +2260,7 @@ export function makeStall(X) {
             o1 = sm(open),
             a = (1.5 - Math.sin(flap * 0.5) * 0.04) * (1 - o1) + (0.62 + Math.sin(flap) * 0.24) * o1;
           /* shut they stand up behind the back; open they sweep behind the arms, never through them */ m5.compose(
-            tmp.set(s * 0.09, 2.2 + 0.12 * o1, F.pack - 0.1),
+            tmp.set(s * 0.09, (F.high || 2.1) + 0.1 + 0.12 * o1, F.pack + (fit === 'kid' ? 0.06 : -0.1)),
             q.setFromEuler(e.set(-0.12 * o1, s * a, s * (0.62 * (1 - o1) + 0.3 * o1), 'YXZ')),
             V(1, 1, 1)
           );

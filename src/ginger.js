@@ -1107,7 +1107,12 @@ export function makeGinger(X, rip, kart) {
       S.wave = Math.max(0, S.wave - dt);
       S.tool = Math.max(0, S.tool - dt);
       S.nod *= Math.exp(-2.5 * dt);
-      S.face += wrap(want - S.face) * damp(4, dt);
+      // her eyes and head are there first, the chest next, and the feet come round last, step by step
+      const off = wrap(want - S.face);
+      S.tv =
+        (S.tv || 0) + ((Math.abs(off) > (near ? 0.3 : 0.06) ? cl(off * 3, -2.4, 2.4) : 0) - (S.tv || 0)) * damp(6, dt);
+      S.face += S.tv * dt;
+      S.stp = (S.stp || 0) + Math.abs(S.tv) * dt * 5;
       her.rotation.y = S.face;
       S.wk = (S.wk || 0) + ((weld || S.tool > 0 ? 1 : 0) - (S.wk || 0)) * damp(5, dt);
       const k = S.wk,
@@ -1115,19 +1120,27 @@ export function makeGinger(X, rip, kart) {
         br = Math.sin(T * 1.8),
         sway = Math.sin(T * 0.9);
       P.hip.position.y = 0.68 + br * 0.006 - k * 0.05 - Math.abs(Math.sin(S.nod * 9)) * 0.05 * S.nod;
-      P.hip.position.x = sway * 0.018;
-      P.hip.rotation.set(0.03 + k * 0.3, sway * 0.05, -sway * 0.03);
-      P.lL.rotation.set(-k * 0.12, 0, 0.05 + sway * 0.025);
-      P.lR.rotation.set(k * 0.1, 0, -0.05 + sway * 0.025);
+      P.hip.position.x = sway * 0.026;
+      const lift = cl(Math.abs(S.tv)) * 0.26;
+      P.hip.rotation.set(0.03 + k * 0.3, sway * 0.05 + S.head * 0.22, -sway * 0.045);
+      P.lL.rotation.set(-k * 0.12 - Math.max(0, Math.sin(S.stp)) * lift, 0, 0.05 + sway * 0.025);
+      P.lR.rotation.set(k * 0.1 - Math.max(0, -Math.sin(S.stp)) * lift, 0, -0.05 + sway * 0.025);
       const look = near ? cl(wrap(Math.atan2(tmp.x, tmp.z) - S.face), -0.9, 0.9) : 0;
       S.head += (look - S.head) * damp(6, dt);
       P.head.rotation.set(
         (near ? -0.02 : 0.05) + k * 0.28 + S.nod * 0.3 * Math.sin(S.nod * 14) + br * 0.012,
-        S.head,
+        S.head * 0.78,
         sway * 0.05 + (near ? 0.07 * Math.sin(T * 0.6) : 0)
       );
       const ham = S.tool > 0 ? Math.sin(T * 17) * 0.5 : 0;
-      P.aR.rotation.set(-k * (1.15 + ham * 0.5) - 0.1 - Math.sin(T * 1.1) * 0.03, 0, -0.16 - k * 0.05);
+      P.aR.rotation.set(
+        -k * (1.15 + ham * 0.5) -
+          0.1 -
+          S.nod * (1 - k) * (0.35 + 0.2 * Math.sin(S.nod * 11)) -
+          Math.sin(T * 1.1) * 0.03,
+        0,
+        -0.16 - k * 0.05
+      );
       P.fR.rotation.set(-0.35 - k * (0.35 + Math.sin(T * 23) * 0.03 + ham * 0.6), 0, 0);
       P.aL.rotation.set(-0.1 - k * 0.8 + wv * 0.1, 0, 0.16 + wv * 2.35 + (1 - k) * (1 - wv) * 0.42);
       P.fL.rotation.set(-0.3 - k * 0.75, 0, wv * (0.35 + Math.sin(T * 11) * 0.4) - (1 - k) * (1 - wv) * 1.25);

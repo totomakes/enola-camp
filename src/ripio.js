@@ -1,6 +1,7 @@
 // Ripio, the junkyard at the end of the woods path. Nothing of it is made until you walk towards it; then it is put together a piece at a time while you walk.
 import { offTree } from './waymap.js';
 import * as THREE from 'three';
+import { masks } from './masks.js';
 import { weldNow } from './weld.js';
 import { Build, KIND, rng } from './models.js';
 import { YARD } from './yard.js';
@@ -29,6 +30,9 @@ import { northJ, WAYJW } from './jestmap.js';
 import { bunks, OUT, PLACES } from './bunks.js';
 import { NIGHTKEEP } from './nights.js';
 import { street, streets, inTheWay, HW as SW, GONE } from './streets.js';
+// the same wall stands in Jesterday; here it holds what a junkyard would hang up
+const JUNK = { rip1: 'gas', rip2: 'cat', rip3: 'stop', rip4: 'flop', rip5: 'goggles' },
+  TREE = /pine|spruce|oak|birch|dead/;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z),
   cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
   TAU = Math.PI * 2;
@@ -202,12 +206,13 @@ export function makeRipio(X) {
     const n = b.p.length / 9,
       g = b.finish();
     Build.lite = false;
-    return { g: g.geo, col: g.col, rl: b.rl, n };
+    return { g: g.geo, col: g.col, rl: b.rl, n, masks: b.masks };
   };
   function things(k, list, o = {}) {
     let A = shape(k, 4000 + info.kinds * 31),
       F = A.n > 2200 ? shape(k, 4000 + info.kinds * 31, 1) : null;
     if (small && F && F.n < A.n * 0.72 && A.n > 9000) {
+      F.masks = A.masks;
       F.col = A.col;
       F.rl = A.rl;
       A = F;
@@ -219,6 +224,13 @@ export function makeRipio(X) {
     W.key2['rip-' + k + (o.up ? '^' : '')] = A.g;
     const key = 'rip-' + k + (o.up ? '^' : '');
     crowd(A.g, two ? F.g : null, two ? [lodN, lodF] : [plain], list, o.to);
+    if (A.masks)
+      cast.push(
+        masks.hang(
+          A.masks.map(o => ({ ...o, id: JUNK[o.id] || o.id })),
+          list.map(m4)
+        )
+      );
     A.g.userData.top = W.tops(A.g);
     for (const q of list) {
       if (A.col.length || A.rl) q.cols = walls(A.col, A.rl, q);
@@ -229,6 +241,7 @@ export function makeRipio(X) {
     thinner(A.g, two ? F.g : null);
   }
   async function build() {
+    await masks.ready;
     const t0 = performance.now(),
       R = rng(777),
       ns = W.ns;
@@ -469,6 +482,8 @@ export function makeRipio(X) {
           a: R() * TAU,
           s
         });
+        // no branch in front of the wall of masks
+        if (TREE.test(k) && by['mask-wall']?.some(q => Math.hypot(q.x - x, q.z + 4 - z) < 7.4)) pl[k].pop();
       };
     for (const [k, x, z, s] of Y.plants)
       if (

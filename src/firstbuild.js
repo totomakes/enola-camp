@@ -4159,13 +4159,9 @@ export const FIRSTBUILD = {
         [0, 8, 0]
       ],
       v => 0.15 - 0.075 * v,
-      (u, v) =>
-        (Math.floor(v * 24) * 7 + Math.floor(u * 9) * 5) % 9 < 2
-          ? '#b98c58'
-          : Math.floor(v * 24) % 2
-            ? '#a8763f'
-            : '#9a6a38',
-      { n: few(b, 11, 7, 5), m: few(b, 24, 12, 8), rough: 0.1 }
+      // one tall trunk, peeled: paler where hands have been, darker towards the ground
+      (u, v) => (v < 0.04 ? '#7d5632' : v < 0.3 ? '#a9794a' : '#9c6c3c'),
+      { n: few(b, 18, 9, 5), m: few(b, 40, 14, 8), rough: 0.035, vary: 0.012, mt: MT.WOOD }
     );
     // stubs of branches, good for climbing
     for (const [y, a] of [

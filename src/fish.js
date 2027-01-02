@@ -271,6 +271,7 @@ export function makeFish(X) {
       new THREE.MeshBasicMaterial({ color: '#d9e6e2', transparent: true, opacity: 0.55 }),
       LN
     );
+  rod.name = 'rod';
   for (const m of [rod, line]) {
     m.frustumCulled = false;
     m.visible = false;
@@ -289,6 +290,8 @@ export function makeFish(X) {
     q.setFromUnitVectors(UP, t2.divideScalar(l));
     m.setMatrixAt(i, m4.compose(tmp.copy(a).add(b).multiplyScalar(0.5), q, t2.set(r, l * 1.04, r)));
   };
+  let hands = '',
+    fed = null;
   const S = { mode: '', t: 0, id: null, got: 0, strain: 0, pull: 0, next: 1, cm: 0, bend: 0, k: 0 },
     tip = V(),
     hand = V(),
@@ -403,6 +406,7 @@ export function makeFish(X) {
       S.mode = 'cast';
       S.t = 0;
       S.id = null;
+      kids.act('cast', { at: V(at.x, at.y + 0.6, at.z) });
       X.face(Math.atan2(-(at.x - me.p.x), -(at.z - me.p.z)));
       snd.flap(0.3);
       if (!G().told.fish) {
@@ -422,6 +426,7 @@ export function makeFish(X) {
       if (!(g.basket?.[id] > 0)) return;
       g.basket[id]--;
       (g.ate ||= []).includes(id) || g.ate.push(id);
+      fed = id;
       buff = { fx: f.fx, t: LAST, say: f.say };
       snd.munch(0.7);
       snd.chord([2, 5, 7, 9], 0.06, 0.1);
@@ -584,13 +589,28 @@ export function makeFish(X) {
         b.style.setProperty('--s', S.strain.toFixed(3));
         b.classList.toggle('pull', S.pull > 0);
       }
+      if (kids.acts && S.mode !== hands && !kids.seat) {
+        // the kid and the rod belong together: waiting, pulling, and holding it up
+        const now = S.mode;
+        if (now === 'wait' && !(hands === 'cast' && kids.acts.name === 'cast' && kids.acts.S.t < 0.9)) {
+          kids.act('rod', { hold: () => S.mode === 'wait' || S.mode === 'bite' });
+          hands = now;
+        } else if (now !== 'wait') {
+          hands = now;
+          if (now === 'reel') kids.act('reel', { hold: () => S.mode === 'reel' });
+          else if (now === 'show') kids.act('show', { hold: () => S.mode === 'show' && S.t < 1.9 });
+        }
+      }
       rod.visible = on;
-      line.visible = bob.visible = on && !!S.mode;
+      // (once the fish is in his hands, line and float are wound up with the rod)
+      const wound = S.mode === 'show' ? 1 - sm(S.t / 0.2) : 1;
+      line.visible = bob.visible = on && !!S.mode && wound > 0.02;
+      bob.scale.setScalar(Math.max(0.02, wound));
       if (on) {
         X.hand(7, hand);
         const a = me.yaw,
           k = kids.tall / 1.5,
-          sw = S.mode === 'cast' ? Math.sin(cl(S.t / 0.5) * Math.PI) * 1.1 : 0,
+          sw = S.mode === 'cast' ? Math.sin(cl(S.t / 0.5) * Math.PI) * 0.5 : 0,
           bend =
             S.mode === 'reel'
               ? 0.35 + S.strain * 0.6 + Math.sin(T * 31) * 0.04 * S.pull
@@ -603,7 +623,15 @@ export function makeFish(X) {
           el0 = 0.8 + sw - S.bend * 0.15,
           L = 2.1 * k * sm(S.k),
           d = V(-Math.sin(ya), 0, -Math.cos(ya)),
+          // swung back it leans out to his left, clear of his head
+          up = UP.clone()
+            .add(V(Math.cos(kids.st.face), 0, -Math.sin(kids.st.face)).multiplyScalar(sw * 0.9))
+            .normalize(),
           pts = [];
+        // the wrist turns so that the handle lies along the closed hand
+        kids.sticks[0].d.copy(d).multiplyScalar(Math.cos(el0)).addScaledVector(up, Math.sin(el0)).normalize();
+        kids.sticks[0].to = S.mode === 'show' ? 0 : 1;
+        const grip = hand.clone().addScaledVector(kids.sticks[0].d, -0.3 * k);
         for (let i = 0; i <= SEG; i++) {
           const u = i / SEG,
             e = el0 - S.bend * u * u * 1.3,
@@ -613,12 +641,28 @@ export function makeFish(X) {
               ? prev
                   .clone()
                   .addScaledVector(d, (Math.cos(e) * L) / SEG)
-                  .addScaledVector(UP, (Math.sin(e) * L) / SEG)
-              : hand
-                  .clone()
-                  .addScaledVector(d, -0.28 * k)
-                  .addScaledVector(UP, -0.22 * k)
+                  .addScaledVector(up, (Math.sin(e) * L) / SEG)
+              : grip
           );
+        }
+        // whatever he does with it, it goes past his head and not through it
+        const kid = kids.kid,
+          b4 = kid?.R?.bones[4];
+        if (b4) {
+          const C = V(0, 3.62, 0.12).applyMatrix4(b4).applyMatrix4(kid.m.matrixWorld),
+            rad = 0.98 * kid.h,
+            w = C.clone().sub(hand),
+            dir = pts[4].clone().sub(hand).normalize(),
+            far = w.length(),
+            on0 = w.dot(dir) / far,
+            // (a hand that is nearer than that: straight past, and a little away from him)
+            least = far > rad ? Math.asin(rad / far) : Math.PI / 2 + cl((rad - far) / rad, 0, 0.5),
+            now = Math.acos(cl(on0, -1, 1));
+          if (now < least) {
+            const Q = new THREE.Quaternion().setFromAxisAngle(w.cross(dir).normalize(), least - now);
+            for (const p of pts) p.sub(hand).applyQuaternion(Q).add(hand);
+            kids.sticks[0].d.applyQuaternion(Q);
+          }
         }
         for (let i = 0; i < SEG; i++) stick(rod, i, pts[i], pts[i + 1], 0.03 * k * (1 - (i / SEG) * 0.8));
         rod.instanceMatrix.needsUpdate = true;
@@ -659,6 +703,27 @@ export function makeFish(X) {
           line.instanceMatrix.needsUpdate = true;
         }
       }
+      // what is eaten is held in both hands, and gets less with every bite
+      if (fed) {
+        const m = mesh(fed),
+          A = kids.acts?.S,
+          eats = kids.acts?.name === 'eat' && !S.mode;
+        if (eats) {
+          X.hand(7, tmp);
+          X.hand(10, t2);
+          const bites = [0.45, 0.81, 1.17].reduce((n, t) => n + sm((A.t - t) / 0.12), 0);
+          m.position.lerpVectors(tmp, t2, 0.5);
+          m.rotation.set(0.25, kids.st.face + Math.PI / 2, 0);
+          m.scale.setScalar(
+            Math.max(0.001, kids.tall * 0.24 * sm(A.t / 0.2) * (1 - bites * 0.3) * sm((1.45 - A.t) / 0.15))
+          );
+          m.visible = true;
+        }
+        if (!eats || A.t > 1.5) {
+          if (!S.id) m.visible = false;
+          if (A && !eats) fed = null;
+        }
+      }
       // the fish: a shape coming up to the bait, and then the one over your head
       if (S.id && S.mode) {
         const m = mesh(S.id);
@@ -669,19 +734,53 @@ export function makeFish(X) {
             X.hand(7, tmp);
             X.hand(10, t2);
             tmp.add(t2).multiplyScalar(0.5);
-            const f = kids.st.face;
-            tmp.x += Math.sin(f) * 0.07;
-            tmp.z += Math.cos(f) * 0.07;
+            const f = kids.st.face,
+              near0 = LOOK[S.id] ? 0.06 : 0.1;
+            tmp.x += Math.sin(f) * near0;
+            tmp.z += Math.cos(f) * near0;
             tmp.y += 0.05 * kids.tall + Math.sin(T * 3) * 0.01;
           }
-          m.position.lerpVectors(from, tmp, u);
-          m.position.y += Math.sin(u * Math.PI) * 1.2;
+          // it comes round him, broadside on, and never through him: the way is a turn about his head that ends in front of it
+          const s = k * sm((2.7 - S.t) * 5),
+            b4 = kids.kid?.R?.bones?.[4],
+            C = b4
+              ? V(0, 3.62, 0.12).applyMatrix4(b4).applyMatrix4(kids.kid.m.matrixWorld)
+              : V(me.p.x, me.p.y + 0.3 * kids.tall, me.p.z),
+            B = m.geometry.boundingBox || (m.geometry.computeBoundingBox(), m.geometry.boundingBox),
+            look = LOOK[S.id],
+            h = kids.kid?.h || 0,
+            // it rolls over on the way: how far it reaches up, and how far towards him, right now
+            roll = (1 - u) * 7,
+            ry = (B.max.y - B.min.y) * 0.5 * s,
+            rz = (look ? look.W * 1.06 : (B.max.z - B.min.z) * 0.5) * s,
+            tallNow = Math.hypot(ry * Math.cos(roll), rz * Math.sin(roll)),
+            wideNow = Math.hypot(ry * Math.sin(roll), rz * Math.cos(roll)),
+            a0 = Math.atan2(from.x - C.x, from.z - C.z),
+            a1 = Math.atan2(tmp.x - C.x, tmp.z - C.z),
+            // a fish lies with its belly on both palms; they are a little under the spot between the hands
+            lie = look ? look.H * 0.85 * s - 0.115 : 0,
+            y = from.y + (tmp.y + lie - from.y) * u + Math.sin(u * Math.PI) * 1.2;
+          let turn = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0));
+          // the short way round, and no change of mind while he turns to you
+          if (S.t > 0.05 && S.turn !== undefined) turn += Math.round((S.turn - turn) / (Math.PI * 2)) * Math.PI * 2;
+          S.turn = turn;
+          const a = a0 + turn * u,
+            r0 = Math.hypot(from.x - C.x, from.z - C.z),
+            r1 = Math.hypot(tmp.x - C.x, tmp.z - C.z),
+            // his mask is flat in front and wide at the sides
+            off = a - kids.st.face,
+            front = sm(Math.cos(off) * 2 - 1),
+            over = Math.max(0, Math.abs(y - C.y) - tallNow) / (1.3 * h || 1),
+            clear = over < 1 ? (1.02 + (0.71 - 1.02) * front) * h * Math.sqrt(1 - over * over) + wideNow : 0,
+            r = Math.max(r0 + (r1 - r0) * u, clear);
+          m.position.set(C.x + Math.sin(a) * r, y, C.z + Math.cos(a) * r);
+          m.name = 'catch';
+          m.rotation.order = 'YXZ';
           m.rotation.set(
-            0,
-            Math.atan2(camera.position.x - me.p.x, camera.position.z - me.p.z) + Math.sin(S.t * 2) * 0.35 + (1 - u) * 5,
+            roll,
+            a - Math.atan2(Math.sin(off), Math.cos(off)) * 0.25 * u * u * u + Math.sin(S.t * 2) * 0.06 * u,
             Math.sin(T * 13) * 0.12 * Math.exp(-S.t)
           );
-          const s = k * sm((2.7 - S.t) * 5);
           m.scale.setScalar(Math.max(0.001, s));
           m.visible = true;
           const w = (me.front = Math.atan2(camera.position.x - me.p.x, camera.position.z - me.p.z)),

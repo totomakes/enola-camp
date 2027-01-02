@@ -1,4 +1,5 @@
 // What only Jesterday has: its bridges, its lamps, and what the carnival people left behind. Every shape is built by hand from planks, cloth, rope and tin, like the rest of the world.
+import { hangMask, masks } from './masks.js';
 import { MT } from './look.js';
 import { TAU, on, rope, made, pick, rr, tuftOf, ROPE } from './kit.js';
 import { FIRSTYARD } from './firstyard.js';
@@ -232,20 +233,23 @@ export const JESTYARD = {
     made(b, 8, () => b.beam([0, 3.03, 0.72], [0, 2.9, 0.72], 0.012, ROPE));
     lampOf(b, 0, 2.94, 0.72, 1.3, 0.25);
     // a mask nailed to it, and a scrap of a poster
-    W(b, () => b.box(0.34, 0.42, 0.03, '#ead4a8', 0, 1.62, 0.12, [0, 0, 0.07]));
-    made(b, MT.PAINT, () => {
-      for (const s of [-1, 1]) b.blob(0.035, '#2b211d', s * 0.07, 1.68, 0.14, [1, 1.4, 0.3]);
-      b.tube(
-        [
-          [-0.1, 1.54, 0.14],
-          [0, 1.49, 0.145],
-          [0.1, 1.54, 0.14]
-        ],
-        0.014,
-        0.014,
-        '#b8402f'
-      );
-    });
+    const board = () => {
+      W(b, () => b.box(0.34, 0.42, 0.03, '#ead4a8', 0, 1.62, 0.12, [0, 0, 0.07]));
+      made(b, MT.PAINT, () => {
+        for (const s of [-1, 1]) b.blob(0.035, '#2b211d', s * 0.07, 1.68, 0.14, [1, 1.4, 0.3]);
+        b.tube(
+          [
+            [-0.1, 1.54, 0.14],
+            [0, 1.49, 0.145],
+            [0.1, 1.54, 0.14]
+          ],
+          0.014,
+          0.014,
+          '#b8402f'
+        );
+      });
+    };
+    masks.has('smiley') ? on(b, [0, 1.62, 0.12], [0, 0, 0.07], () => hangMask(b, 'smiley', 0.5)) : board();
     for (let i = 0; i < 5; i++)
       made(b, MT.STONE, () =>
         b.blob(rr(b, 0.1, 0.17), '#8d877c', Math.cos(i * 1.26) * 0.24, 0.02, Math.sin(i * 1.26) * 0.24, [1, 0.7, 1])

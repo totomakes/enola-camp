@@ -973,6 +973,7 @@ export function makeBells(X) {
   }
   const press = b => {
     b.key.classList.add('lit');
+    X.note?.(P(b.x, 1.02, 0.3, new THREE.Vector3()));
     clearTimeout(b.off);
     b.off = setTimeout(() => b.key.classList.remove('lit'), 170);
   };

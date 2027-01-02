@@ -802,6 +802,7 @@ export function makeTinker(X, rip, junk, finds) {
     solid(false);
     snd.clunk(1);
     snd.growl?.(0.25);
+    kids.act?.('board');
   };
   const roof = v => {
     const s = Math.sin(C.a),
@@ -1024,14 +1025,20 @@ export function makeTinker(X, rip, junk, finds) {
               me.p.copy(ok);
               me.p.y += (kids.on ? kids.floor : 1.2) + 0.02;
               me.v.set(0, 0, 0);
+              kids.deck = null;
+              kids.act?.('off');
               if (dog) near(1.5);
               X.say(`${STOPS[C.at][0]}. Mind the step.`, 3);
             }
           }
           if (api.riding && !C.sent) {
+            const { x, y, z } = me.p;
             roof(me.p);
             me.v.set(0, 0, 0);
-          }
+            // the roof is the floor now, and the feet go with it
+            if (kids.deck === C.y + 2.62) kids.ride?.(me.p.x - x, me.p.y - y, me.p.z - z, 0, me.p, 0);
+            kids.deck = C.y + 2.62;
+          } else if (kids.deck) kids.deck = null;
         }
       }
       // the dog keeps up, looks about, and has opinions

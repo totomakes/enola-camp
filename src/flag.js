@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { litMat } from './world.js';
 import { small as weak } from './look.js';
 import { inView } from './pace.js';
+import { BANNERS } from './banners.js';
 const G = {
   E: [
     [
@@ -66,9 +67,21 @@ function paint(kind) {
   const c = document.createElement('canvas');
   c.width = PW * 2;
   c.height = PH;
-  const x = c.getContext('2d');
+  const x = c.getContext('2d'),
+    own = BANNERS[kind];
   for (const back of [0, 1]) {
     const R = seeded(77);
+    if (own) {
+      x.save();
+      x.translate(back * PW, 0);
+      x.beginPath();
+      own.edge(x, PW, PH);
+      x.closePath();
+      x.clip();
+      own.draw(x, PW, PH, !!back, R);
+      x.restore();
+      continue;
+    }
     x.save();
     x.beginPath();
     x.rect(back * PW, 0, PW, PH);
@@ -209,7 +222,7 @@ function paint(kind) {
       m = new Uint8Array(PW * PH);
     for (let i = 0; i < m.length; i++) m[i] = a[i * 4 + 3] > 127 ? 1 : 0;
     const r = 7,
-      ik = kind === 'fort' ? [20, 26, 16] : [44, 12, 34];
+      ik = own ? own.ink : kind === 'fort' ? [20, 26, 16] : [44, 12, 34];
     for (let j = 0; j < PH; j++)
       for (let i = 14; i < PW; i++) {
         const k = j * PW + i;
@@ -287,6 +300,8 @@ function makeFlag(scene, kind, ox, oy, oz, len, hoist, taper, nu, nv, breeze) {
   mesh.userData.always = true;
   g.boundingSphere = new THREE.Sphere(new THREE.Vector3(ox, oy, oz), 5);
   scene.add(mesh);
+  const ball = g.boundingSphere.clone(),
+    who = { x: 0, y: 0, z: 0 };
   let acc = 0,
     T = breeze * 10;
   const pin = k => k % (nu + 1) === 0,
@@ -366,12 +381,21 @@ function makeFlag(scene, kind, ox, oy, oz, len, hoist, taper, nu, nv, breeze) {
     C,
     hard,
     mesh,
+    // up and down the pole, as somebody pulls the rope
+    lift(y) {
+      mesh.position.y = y;
+      ball.center.y = oy + y;
+    },
     step(dt, me) {
-      if (weak && !inView(g.boundingSphere, 60)) return;
+      if (!mesh.visible || Math.hypot(me.x - ox, me.z - oz) > 90) return;
+      if (weak && !inView(ball, 60)) return;
+      who.x = me.x;
+      who.y = me.y - mesh.position.y;
+      who.z = me.z;
       acc = Math.min(acc + dt, H * (weak ? 2.5 : 3.5)); // phones: a flag nobody sees hangs still
       while (acc >= H) {
         acc -= H;
-        tick(me);
+        tick(who);
       }
       g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = true;
     }
@@ -386,6 +410,11 @@ export function makeFlags(scene, W) {
   ];
   return {
     list: F,
+    add(kind, p, len, hoist, breeze) {
+      const f = makeFlag(scene, kind, p.x, p.y, p.z, len, hoist, 0.95, weak ? 16 : 22, weak ? 8 : 11, breeze);
+      F.push(f);
+      return f;
+    },
     step(dt, me) {
       for (const f of F) f.step(dt, me);
     }

@@ -125,6 +125,9 @@ export function makeNights(X, rip, junk) {
     sq = 0,
     got = [],
     nap = null,
+    cam = 0,
+    late = 0,
+    shot = null,
     beam = null,
     spin = null,
     veil = null,
@@ -378,9 +381,40 @@ export function makeNights(X, rip, junk) {
     sleep(i) {
       if (nap) return;
       nap = { i, t: 0, f: 0 };
+      kids.act('sleep', { hold: () => nap && nap.f < 2 });
       me.v.set(0, 0, 0);
-      dark(0.94);
       snd.chord([7, 4, 2, 0], 0.05, 0.32);
+    },
+    // from a corner of the room, so that you can see who is lying there
+    view(c, dt) {
+      // it stays for the stretch in the morning, unless you walk off
+      if (nap) late = nap.f < 2 ? 0 : nap.t;
+      else if (late) late = late > 2.7 || Math.hypot(me.v.x, me.v.z) > 0.5 ? 0 : late + dt;
+      const on = (nap && nap.f < 2) || (late > 0 && late < 2.7);
+      cam += ((on ? 1 : 0) - cam) * (1 - Math.exp(-(on ? 4.5 : 3) * dt));
+      if (cam < 0.01) return (shot = null) || c;
+      if (!shot) {
+        const o = rip.bunks.beds[nap.i].lie;
+        let best = -1;
+        shot = { p: V(), l: o.p.clone() };
+        for (let i = 0; i < 16; i++)
+          for (const up of [1.5, 1.1]) {
+            const a = o.a + (i / 16) * TAU,
+              d = V(Math.sin(a), up * 0.62, Math.cos(a)).normalize();
+            let l = 0.5;
+            while (l < 3 && !W.collide(o.p.clone().addScaledVector(d, l), 0.22)) l += 0.1;
+            const s = l + 0.5 * Math.cos(a - o.a) + 0.3 * Math.abs(Math.sin(a - o.a));
+            if (s > best) {
+              best = s;
+              shot.p.copy(o.p).addScaledVector(d, Math.max(0.9, l - 0.15));
+            }
+          }
+      }
+      if (late && !kids.lie) shot.l.lerp(tmp.copy(me.p).setY(me.p.y + 0.2), damp(5, dt));
+      const k = sm(cam);
+      c.p.lerp(shot.p, k);
+      c.l.lerp(shot.l, k);
+      return c;
     },
     get asleep() {
       return !!nap;
@@ -463,6 +497,14 @@ export function makeNights(X, rip, junk) {
       }
       if (nap) {
         nap.t += dt;
+        // you see yourself lie down before it gets dark
+        if (!nap.f && nap.t > 0.55 && !kids.lie) kids.lie = rip.bunks.beds[nap.i].lie;
+        if (!nap.f && nap.t > 0.75 && !nap.d) {
+          nap.d = 1;
+          dark(0.94);
+        }
+        // (the eyes open, you sit up with a stretch, and then it is down to the floor)
+        if (nap.f === 2 && nap.t > 0.55) kids.lie = null;
         me.v.multiplyScalar(1 - damp(12, dt));
         if (!nap.f && nap.t > 1.5) {
           nap.f = 1;
@@ -474,8 +516,14 @@ export function makeNights(X, rip, junk) {
           nap.t = 0;
           dark(0);
           snd.chord([0, 2, 4, 7], 0.05, 0.16);
-          kids.wave();
-        } else if (nap.f === 2 && nap.t > 1.1) nap = null;
+          nap.up = 1;
+        } else if (nap.f === 2 && nap.up && nap.t > 0.4) {
+          nap.up = 0;
+          kids.act('stretch');
+        } else if (nap.f === 2 && nap.t > 1.1) {
+          nap = null;
+          kids.lie = null;
+        }
       }
       if (go)
         for (const o of got)

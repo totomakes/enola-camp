@@ -29,6 +29,7 @@ import { BODIES, KITS, MOVING, WHEELS, NOSE, bodyOf, figures, fitted, slotOf, co
 
 const FIRE = {
   plain: [1, 0.52, 0.12],
+  kid: [1, 0.78, 0.25],
   cat: [1, 0.36, 0.5],
   fox: [1, 0.66, 0.16],
   gas: [0.75, 0.6, 1],
@@ -704,7 +705,7 @@ export function makeKart(X, rip) {
           L.add(b);
         }
       }, 7001),
-    who = () => (kids.on ? kids.id : 'wisp');
+    who = () => (kids.on ? kids.kid?.fit || kids.id : 'wisp');
   let worn = 'plain',
     lidK = 0;
   // how it drives now: speed, grip, hop, juice

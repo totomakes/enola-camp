@@ -31,6 +31,13 @@ export const LOOKS = {
     body: ['#3f9a94', '#f28a1e', '#ff9a24', 'JUGO'],
     p: 'Branches, a fruit crate and a great jug of orange. It was here before all of you.'
   },
+  kid: {
+    n: 'The Cap Runner',
+    who: 'the camp kid',
+    body: ['#2f7f86', '#d99a2e', '#4f7a4a', 'CAMP'],
+    p: 'Painted like a cap and a cloak. It goes wherever a path goes, and a little further.',
+    say: 'Teal for the cloak, gold for the cap. It already knows the way home.'
+  },
   cat: {
     n: 'The Shriekbox',
     who: 'the masked kid',

@@ -1,10 +1,12 @@
 // Everything there is to do in the First Camp: six memories that make something new appear, four fires, a swing, a slide, a boat, a flag, four stone foxes, eight smiling cubes, and the animals who live there.
 import * as THREE from 'three';
+import { masks } from './masks.js';
 import { Build } from './models.js';
 import { flame, flameMat } from './fire.js';
 import { GATE1, LANES1, POND, lane1, letter1, pondAt, F1 } from './firstmap.js';
 import { FIRSTWIRES } from './first.js';
 import { makeLampLine } from './firstcourse.js';
+import { U } from './world.js';
 import * as Q from './firstprops.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z),
@@ -148,7 +150,7 @@ const LATEN = {
   PANELS = [
     [93.2, -118.2],
     [84.7, -108.6],
-    [79.6, -102],
+    [74.5, -103],
     [73.6, -97]
   ],
   WORDS = [
@@ -320,7 +322,7 @@ export function makeFirstQuest(X, first) {
         await rest();
         return m;
       };
-    made = { geo, mesh, soft, fade };
+    made = { geo, mesh, soft, fade, group, spare };
     const face = (p, x, z) => Math.atan2(x - p.x, z - p.z);
     // the six
     const bench = P('bench', 0.42, 0, 0);
@@ -328,6 +330,11 @@ export function makeFirstQuest(X, first) {
     if (bench.y < ground(bench.x, bench.z) + 0.2) bench.y = ground(bench.x, bench.z) + 0.52;
     place.globe = bench;
     await put('globe', Q.globe, 9301, bench, 0.3);
+    {
+      const g = Q.bubble();
+      spare(g.geometry);
+      M.globe.add(g);
+    }
     await put('machine', Q.machine, 9302, place.machine, face(place.machine, 122, -132), fade, { still: 1 });
     await put(
       'lever',
@@ -380,19 +387,7 @@ export function makeFirstQuest(X, first) {
     for (let i = 0; i < 3; i++) {
       // each hangs from a stick you can see from the path
       const p = place.tags[i];
-      await put(
-        'pole' + i,
-        b => {
-          b.mt = 2;
-          b.beam([0, 0, 0], [0.05, 1.5, 0], 0.03, '#7a5038', { seg: 8 });
-          b.beam([0.04, 1.42, 0], [0.3, 1.52, 0.06], 0.018, '#7a5038', { seg: 7 });
-        },
-        9320 + i,
-        p,
-        i,
-        soft,
-        { still: 1 }
-      );
+      await put('pole' + i, Q.tagPole, 9320 + i, p, i, soft, { still: 1 });
       const q = V(0.29, 1.5, 0.06).applyAxisAngle(UP, i).add(p);
       M.tags.push(await put('tag' + i, b => Q.tag(b, TAGS[i][0]), 9325 + i, q, i));
       place.tags[i] = q;
@@ -400,7 +395,7 @@ export function makeFirstQuest(X, first) {
     // fires: stones and wood for the three new ones, and flames for all four
     for (const [i, p] of place.fires.entries()) {
       if (i) {
-        await put('pit' + i, b => pit(b), 9330 + i, p, i * 1.3, fade, { still: 1 });
+        await put('pit' + i, Q.pit, 9330 + i, p, i * 1.3, fade, { still: 1 });
       }
       const mats = [
           flameMat([1.5, 0.16, 0.01], [3.1, 0.85, 0.07], [4.2, 2.5, 0.6], { wild: 0.85, spd: 1.25 }),
@@ -439,30 +434,14 @@ export function makeFirstQuest(X, first) {
     // the door of the fox house
     {
       const o = first.at['fort-fox-house'];
-      await put(
-        'door',
-        b => {
-          b.mt = 2;
-          for (let i = 0; i < 5; i++)
-            b.box(0.24, 2.04, 0.06, ['#3f6f5a', '#386350', '#467a63'][i % 3], 0.12 + i * 0.243, 1.02, 0, [0, 0, 0], {
-              bevel: 0.01,
-              vary: 0.07
-            });
-          for (const y of [0.4, 1.6]) b.box(1.16, 0.13, 0.05, '#2f5544', 0.61, y, 0.045, [0, 0, 0], { bevel: 0.01 });
-          b.mt = 4;
-          b.blob(0.05, '#e0a53a', 1.08, 1.02, 0.08, [1, 1, 1], { rough: 0 });
-        },
-        9350,
-        P('fort-fox-house', -0.61, 0.1, 2.72),
-        o.a,
-        fade
-      );
+      await put('door', Q.foxDoor, 9350, P('fort-fox-house', -0.61, 0.1, 2.72), o.a, fade);
       door = { k: 0, col: { t: 1, x: o.x, z: o.z + 2.7, w: 0.64, d: 0.12, y0: o.y - 1, y1: o.y + 2.2 } };
       W.addCol([door.col]);
       const q = X.model('foxy');
       if (q) {
-        q.position.copy(P('fort-fox-house', 0, 1.02, -1.2));
-        q.scale.setScalar(0.5);
+        // its chin stands on the stump
+        q.position.copy(P('fort-fox-house', 0, masks.on ? 1.36 : 1.02, -1.2));
+        q.scale.setScalar(masks.on ? 0.38 : 0.5);
         q.rotation.x = -0.35;
         group.add(q);
         M.mask = q;
@@ -472,7 +451,9 @@ export function makeFirstQuest(X, first) {
     place.knot = P('tire-swing', 0.75, 4.62, 0);
     await put('swing', Q.swing, 9351, place.knot, 0, fade);
     place.flag = P('fort-flag-first', 0, 0, 0);
-    await put('flag', Q.flagCloth, 9352, place.flag.clone().setY(place.flag.y + 1.6), 0, fade);
+    // real cloth, like Enola's: the big one on its rope, and the old sheet by the path
+    M.flag = X.flags.add('first', place.flag.clone().add(V(0.09, 0.95, 0)), 2.9, 1.62, 1.7);
+    X.flags.add('sheet', P('flag', 0.09, 3.62, 0.02), 1.9, 1.05, 2.6);
     place.jar = P('fort-firefly-jar', 0, 1.4, 0);
     place.totem = P('fort-totem-first', 0, 1.3, 0);
     place.wall = P('fort-mask-wall', 0, 1.3, 0.5);
@@ -504,6 +485,10 @@ export function makeFirstQuest(X, first) {
       M.cubes.push(m);
     }
     M.stick = await put('stick', Q.marshmallow, 9370, V(0, -50, 0));
+    M.mallow = await put('mallow', b => Q.mallow(b, 0), 9371, V(0, -50, 0));
+    M.mallow.userData.c = [0, 1, 2].map(d =>
+      (d ? geo(b => Q.mallow(b, d), 9371).geo : M.mallow.geometry).attributes.color.array.slice()
+    );
     // who lives here
     const dock = P('dock-rope', -0.85, 0.6, 0.6);
     const hatch = P('goodneeds', -3.5, 0, 3.25);
@@ -517,14 +502,15 @@ export function makeFirstQuest(X, first) {
     M.folk = {};
     for (const [i, id] of Object.keys(Q.FOLK).entries()) {
       const o = Q.FOLK[id],
+        sh = Q.SHOULDER(o),
         g = new THREE.Group(),
         gg = k => geo(b => Q.ANIMAL[k](b, o), 9380 + i * 5 + k.length);
       const parts = {};
       for (const [k, n, p] of [
         ['body', 'body', [0, 0, 0]],
         ['head', 'head', [0, 0.78, 0.02]],
-        ['armL', 'arm', [0.27, 0.66, 0.02]],
-        ['armR', 'arm', [-0.27, 0.66, 0.02]],
+        ['armL', 'arm', [sh[0], sh[1], sh[2]]],
+        ['armR', 'arm', [-sh[0], sh[1], sh[2]]],
         ['tail', 'tail', [0, 0.25, -0.2]]
       ]) {
         if (n === 'tail' && o.frog) continue;
@@ -543,6 +529,7 @@ export function makeFirstQuest(X, first) {
       if (id !== 'pocket') W.addCol([{ t: 0, x: p.x, z: p.z, r: 0.34, y0: p.y - 0.3, y1: p.y + 1.1 }]);
       M.folk[id] = {
         id,
+        ph: i * 1.9,
         o,
         g,
         parts,
@@ -577,6 +564,7 @@ export function makeFirstQuest(X, first) {
       M.lever,
       M.kid,
       M.stick,
+      M.mallow,
       ...M.tags,
       ...M.cubes,
       ...M.fox,
@@ -584,36 +572,104 @@ export function makeFirstQuest(X, first) {
     ];
     ready = true;
   }
-  const pit = b => {
-    b.mt = 3;
-    for (let i = 0; i < 11; i++) {
-      const a = (i * TAU) / 11;
-      b.blob(
-        0.17 + (i % 3) * 0.025,
-        ['#8d877c', '#a39b8e', '#77716a'][i % 3],
-        Math.cos(a) * 0.66,
-        0.07,
-        Math.sin(a) * 0.66,
-        [1, 0.8, 1.1],
-        { vary: 0.1 }
-      );
-    }
-    b.cyl(0.6, 0.62, 0.05, '#2c2624', 0, 0.01, 0, [0, 0, 0], { seg: 20 });
-    for (let i = 0; i < 5; i++) {
-      const a = i * 1.256;
-      b.mt = 9;
-      b.beam(
-        [Math.cos(a) * 0.55, 0.05, Math.sin(a) * 0.55],
-        [Math.cos(a) * 0.06, 0.42, Math.sin(a) * 0.06],
-        0.055,
-        ['#3a2a22', '#5b4030'][i % 2],
-        { seg: 8 }
-      );
-    }
-    b.mt = 2;
-    b.beam([0.9, 0.16, 0.9], [1.5, 0.16, 0.2], 0.15, '#7a5038', { seg: 11 });
+  // ------------------------------------------------------------ the lit thread along every footpath, and the same one on the cloth
+  let lit = null;
+  const thread = () => {
+    if (lit) return;
+    const t = place.table,
+      pos = [],
+      at = [],
+      idx = [],
+      // every path as one ribbon: P says where a spot of the camp is, w how wide the ribbon is there
+      lay = (P, w, step) => {
+        for (const l of LANES1) {
+          const c = new THREE.CatmullRomCurve3(
+              l.map(([x, z]) => V(x, 0, z)),
+              false,
+              'centripetal'
+            ),
+            n = Math.max(2, Math.round(c.getLength() / step)),
+            i0 = pos.length / 3;
+          for (let i = 0; i <= n; i++) {
+            const p = c.getPointAt(i / n),
+              d = c.getTangentAt(i / n),
+              q = Math.hypot(p.x - t.x, p.z - t.z);
+            for (const s of [-1, 1]) {
+              pos.push(...P(p.x - d.z * w * s, p.z + d.x * w * s));
+              at.push(q, s);
+            }
+            if (i < n) {
+              const k = i0 + i * 2;
+              idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
+            }
+          }
+        }
+      },
+      mat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        polygonOffset: true,
+        polygonOffsetFactor: -3,
+        polygonOffsetUnits: -12,
+        uniforms: { t: { value: 0 }, time: U.time, day: U.day },
+        vertexShader:
+          'attribute vec2 at;varying vec2 a;void main(){a=at;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+        fragmentShader: `uniform float t,time,day;varying vec2 a;void main(){float r=t*9.-a.x,k=smoothstep(0.,5.,r)*smoothstep(22.,17.5,t),e=1.-abs(a.y),core=smoothstep(.35,.75,e),soft=smoothstep(0.,.6,e),front=exp(-r*r*.02)*step(0.,r),
+  run=.72+.28*sin(time*3.-a.x*.55);vec3 c=mix(vec3(1.4,.2,.01),vec3(2.9,.95,.1),core)*(.6+.5*day)*(run+front*1.2);gl_FragColor=vec4(c,k*(soft*.5+core*.5));}`
+      }),
+      make = parent => {
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pos.splice(0), 3));
+        g.setAttribute('at', new THREE.Float32BufferAttribute(at.splice(0), 2));
+        g.setIndex(idx.splice(0));
+        made.spare(g);
+        const m = new THREE.Mesh(g, mat);
+        m.renderOrder = 2;
+        m.frustumCulled = false;
+        m.visible = false;
+        m.userData.always = true;
+        parent.add(m);
+        return m;
+      };
+    lay((x, z) => [x, ground(x, z) + 0.05, z], 0.24, small ? 0.8 : 0.45);
+    const a = make(made.group);
+    lay((x, z) => Q.onCloth(x, z), 1.1, 2);
+    const b = make(M.table);
+    b.updateMatrixWorld(true);
+    lit = { mat, list: [a, b] };
   };
-
+  // ------------------------------------------------------------ the snow it shakes loose: soft flakes, drawn over what is behind them so that they show by day
+  let flakes = null;
+  const snowfall = () => {
+    const n = small ? 700 : 2200,
+      g = new THREE.BufferGeometry(),
+      p = new Float32Array(n * 3),
+      r = new Float32Array(n * 2);
+    for (let i = 0; i < n; i++) {
+      p.set([(i * 0.618034) % 1, (i * 0.754878) % 1, (i * 0.569841) % 1], i * 3);
+      r.set([(i * 0.3819) % 1, (i * 0.2451) % 1], i * 2);
+    }
+    g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+    g.setAttribute('r', new THREE.BufferAttribute(r, 2));
+    flakes = new THREE.Points(
+      g,
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        uniforms: { time: U.time, day: U.day, k: { value: 0 }, px: { value: 800 } },
+        // the flakes live in a box that moves with you, so they never run out
+        vertexShader: `uniform float time,px,k;attribute vec2 r;varying float a;void main(){vec3 B=vec3(22.,11.,22.);
+  vec3 q=position*B+vec3(sin(time*.6+r.x*40.)*.5,-time*(.75+r.y*.8),cos(time*.5+r.y*40.)*.5);q=mod(q-cameraPosition+vec3(11.,4.5,11.),B);
+  vec3 e=min(q,B-q);a=min(1.,min(e.x,min(e.y,e.z))/1.6)*k;vec4 p=viewMatrix*vec4(cameraPosition+q-vec3(11.,4.5,11.),1.);a*=smoothstep(.5,1.6,-p.z);gl_Position=projectionMatrix*p;gl_PointSize=clamp((.06+.075*r.x*r.x)*px/max(.3,-p.z),1.2,26.);}`,
+        fragmentShader:
+          'uniform float day;varying float a;void main(){float r=length(gl_PointCoord-.5)*2.;if(r>1.||a<.01)discard;gl_FragColor=vec4(mix(vec3(.3,.38,.55),vec3(1.15,1.2,1.3),day),a*.92*smoothstep(1.,.35,r));}'
+      })
+    );
+    flakes.frustumCulled = false;
+    flakes.renderOrder = 4;
+    scene.add(flakes);
+  };
   // ------------------------------------------------------------ signs out of the machine
   const signs = [];
   function plant(s) {
@@ -1295,6 +1351,8 @@ export function makeFirstQuest(X, first) {
       snd.splash(0.5);
     };
   let hop = null;
+  // how done it is after t seconds: 0 white, 1 golden, 2 burnt
+  const toast = t => sm(t / 4.2) + sm((t - 6.2) / 1.6);
   const roast = i => {
       if (!(st().marsh > 0) || stick) return;
       st().marsh--;
@@ -1431,6 +1489,7 @@ export function makeFirstQuest(X, first) {
         2.8,
         0,
         () => {
+          thread();
           trail = 0;
           snd.chord([0, 2, 4, 5, 7, 9], 0.05, 0.16);
           remember('camp');
@@ -1834,6 +1893,9 @@ export function makeFirstQuest(X, first) {
         kids.hop.mode = 'ground';
         kids.hop.vy = 0;
       }
+      // the view comes round behind you, so that you fly off ahead and not into the glass
+      if ((ride?.k === 'swing' || ride?.k === 'slide') && (ride.view = (ride.view || 0) + dt) < 1.4)
+        me.yaw += turn(me.yaw, Math.PI) * damp(4.5, dt) * sm(ride.view * 4);
       if (ride?.k === 'swing') {
         swing.t -= dt;
         if (J && !ride.held && swing.t <= 0) {
@@ -1856,7 +1918,7 @@ export function makeFirstQuest(X, first) {
           place.knot.z + Math.sin(swing.a) * (L + 0.1)
         );
         seat.q.setFromEuler(E.set(-swing.a, 0, 0));
-        seat.st = 0;
+        seat.st = seat.glee = 0;
         me.p.copy(seat.p).setY(seat.p.y + 0.5);
       } else if (ride?.k === 'slide') {
         ride.t += dt * (0.35 + 1.1 * Math.min(1, ride.t * 1.3));
@@ -1876,7 +1938,11 @@ export function makeFirstQuest(X, first) {
               : (-(D - 0.42) * 0.5 * Math.sin(((v - 0.1) / 0.76) * Math.PI) * Math.PI) / 0.76 / 4.1;
         ride.s = (ride.s || 0) + (slope - (ride.s || 0)) * damp(14, dt + e * 0);
         seat.p.set(o.x + 1, o.y + y + 0.16, o.z + 2 + 4.1 * v);
-        seat.q.setFromEuler(E.set(-Math.atan(ride.s), 0, 0));
+        // you sit up and lean back a little; the legs lie along the slide
+        ride.lean = (ride.lean || 0) + (Math.atan(-ride.s) - (ride.lean || 0)) * damp(9, dt);
+        seat.q.setFromEuler(E.set(-0.16 + 0.12 * ride.lean, 0, 0));
+        seat.legs = 0.04 + ride.lean * 1.05;
+        seat.glee = sm(ride.t * 3.5);
         seat.st = 0;
         me.p.copy(seat.p).setY(seat.p.y + 0.5);
         if (Math.floor(ride.t * 9) !== ride.n) {
@@ -2011,6 +2077,16 @@ export function makeFirstQuest(X, first) {
       }
     },
     show(dt, T, eye) {
+      if (snow > 0 && !flakes) snowfall();
+      if (flakes) {
+        flakes.visible = snow > 0.004;
+        flakes.material.uniforms.k.value = sm(snow);
+        flakes.material.uniforms.px.value = X.px();
+      }
+      if (lit) {
+        lit.mat.uniforms.t.value = trail;
+        for (const m of lit.list) m.visible = trail < 22;
+      }
       for (const o of signs) {
         const u = o.k - 1,
           e = 1 + 2.2 * u * u * u + 1.2 * u * u;
@@ -2048,7 +2124,7 @@ export function makeFirstQuest(X, first) {
       M.swing.rotation.z = Math.sin(T * 0.6) * 0.012;
       const up = s.flag ? 1 : cl((s.pull || 0) / 7);
       flagK += (up - flagK) * damp(3.2, dt);
-      M.flag.position.y = place.flag.y + 1.75 + flagK * 6;
+      M.flag.lift(flagK * 5.9);
       for (const [i, m] of M.tags.entries()) m.rotation.z = Math.sin(T * 1.7 + i * 2) * 0.13;
       M.cubes.forEach((m, i) => {
         const u = m.userData,
@@ -2138,23 +2214,54 @@ export function makeFirstQuest(X, first) {
           y = near ? cl(turn(f.g.rotation.y, a), -1, 1) : Math.sin(T * 0.37 + f.o.s * 9) * 0.45,
           br = Math.sin(T * 1.9 + f.o.s * 5);
         // somebody who talks to you turns round to do it
-        const full = f.talk > 0 && id !== 'pocket' ? a : f.a;
-        f.g.rotation.y += turn(f.g.rotation.y, full) * damp(3.2, dt);
-        f.yaw += (y - f.yaw) * damp(4, dt);
+        const full =
+            (f.talk > 0 || (near && Math.abs(f.yaw) > 0.85)) && id !== 'pocket' ? a : near ? f.g.rotation.y : f.a,
+          off = turn(f.g.rotation.y, full);
+        // the head is quick, the body comes after it, shuffling round on both feet
+        f.tv = (f.tv || 0) + ((Math.abs(off) > 0.12 ? cl(off * 3.2, -2.6, 2.6) : 0) - (f.tv || 0)) * damp(7, dt);
+        f.g.rotation.y += f.tv * dt;
+        f.step = (f.step || 0) + Math.abs(f.tv) * dt * 4.5;
+        f.yaw += (y - f.yaw) * damp(near ? 6 : 2.5, dt) - f.tv * dt * 0.8;
+        // left alone, each has something to do
+        f.job = (f.job || 0) + ((near ? 0 : sm(Math.sin(T * 0.5 + f.ph) * 2 + 1.3)) - (f.job || 0)) * damp(3, dt);
+        const j = f.job,
+          foot = Math.sin(f.step) * cl(Math.abs(f.tv)),
+          sway = Math.sin(T * 0.7 + f.ph * 1.7);
+        let jx = 0,
+          jz = 0,
+          jl = 0,
+          jr = 0;
+        if (id === 'ember')
+          ((jx = 0.2 * j), (jl = -j * (0.75 + 0.3 * Math.sin(T * 3.1))), (jr = -j * 0.35)); // pokes the fire
+        else if (id === 'pocket')
+          ((jz = 0.07 * j * Math.sin(T * 1.7)),
+            (jl = -j * (0.8 + 0.35 * Math.sin(T * 3.4))),
+            (jr = -j * (0.8 - 0.35 * Math.sin(T * 3.4)))); // sorts what is for sale
+        else if (id === 'ploop')
+          ((jx = -0.1 * j), (jl = jr = -0.5 * j * Math.max(0, Math.sin(T * 1.1)))); // sings to the pond
+        else ((jx = 0.12 * j), (jr = -j * (0.9 + 0.25 * Math.sin(T * 5.2))), (jl = -j * 0.55)); // stirs the pot
         f.nod += ((f.talk > 0 ? Math.sin(T * 11) * 0.09 : 0) - f.nod) * damp(12, dt);
-        P.body.scale.set(1 + br * 0.008, 1 + br * 0.014, 1 + br * 0.012);
+        const croak = id === 'ploop' ? Math.max(0, Math.sin(T * 6.5)) * 0.05 * j : 0;
+        P.body.scale.set(1 + br * 0.008 + croak, 1 + br * 0.014 - croak * 0.5, 1 + br * 0.012 + croak);
+        P.body.rotation.set(jx * 0.5 + (f.talk > 0 ? 0.05 : 0), f.yaw * 0.16, sway * 0.03 + foot * 0.07 + jz);
         P.head.position.y = 0.78 + br * 0.008;
-        P.head.rotation.set(f.nod + (near ? -0.06 : 0.04), f.yaw, Math.sin(T * 0.8 + f.o.s) * 0.04);
+        P.head.position.x = -(sway * 0.03 + foot * 0.07 + jz) * 0.7;
+        P.head.position.z = 0.02 + jx * 0.36;
+        P.head.rotation.set(
+          f.nod + (near ? -0.06 : 0.04) + jx * 0.8 - croak * 2,
+          f.yaw,
+          Math.sin(T * 0.8 + f.o.s) * 0.04
+        );
         const w = sm(f.wave * 1.4);
         P.armL.rotation.set(
-          Math.sin(T * 1.3) * 0.06 - (f.talk > 0 ? 0.35 : 0) * (0.6 + 0.4 * Math.sin(T * 5)),
+          jl + Math.sin(T * 1.3) * 0.06 - (f.talk > 0 ? 0.35 : 0) * (0.6 + 0.4 * Math.sin(T * 5)),
           0,
-          0.25 + w * (2.1 + Math.sin(T * 12) * 0.3)
+          0.17 + w * (2.15 + Math.sin(T * 12) * 0.3)
         );
         P.armR.rotation.set(
-          Math.sin(T * 1.3 + 2) * 0.06 - (f.talk > 0 ? 0.35 : 0) * (0.6 - 0.4 * Math.sin(T * 5)),
+          jr + Math.sin(T * 1.3 + 2) * 0.06 - (f.talk > 0 ? 0.35 : 0) * (0.6 - 0.4 * Math.sin(T * 5)),
           0,
-          -0.25
+          -0.17
         );
         if (P.tail) P.tail.rotation.set(0, Math.sin(T * (1.4 + near * 2)) * (0.25 + near * 0.2), 0);
       }
@@ -2163,48 +2270,51 @@ export function makeFirstQuest(X, first) {
           lit = f.k;
         f.g.visible = lit > 0.02;
         f.g.scale.setScalar(0.25 + 0.75 * sm(lit) + f.flare * 0.3);
-        for (const m of f.mats) m.uniforms.k.value = sm(lit) * (1 + f.flare * 0.5) * (1 - snow * 0.25);
+        for (const m of f.mats)
+          m.uniforms.k.value = sm(lit) * (1 + f.flare * 0.5) * (1 - snow * 0.25) * (0.42 + 0.58 * U.day.value);
       });
       // the marshmallow, held out from your side towards the fire
-      M.stick.visible = !!stick;
+      M.stick.visible = M.mallow.visible = !!stick;
       if (stick) {
         const p = place.fires[stick.i];
         stick.k += ((stick.done ? 0 : 1) - stick.k) * damp(6, dt);
         const a = Math.atan2(p.x - me.p.x, p.z - me.p.z),
           d = Math.hypot(p.x - me.p.x, p.z - me.p.z);
         kids.face += turn(kids.face, a) * damp(8, dt);
-        M.stick.position.set(
-          me.p.x + Math.sin(a) * 0.3 - Math.cos(a) * 0.3,
+        // held out to your right, so that you can see it past yourself; the tip stays at the edge of the flames
+        const rx = -Math.cos(a),
+          rz = Math.sin(a),
+          up = (1 - stick.k) * 0.7 + Math.sin(T * 2) * 0.015;
+        t2.set(
+          me.p.x + Math.sin(a) * 0.22 + rx * 0.34,
           me.p.y - kids.floor + kids.tall * 0.5,
-          me.p.z + Math.cos(a) * 0.3 + Math.sin(a) * 0.3
+          me.p.z + Math.cos(a) * 0.22 + rz * 0.34
         );
-        M.stick.rotation.set(-0.02 + (1 - stick.k) * 1.1 + Math.sin(T * 2) * 0.02, a - 0.15, 0, 'YXZ');
-        M.stick.scale.set(1, 1, Math.max(0.3, (d - 0.3) / 1.15) * (0.4 + 0.6 * stick.k));
+        tmp
+          .set(p.x - Math.sin(a) * 0.32 + rx * 0.66, p.y + 0.78, p.z - Math.cos(a) * 0.32 + rz * 0.66)
+          .lerp(t2, 0.55 * (1 - stick.k));
+        tmp.y += up;
+        const g = tmp.sub(t2),
+          l = g.length();
+        M.stick.position.copy(t2);
+        M.stick.rotation.set(-Math.asin(g.y / l), Math.atan2(g.x, g.z), 0, 'YXZ');
+        M.stick.scale.set(1.3, 1.3, l / Q.MALLOW);
+        M.mallow.position.copy(t2).add(g);
+        M.mallow.rotation.set(M.stick.rotation.x, M.stick.rotation.y, T * 0.5, 'YXZ');
+        M.mallow.scale.setScalar(1.5);
+        // white, golden, black: you can watch it turn
+        const w = toast(stick.t);
+        if (Math.abs(w - (M.mallow.userData.w ?? -1)) > 0.01) {
+          M.mallow.userData.w = w;
+          const c = M.mallow.geometry.attributes.color,
+            [c0, c1] = M.mallow.userData.c.slice(w < 1 ? 0 : 1),
+            k = w < 1 ? w : w - 1;
+          for (let i = 0; i < c.array.length; i++) c.array[i] = c0[i] + (c1[i] - c0[i]) * k;
+          c.needsUpdate = true;
+        }
       }
     },
     draw(dot, T, eye) {
-      if (snow > 0.01) {
-        // flakes live in a box that moves with you, so they never run out
-        const n = small ? 170 : 420;
-        for (let i = 0; i < n; i++) {
-          const a = i * 0.618034,
-            b = i * 0.754878,
-            c = i * 0.569841,
-            B = 15,
-            x = ((((a % 1) * 2 * B + Math.sin(T * 0.6 + i) * 0.5 - eye.x) % (2 * B)) + 2 * B) % (2 * B),
-            y = ((((b % 1) * 12 - T * (0.8 + (i % 5) * 0.13) - eye.y) % 12) + 12) % 12,
-            z = ((((c % 1) * 2 * B + Math.cos(T * 0.5 + i) * 0.5 - eye.z) % (2 * B)) + 2 * B) % (2 * B),
-            e = Math.min(1, (B - Math.abs(x - B)) / 3, (B - Math.abs(z - B)) / 3, (6 - Math.abs(y - 6)) / 1.5);
-          dot(
-            tmp.set(eye.x + x - B, eye.y + y - 5, eye.z + z - B),
-            0.09 + (i % 4) * 0.035,
-            0.92,
-            0.97,
-            1,
-            0.85 * e * sm(snow)
-          );
-        }
-      }
       if (dust > 0 && kids.on) {
         for (const o of prints) {
           const u = (T - o.t) / 9;
@@ -2397,7 +2507,7 @@ export function makeFirstQuest(X, first) {
           for (let i = 0; i < l.length - 1; i++) {
             const [x0, z0] = l[i],
               [x1, z1] = l[i + 1],
-              n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / (small ? 1.9 : 1.15)));
+              n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / (small ? 4.5 : 2.6)));
             for (let j = 0; j < n; j++) {
               const x = x0 + ((x1 - x0) * j) / n,
                 z = z0 + ((z1 - z0) * j) / n,
@@ -2435,12 +2545,15 @@ export function makeFirstQuest(X, first) {
             for (let j = 0; j < 5; j++) dot(tmp.set(p.x, 0.6 + j * 0.5, p.z), 0.5 - j * 0.07, 1, 0.9, 0.5, 0.5);
         });
       if (stick && !stick.done) {
-        const p = place.fires[stick.i],
-          g = cl(stick.t / 4.2),
+        const g = cl(stick.t / 4.2),
           b = cl((stick.t - 6.4) / 1.6);
-        t2.set(p.x + (me.p.x - p.x) * 0.1, me.p.y - kids.floor + kids.tall * 0.5 + 0.05, p.z + (me.p.z - p.z) * 0.1);
-        // white, then golden, then on fire
-        dot(t2, 0.75 + b * 0.7, 1, 1 - g * 0.3 - b * 0.35, 0.9 - g * 0.65 - b * 0.15, g < 1 ? 0.25 + g * 0.3 : 0.85);
+        t2.copy(M.mallow.position);
+        // on fire, when it has been in too long
+        if (b > 0)
+          for (let i = 0; i < 4; i++) {
+            const u = (T * 1.7 + i / 4) % 1;
+            dot(tmp.copy(t2).setY(t2.y + 0.04 + u * 0.26), 0.3 * (1 - u * 0.6), 1, 0.45 - u * 0.25, 0.08, b * (1 - u));
+          }
         if (g >= 1 && !b)
           for (let i = 0; i < 6; i++)
             dot(

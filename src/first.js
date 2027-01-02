@@ -1,6 +1,7 @@
 // The First Camp, where every kid of the Fort Gotten world wakes up. Put together a piece at a time while you walk towards it, like Ripio. What people remember here makes new things grow: those pieces wait in late until somebody calls grow().
 import { offTree } from './waymap.js';
 import * as THREE from 'three';
+import { masks } from './masks.js';
 import { Build, rng } from './models.js';
 import { areaKit, cutSheet } from './areakit.js';
 import { letGo, U } from './world.js';
@@ -87,6 +88,7 @@ export function makeFirst(X) {
   const late = {},
     at = {};
   async function build() {
+    await masks.ready;
     const t0 = performance.now(),
       R = rng(4711),
       ns = W.ns;

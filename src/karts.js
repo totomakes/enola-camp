@@ -1515,7 +1515,7 @@ export const STATS = [
     at: {}
   },
   // what Ginger has put on the nose of the juice kart pushes the front part out
-  NOSE = { cat: [0, -0.06, 0.16], fox: [0, 0, 0.86], gas: [0, 0, 0.28], wisp: [0, -0.06, 0.12] };
+  NOSE = { kid: [0, -0.02, 0.2], cat: [0, -0.06, 0.16], fox: [0, 0, 0.86], gas: [0, 0, 0.28], wisp: [0, -0.06, 0.12] };
 // slot, its name, and what goes there: [id, name, what it does, scrap, [speed, grip, hop, juice]].
 // A part with no name here is an old one: it is sold as it always was, and gives without taking
 export const SLOTS = [

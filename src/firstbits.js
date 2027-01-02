@@ -43,10 +43,48 @@ const BARK = ['#7a5038', '#6a4430', '#8a5c40'],
   V = (...a) => new THREE.Vector3(...a);
 // how many corners: near on a computer, near on a phone, far off
 export const few = (b, a, c, d) => (b.far ? d : b.constructor.lite ? c : a);
+const cl = (v, a, c) => Math.min(c, Math.max(a, v));
+// finding the skin of something sculpted again, to lay clothes and lines on it: S are its parts, as sculpt takes them
+export const field = S => {
+  S = S.flat(9);
+  return (x, y, z) => {
+    let d = 9;
+    for (const s of S) {
+      let e = s.f(x, y, z);
+      const k = s.k;
+      if (s.cut) {
+        e = -e;
+        const t = cl(0.5 - (0.5 * (d - e)) / k, 0, 1);
+        d = d + (e - d) * t + k * t * (1 - t);
+      } else if (e < d + k) {
+        const t = cl(0.5 + (0.5 * (d - e)) / k, 0, 1);
+        d = d + (e - d) * t - k * t * (1 - t);
+      }
+    }
+    return d;
+  };
+};
+// from outside towards o, against direction d: where the skin is, lifted by off
+export const hit = (F, o, d, off = 0, far = 0.75) => {
+  const l = Math.hypot(...d),
+    q = d.map(v => v / l);
+  let t = far;
+  for (let i = 0; i < 40 && t > 0; i++) {
+    const e = F(o[0] + q[0] * t, o[1] + q[1] * t, o[2] + q[2] * t) - off;
+    if (e < 0.0012) break;
+    t -= e * 0.85;
+  }
+  t = Math.max(t, 0);
+  return o.map((v, i) => v + q[i] * t);
+};
 // a skin over f(u, v): u goes round, v goes up. col may be a function of the cell
 export const hull = (b, f, nu, nv, col, o = {}) => {
   const by = {},
-    Q = [];
+    Q = [],
+    tone = [],
+    // small things are made in one piece: every piece swells by its own hair's breadth, and between two colours a gap would show
+    whole = o.whole && b.mt !== MT.LEAF,
+    from = b.c.length;
   for (let i = 0; i <= nu; i++) {
     Q[i] = [];
     for (let j = 0; j <= nv; j++) Q[i][j] = f((o.open ? i : i % nu) / nu, j / nv);
@@ -59,7 +97,8 @@ export const hull = (b, f, nu, nv, col, o = {}) => {
         .lengthSq() < 1e-13
     )
       return;
-    (by[c] ||= []).push(...p, ...(o.flip ? r : q), ...(o.flip ? q : r));
+    if (whole) tone.push(c);
+    (by[whole ? '#ffffff' : c] ||= []).push(...p, ...(o.flip ? r : q), ...(o.flip ? q : r));
   };
   for (let i = 0; i < nu; i++)
     for (let j = 0; j < nv; j++) {
@@ -69,7 +108,23 @@ export const hull = (b, f, nu, nv, col, o = {}) => {
       tri(c, Q[i][j], Q[i + 1][j + 1], Q[i + 1][j]);
     }
   for (const c in by) raw(b, by[c], c, { vary: o.vary ?? 0.05, sway: o.sway, glow: o.glow });
+  const known = {};
+  tone.forEach((c, i) => {
+    const k = (known[c] ||= new THREE.Color(c));
+    for (let j = from + i * 9; j < from + i * 9 + 9; j += 3) {
+      b.c[j] *= k.r;
+      b.c[j + 1] *= k.g;
+      b.c[j + 2] *= k.b;
+    }
+  });
 };
+const mixed = (a, c, t) => new THREE.Color(a).lerp(new THREE.Color(c), Math.min(1, Math.max(0, t))).getStyle();
+// wood that burnt from v on, with no clean line between
+export const charred = (col, at) => (u, v) =>
+  mixed(col, '#1f1916', (v - at + 0.09 * Math.sin(u * TAU * 2 + 1) + 0.05 * Math.sin(u * TAU * 5)) * 4.5 + 0.5);
+// ash: dark where the fire was, pale and dusty towards the stones
+export const ashes = (u, v) =>
+  mixed('#837b74', '#35302d', v * 0.95 + 0.16 * Math.sin(u * TAU * 3 + v * 5) + 0.1 * Math.sin(u * TAU * 7 - v * 9));
 // a branch or a trunk along points, never quite round: r(v) is how thick. cut: pale sawn ends with their rings
 export const limb = (b, pts, r, col, o = {}) => {
   const curve = new THREE.CatmullRomCurve3(pts.map(p => V(...p))),
@@ -99,7 +154,7 @@ export const limb = (b, pts, r, col, o = {}) => {
         .addScaledVector(q.d, lift)
         .toArray();
     };
-  made(b, o.mt ?? MT.BARK, () => hull(b, (u, v) => at(u, Math.round(v * m)), n, m, col, { vary: 0.1 }));
+  made(b, o.mt ?? MT.BARK, () => hull(b, (u, v) => at(u, Math.round(v * m)), n, m, col, { vary: o.vary ?? 0.1 }));
   if (o.cut)
     N(b, () => {
       for (const e of o.cut === 1 ? [0, 1] : [o.cut > 1 ? 1 : 0]) {
@@ -1028,7 +1083,7 @@ export const FIRSTBITS = {
       ],
       v => 0.046 - 0.014 * v,
       '#9a6a44',
-      { m: few(b, 6, 3, 2), n: few(b, 9, 6, 5), rough: 0.1 }
+      { m: few(b, 20, 6, 2), n: few(b, 14, 8, 5), rough: 0.03, mt: MT.WOOD, vary: 0.012 }
     );
     wrap(b, 0.025, 1.86, 0.01, 0.07, few(b, 4, 2, 1), ROPE, 0.02);
     wrap(b, 0.025, 2.04, 0.01, 0.07, few(b, 3, 2, 1), ROPE, 0.02);
@@ -1039,35 +1094,6 @@ export const FIRSTBITS = {
       [0.01, -0.12, 0.11]
     ])
       stone(b, r, [x, 0.15, z], [1, 0.8, 1], pick(b, ['#9a8f82', '#c4b394', '#827c7a']));
-    // an old bedsheet with a fox sewn on, chewed at the far end
-    const Y = (u, v) => 4.24 - 0.98 * v - 0.24 * u * u + 0.07 * Math.sin(u * 7),
-      Z = u => 0.02 + 0.14 * Math.sin(u * 6) * u;
-    cloth(
-      b,
-      (u, v) => [0.07 + 1.5 * u - (u > 0.9 ? 0.16 * (Math.floor(v * 8) % 2) : 0), Y(u, v), Z(u)],
-      few(b, 18, 10, 6),
-      8,
-      (u, v) => (v < 0.13 || v > 0.87 ? '#f4e0b4' : '#d9605a'),
-      { th: 0.01, sway: 0.2 }
-    );
-    for (const q of [-1, 1])
-      C(b, () => {
-        const pt = (x, y) => {
-          const u = 0.45 + x * q,
-            v = 0.5 - y;
-          return [0.07 + 1.5 * u, Y(u, v), Z(u) + q * 0.03];
-        };
-        const T = (c, ...p) => {
-          const a = p.flatMap(k => pt(...k));
-          raw(b, a, c, { sway: 0.2, vary: 0.03 });
-        };
-        for (const k of [-1, 1]) {
-          const t = (c, ...p) => T(c, ...(k > 0 ? p : p.slice().reverse()));
-          t('#f7e8c8', [0, -0.3], [0.17 * k, 0.02], [0, 0.14]);
-          t('#f7e8c8', [0.17 * k, 0.02], [0.16 * k, 0.33], [0.06 * k, 0.11]);
-        }
-        T('#2f2622', [-0.035, -0.22], [0, -0.3], [0.035, -0.22]);
-      });
     rope(b, [0.02, 4.2, 0.03], [0.03, 2.1, 0.075], 0, 0.008, ROPE, few(b, 4, 2, 1));
     b.post(0.1, 4);
   },
@@ -1871,9 +1897,27 @@ export const FIRSTBITS = {
           c,
           { flip: 1, vary: 0.12 }
         );
-      q(0.01, 0.75, 0.075, 0.04, u => (Math.floor(u * 26) % 3 ? '#3a322e' : '#8a8078'), 2);
       q(0.75, 1.68, 0.045, -0.01, (u, v) => (v < 0.5 ? '#54423a' : '#6b5442'), 2);
     });
+    // ash in the middle, heaped and raked, nothing growing on it
+    made(b, MT.CLOTH, () =>
+      hull(
+        b,
+        (u, v) => {
+          const a = u * TAU,
+            r = 0.8 * (1 - v);
+          return [
+            Math.cos(a) * r,
+            0.045 + 0.08 * Math.exp(-(r * r) / 0.1) + 0.013 * Math.sin(r * 27 + a * 2) * Math.cos(a * 5) * (1 - v),
+            Math.sin(a) * r
+          ];
+        },
+        few(b, 40, 20, 12),
+        few(b, 12, 6, 2),
+        ashes,
+        { vary: 0.02 }
+      )
+    );
     for (let i = 0; i < few(b, 12, 11, 10); i++) {
       const a = (i / few(b, 12, 11, 10)) * TAU + rr(b, 0, 0.14),
         r = 0.9 + rr(b, -0.03, 0.06);
@@ -1898,8 +1942,8 @@ export const FIRSTBITS = {
         ],
         v => 0.082 - 0.02 * v,
         // burnt black where the flames are
-        (u, v) => (v > 0.5 ? '#2a201c' : i % 2 ? '#7a5038' : '#8a5c40'),
-        { n: few(b, 8, 5, 5), m: few(b, 4, 2, 2), cut: 1, pale: '#c98f52' }
+        charred(i % 2 ? '#7a5038' : '#8a5c40', 0.44),
+        { n: few(b, 16, 7, 5), m: few(b, 16, 5, 2), cut: 1, rough: 0.15, pale: '#3a2c25', mt: MT.CLOTH, vary: 0.05 }
       );
     }
     // two logs to sit on, with the top side worn pale
@@ -2253,7 +2297,13 @@ export const FIRSTBITS = {
         [-1.2, 5.9, 0]
       ],
       (v, a) => 0.44 - 0.18 * v + (v < 0.2 ? (0.2 - v) ** 2 * (5 + 9 * Math.max(0, Math.sin(a * 5))) : 0),
-      (u, v) => (v < 0.22 && u > 0.1 && u < 0.45 ? '#7f9a3a' : k[Math.floor(u * 16) % 2]),
+      (u, v) =>
+        // moss climbs the shaded side and thins out, with no line where it stops
+        mixed(
+          '#7f9a3a',
+          k[Math.floor(u * 16) % 2],
+          v * 5.5 + Math.abs(u - 0.27) * 5 - 0.75 + 0.3 * Math.sin(u * 40) + 0.15 * Math.sin(v * 50)
+        ),
       { n: few(b, 22, 12, 9), m: few(b, 16, 9, 6), rough: 0.09 }
     );
     for (const [w, r, e] of [

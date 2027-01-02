@@ -1,5 +1,6 @@
 // Everything that stands in the First Camp and nowhere else: the store on stilts, the smiling cubes, the tower over the gas shop, the painted truck, the treehouse. Fronts look along +z, cars along +x.
 import * as THREE from 'three';
+import { hangMask } from './masks.js';
 import { Ring, Turned, MT } from './look.js';
 import {
   TAU,
@@ -2174,12 +2175,12 @@ export const FIRSTYARD = {
           vary: 0.08
         });
     });
-    const mk = (x, y, f) => on(b, [x, y, 0.07], [0, 0, rr(b, -0.08, 0.08)], f),
+    const mk = (x, y, id, f) => on(b, [x, y, 0.07], [0, 0, rr(b, -0.08, 0.08)], () => hangMask(b, id, 0.86, f)),
       dots = (c, r = 0.05, s = 0.16, y = 0.05) => {
         for (const q of [-1, 1]) P(b, () => b.blob(r, c, q * s, y, 0.16, [1, 1, 0.5], { rough: 0 }));
       };
-    mk(-1.8, 1.85, () => foxFace(b, 0, 0, 0.85, 0.02, undefined, 0.08));
-    mk(-0.62, 1.95, () => {
+    mk(-1.8, 1.85, 'fox', () => foxFace(b, 0, 0, 0.85, 0.02, undefined, 0.08));
+    mk(-0.62, 1.95, 'rabbit', () => {
       P(b, () => {
         b.blob(0.36, '#f2e4c8', 0, 0, 0.04, [0.85, 1.1, 0.35], { rough: 0 });
         for (const q of [-1, 1])
@@ -2187,7 +2188,7 @@ export const FIRSTYARD = {
       });
       dots('#2b211d');
     });
-    mk(0.6, 1.85, () => {
+    mk(0.6, 1.85, 'owl', () => {
       P(b, () => {
         b.blob(0.38, '#4f6f86', 0, 0, 0.04, [1, 1, 0.35], { rough: 0 });
         for (const q of [-1, 1]) {
@@ -2208,7 +2209,7 @@ export const FIRSTYARD = {
       });
       dots('#2b211d', 0.07, 0.15, 0.06);
     });
-    mk(1.8, 1.9, () => {
+    mk(1.8, 1.9, 'frog', () => {
       P(b, () => {
         b.blob(0.38, '#7fae5c', 0, 0, 0.04, [1.15, 0.85, 0.35], { rough: 0 });
         for (const q of [-1, 1]) b.blob(0.14, '#7fae5c', q * 0.22, 0.28, 0.06, [1, 1, 0.6], { rough: 0 });
@@ -2226,7 +2227,7 @@ export const FIRSTYARD = {
       });
       dots('#2b211d', 0.06, 0.22, 0.29);
     });
-    mk(-1.2, 1.0, () => {
+    mk(-1.2, 1.0, 'imp', () => {
       P(b, () => {
         b.blob(0.34, '#c8503a', 0, 0, 0.04, [1, 0.95, 0.35], { rough: 0 });
         for (const q of [-1, 1]) b.cyl(0.01, 0.07, 0.34, '#f2e4c8', q * 0.28, 0.32, 0.05, [0, 0, q * -0.4], { seg: 9 });
@@ -2245,7 +2246,7 @@ export const FIRSTYARD = {
       });
       dots('#f0c04a', 0.06, 0.14, 0.05);
     });
-    mk(1.2, 1.0, () => {
+    mk(1.2, 1.0, 'smiley', () => {
       P(b, () => {
         b.cyl(0.36, 0.36, 0.1, '#f0c04a', 0, 0, 0.05, [Math.PI / 2, 0, 0], { seg: 24 });
       });
