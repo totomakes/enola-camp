@@ -228,7 +228,8 @@ export function armLimits(R, a, side, k = 1) {
   u1.copy(bind[a]).applyQuaternion(D[a]).applyQuaternion(q2); // in the chest's own space
   const out = Math.atan2(u1.x * side, Math.hypot(u1.y, u1.z)),
     sw = Math.atan2(u1.z, -u1.y); // 0 hanging, + to the front
-  const o2 = ease(out, -28, 88),
+  // (R.wide: what he wears round his waist keeps his arms out)
+  const o2 = ease(out, R.wide ?? -28, 88),
     s2 = ease(sw, -52, 158);
   if (Math.abs(o2 - out) + Math.abs(s2 - sw) > 1e-4 && Math.cos(out) > 0.15) {
     u2.set(Math.sin(o2) * side, -Math.cos(s2) * Math.cos(o2), Math.sin(s2) * Math.cos(o2));

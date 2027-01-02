@@ -302,6 +302,160 @@ export function makeStall(X) {
     }
     return o;
   };
+  // what fn makes, moved to a place, tipped back and made smaller
+  const sized = (b, x, y, z, k, fn, tip = 0) => {
+    const o = b.m,
+      m = new THREE.Matrix4().compose(
+        V(x, y, z),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(tip, 0, 0)),
+        V(k, k, k)
+      );
+    b.m = o ? o.clone().multiply(m) : m;
+    fn();
+    b.m = o;
+  };
+  // a flat strap of leather or wool lying on something: out(p, i) is the way out of it
+  const band = (b, pts, out, w, t, c, o = {}) => {
+    const n = pts.length,
+      R = [
+        [-0.5, 0.2],
+        [-0.42, 0.9],
+        [-0.2, 1],
+        [0.2, 1],
+        [0.42, 0.9],
+        [0.5, 0.2],
+        [0.42, 0],
+        [-0.42, 0]
+      ],
+      S = pts.map((p, i) => {
+        const a = V(...pts[o.loop ? (i + n - 1) % n : Math.max(0, i - 1)]),
+          d = V(...pts[o.loop ? (i + 1) % n : Math.min(n - 1, i + 1)])
+            .sub(a)
+            .normalize(),
+          u = V(...out(p, i)),
+          side = V().crossVectors(d, u).normalize();
+        u.crossVectors(side, d).normalize();
+        return R.map(([x, y]) =>
+          V(...p)
+            .addScaledVector(side, x * w)
+            .addScaledVector(u, y * t)
+        );
+      }),
+      P = [],
+      tri = (...q) => q.forEach(v => P.push(v.x, v.y, v.z));
+    for (let i = 0; i < (o.loop ? n : n - 1); i++)
+      for (let j = 0; j < 8; j++) {
+        const a = S[i][j],
+          c2 = S[i][(j + 1) % 8],
+          d = S[(i + 1) % n][(j + 1) % 8],
+          g = S[(i + 1) % n][j];
+        tri(a, d, c2, a, g, d);
+      }
+    if (!o.loop)
+      for (let j = 1; j < 7; j++) {
+        tri(S[0][0], S[0][j], S[0][j + 1]);
+        tri(S[n - 1][0], S[n - 1][j + 1], S[n - 1][j]);
+      }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    g.computeVertexNormals();
+    return b.add(g, c, [0, 0, 0], [0, 0, 0], [1, 1, 1], 0, 0, o.vary ?? 0.03);
+  };
+  const smooth = (P, n, loop = false) =>
+    new THREE.CatmullRomCurve3(
+      P.map(p => V(...p)),
+      loop,
+      'centripetal'
+    )
+      .getSpacedPoints(n)
+      .slice(0, loop ? n : n + 1)
+      .map(p => p.toArray());
+  // ---- made to the measure of the camp kid, in his own space: his waist over the trousers seen from above, his chest from the side
+  const BELT = [0.345, 0.351, 0.373, 0.41, 0.447, 0.47, 0.466, 0.464, 0.436, 0.403, 0.355, 0.318, 0.306],
+    beltAt = (a, d = 0) => {
+      const u = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) / (Math.PI / 12),
+        i = Math.min(11, Math.floor(u)),
+        r = BELT[i] + (BELT[i + 1] - BELT[i]) * (u - i) + d;
+      return [Math.sin(a) * r, Math.cos(a) * r + 0.05];
+    },
+    CHEST = [0.455, 0.4, 0.392, 0.388, 0.385, 0.381, 0.375, 0.366, 0.35, 0.324, 0.286, 0.242, 0.2],
+    chestAt = y => {
+      const u = Math.max(0, Math.min(11.99, (y - 1.96) / 0.06)),
+        i = Math.floor(u);
+      return CHEST[i] + (CHEST[i + 1] - CHEST[i]) * (u - i);
+    };
+  // round his neck, over his shoulders and down to his chest: close to him all the way
+  const CORD = () => {
+    const H = [
+      [0, 2.392, 0.382],
+      [0.091, 2.412, 0.369],
+      [0.183, 2.447, 0.346],
+      [0.266, 2.499, 0.303],
+      [0.319, 2.561, 0.229],
+      [0.334, 2.626, 0.136],
+      [0.322, 2.694, 0.048],
+      [0.297, 2.75, -0.027],
+      [0.271, 2.778, -0.09],
+      [0.235, 2.783, -0.141],
+      [0.188, 2.779, -0.177],
+      [0.138, 2.774, -0.201],
+      [0.091, 2.77, -0.216],
+      [0.045, 2.764, -0.222],
+      [0, 2.759, -0.223]
+    ];
+    return smooth(
+      [
+        ...H,
+        ...H.slice(1, -1)
+          .reverse()
+          .map(([x, y, z]) => [-x, y, z])
+      ],
+      64,
+      true
+    );
+  };
+  // what his own shoulder straps are sewn to when his pack is off: a padded back with a leather rim
+  const padded = (b, c, rim) => {
+    b.mt = 1;
+    b.box(0.72, 0.76, 0.13, c, 0, 2.35, -0.325, [0, 0, 0], { bevel: 0.05, vary: 0.04 });
+    const P = [];
+    for (let i = 0; i < 40; i++) {
+      const a = (i / 40) * TAU,
+        k = v => Math.sign(v) * Math.abs(v) ** 0.35;
+      P.push([k(Math.sin(a)) * 0.345, 2.35 + k(Math.cos(a)) * 0.365, -0.33]);
+    }
+    b.tube([...P, P[0]], 0.035, 0.035, rim, { per: 1 });
+  };
+  // low enough on his back for the big head to have room above it
+  const low = (b, fn) => sized(b, 0, 0.219, -0.036, 0.86, fn);
+  // or only four straps crossing on a ring
+  const crossed = (b, c) => {
+    b.mt = 1;
+    for (const s of [-1, 1]) {
+      band(
+        b,
+        smooth(
+          [
+            [s * 0.24, 2.68, -0.27],
+            [s * 0.2, 2.6, -0.345],
+            [s * 0.1, 2.48, -0.345],
+            [0, 2.38, -0.335],
+            [-s * 0.13, 2.25, -0.33],
+            [-s * 0.26, 2.12, -0.335],
+            [-s * 0.33, 2.06, -0.29]
+          ],
+          18
+        ),
+        () => [0, 0, -1],
+        0.13,
+        0.035 + (s > 0 ? 0.012 : 0),
+        c
+      );
+    }
+    b.mt = 4;
+    b.cyl(0.1, 0.1, 0.03, '#b98b3a', 0, 2.38, -0.385, [Math.PI / 2, 0, 0], { seg: 28 });
+    b.blob(0.05, '#d8a84a', 0, 2.38, -0.4, [1, 1, 0.5], { vary: 0 });
+  };
   const bolt = (b, x, y, z) => b.blob(0.03, '#b9b3a6', x, y, z - x * x * 0.55, [1, 1, 0.5], { vary: 0 }),
     strap = b =>
       b.add(
@@ -798,12 +952,52 @@ export function makeStall(X) {
         '#2a2622'
       );
     },
-    phones(b) {
+    phones(b, kid) {
+      if (kid) {
+        // close to his head, and above his ears: those are too long to go under
+        b.mt = 1;
+        const H = [
+            [0.655, -0.14],
+            [0.6, -0.055],
+            [0.515, 0.05],
+            [0.38, 0.13],
+            [0.2, 0.2],
+            [0, 0.222]
+          ],
+          A = smooth(
+            [
+              ...H,
+              ...H.slice(0, -1)
+                .reverse()
+                .map(([x, y]) => [-x, y])
+            ].map(([x, y]) => [x, y, 0]),
+            30
+          );
+        b.tube(A, 0.045, 0.045, '#2c2530', { per: 1 });
+        b.tube(
+          A.slice(7, 24).map(([x, y]) => [x * 1.045, y + 0.03, 0]),
+          0.036,
+          0.036,
+          '#e0a23c',
+          { per: 1 }
+        );
+        for (const s of [-1, 1]) {
+          const t = 0.3,
+            on = d => [s * (0.605 + d * Math.cos(t)), -0.19 + d * Math.sin(t), 0],
+            r = [0, 0, s * t];
+          b.add(nx(new THREE.TorusGeometry(0.145, 0.062, 12, 32).rotateY(Math.PI / 2)), '#2c2530', on(0.045), r);
+          b.add(nx(new THREE.CylinderGeometry(0.2, 0.19, 0.085, 32).rotateZ(Math.PI / 2)), '#d8743a', on(0.1), r);
+          b.add(nx(new THREE.CylinderGeometry(0.105, 0.105, 0.03, 26).rotateZ(Math.PI / 2)), '#f0dcb0', on(0.145), r);
+        }
+        b.beam([0.74, -0.06, -0.05], [0.86, 0.62, -0.16], 0.012, '#c9c5ba');
+        b.blob(0.033, '#ff6a4a', 0.86, 0.64, -0.16, [1, 1, 1], { glow: 1, vary: 0 });
+        return;
+      }
       b.mt = 1;
       const A = [];
       for (let i = 0; i <= 18; i++) {
         const a = (Math.PI * i) / 18;
-        A.push([Math.cos(a) * 0.8, -0.5 + Math.sin(a) * 1.0, 0]);
+        A.push([Math.cos(a) * 0.8, -0.5 + Math.sin(a), 0]);
       }
       b.tube(A, 0.05, 0.05, '#2c2530');
       b.tube(
@@ -820,7 +1014,7 @@ export function makeStall(X) {
       b.beam([0.87, -0.36, -0.05], [1.05, 0.5, -0.18], 0.013, '#c9c5ba');
       b.blob(0.035, '#ff6a4a', 1.05, 0.52, -0.18, [1, 1, 1], { glow: 1, vary: 0 });
     },
-    sprout(b) {
+    sprout(b, kid) {
       b.mt = 1;
       b.tube(
         [
@@ -858,6 +1052,38 @@ export function makeStall(X) {
         g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
         g.computeVertexNormals();
         b.add(g, '#8cc24a', [0, 0, 0], [0, 0, 0], [1, 1, 1], 0.0, 0.15, 0.08);
+      }
+      if (kid) {
+        // a cushion of moss that lies close to his head, ragged at the edge
+        lathe(
+          b,
+          [
+            [0.56, -0.26],
+            [0.615, -0.2],
+            [0.6, -0.1],
+            [0.53, 0.02],
+            [0.4, 0.13],
+            [0.22, 0.21],
+            [0, 0.24]
+          ],
+          '#7a9a3a',
+          { vary: 0.12 }
+        );
+        for (let i = 0; i < 46; i++) {
+          const a = i * 2.39996,
+            u = Math.sqrt((i + 0.5) / 46),
+            r = 0.6 * u;
+          b.blob(
+            0.075 + 0.03 * ((i * 7) % 5) * 0.25,
+            ['#7a9a3a', '#8aac42', '#6b8c34'][i % 3],
+            Math.sin(a) * r,
+            0.235 - 0.44 * u ** 3.2,
+            Math.cos(a) * r,
+            [1, 0.62, 1],
+            { vary: 0.1 }
+          );
+        }
+        return;
       }
       lathe(
         b,
@@ -1230,6 +1456,9 @@ export function makeStall(X) {
         0.016,
         '#c8402f'
       );
+      MAKE.pea(b);
+    },
+    pea(b) {
       b.mt = 4;
       ring(b, 0.035, 0.01, '#c9c2b4', [0, -0.35, 0.4], [0, Math.PI / 2, 0]);
       b.cyl(0.105, 0.105, 0.12, '#e0a82e', 0.03, -0.47, 0.4, [0, 0, Math.PI / 2], { seg: 28 });
@@ -1257,6 +1486,9 @@ export function makeStall(X) {
           '#6a4024',
           { per: 4 }
         );
+      MAKE.light(b);
+    },
+    light(b) {
       b.mt = 4;
       for (const y of [-0.3, 0.46]) {
         b.cyl(0.27, 0.29, 0.07, '#b98b3a', 0, y, -0.3, [0, 0, 0], { seg: 32 });
@@ -1286,7 +1518,7 @@ export function makeStall(X) {
           { glow: 1.5, vary: 0 }
         );
     },
-    rocket(b) {
+    rocket(b, kid) {
       for (const s of [-1, 1]) {
         const c = s > 0 ? '#3fae8a' : '#d8502f';
         b.mt = 1;
@@ -1315,21 +1547,25 @@ export function makeStall(X) {
         b.mt = 1;
         b.cyl(0.1, 0.1, 0.02, '#8fe8ff', s * 0.23, -0.53, -0.16, [0, 0, 0], { seg: 20, glow: 0.9, vary: 0 });
         b.mt = 4;
-        plate(
-          b,
-          face(
-            [
-              [0, 0],
-              [0.2, -0.16],
-              [0.2, -0.3],
-              [0, -0.2]
-            ].map(([x, y]) => [s * (0.42 + x), y - 0.12])
-          ),
-          0.025,
-          '#d8a62e',
-          -0.17,
-          0
+        // (on his back the fins point away from his elbows)
+        on3(b, s * 0.23, 0, -0.16, kid ? s * 0.75 : 0, () =>
+          plate(
+            b,
+            face(
+              [
+                [0, 0],
+                [0.2, -0.16],
+                [0.2, -0.3],
+                [0, -0.2]
+              ].map(([x, y]) => [s * (0.19 + x), y - 0.12])
+            ),
+            0.025,
+            '#d8a62e',
+            -0.01,
+            0
+          )
         );
+        if (kid) continue;
         b.mt = 5;
         b.tube(
           [
@@ -1351,8 +1587,8 @@ export function makeStall(X) {
       b.tube(
         [
           [-0.23, 0.7, -0.16],
-          [-0.1, 0.84, -0.2],
-          [0.1, 0.84, -0.2],
+          [-0.1, kid ? 0.8 : 0.84, -0.2],
+          [0.1, kid ? 0.8 : 0.84, -0.2],
           [0.23, 0.7, -0.16]
         ],
         0.025,
@@ -1361,8 +1597,8 @@ export function makeStall(X) {
         { per: 4 }
       );
     },
-    satchel(b) {
-      b.mt = 7;
+    satchel(b, kid) {
+      b.mt = kid ? 1 : 7;
       b.box(0.86, 0.92, 0.42, '#5f7a4a', 0, 0.02, -0.16, [0, 0, 0], { bevel: 0.12, vary: 0.05 });
       b.box(0.88, 0.36, 0.44, '#4c6540', 0, 0.36, -0.17, [0.06, 0, 0], { bevel: 0.1, vary: 0.05 });
       b.box(0.5, 0.36, 0.14, '#6d8a56', 0, -0.18, -0.42, [0, 0, 0], { bevel: 0.05 });
@@ -1370,7 +1606,8 @@ export function makeStall(X) {
         b.box(0.07, 0.46, 0.03, '#7a4a2c', s * 0.24, 0.14, -0.4, [0, 0, 0], { bevel: 0.01 });
         b.mt = 4;
         b.box(0.1, 0.07, 0.03, '#d8a84a', s * 0.24, 0.0, -0.42, [0, 0, 0], { bevel: 0.01 });
-        b.mt = 5;
+        b.mt = kid ? 1 : 5;
+        if (kid) continue;
         b.tube(
           [
             [s * 0.28, 0.44, 0.02],
@@ -1385,6 +1622,9 @@ export function makeStall(X) {
           { per: 4 }
         );
       }
+      if (!kid) MAKE.magnet(b);
+    },
+    magnet(b) {
       b.mt = 4;
       const A = Array.from({ length: 13 }, (_, i) => {
         const a = Math.PI * (1 + i / 12);
@@ -1401,7 +1641,7 @@ export function makeStall(X) {
         b.cyl(0.02, 0.02, 0.14, '#a59a90', x + 0.03, y + 0.03, -0.16, [r, r, 0], { seg: 8 });
       }
     },
-    tube(b) {
+    tube(b, kid) {
       b.mt = 1;
       const n = 12,
         C = ['#ff8a5c', '#fff1da'];
@@ -1409,7 +1649,7 @@ export function makeStall(X) {
         const P = [];
         for (let k = 0; k <= 6; k++) {
           const a = ((i + k / 6) / n) * TAU;
-          P.push([Math.sin(a) * 0.74, 0, Math.cos(a) * 0.66]);
+          P.push([Math.sin(a) * 0.74, 0, Math.cos(a) * (kid ? 0.71 : 0.66)]);
         }
         b.tube(P, 0.2, 0.2, C[i % 2], { per: 1, seg: 18, vary: 0.02 });
       }
@@ -1484,6 +1724,255 @@ export function makeStall(X) {
       b.beam([0.34, -0.02, -0.6], [0.42, 0.34, -0.66], 0.016, '#d6b37a');
       b.mt = 1;
       b.blob(0.035, '#ff4f6a', 0.435, 0.4, -0.67, [1, 1.7, 1], { vary: 0 });
+    },
+    // ---- the same things made for the camp kid, in his own space
+    lantern2(b) {
+      low(b, () => {
+        padded(b, '#7d6a4c', '#5b3620');
+        b.mt = 1;
+        for (const s of [-1, 1]) b.box(0.08, 0.84, 0.06, '#8d6c49', s * 0.24, 2.36, -0.415, [0, 0, 0], { bevel: 0.02 });
+        for (const y of [2.06, 2.66]) b.box(0.6, 0.08, 0.05, '#a07f58', 0, y, -0.44, [0, 0, 0], { bevel: 0.02 });
+        // a little shelf to stand on, held from below
+        b.box(0.56, 0.045, 0.54, '#a07f58', 0, 1.955, -0.68, [0, 0, 0], { bevel: 0.015 });
+        for (const s of [-1, 1]) b.beam([s * 0.24, 2.16, -0.44], [s * 0.24, 1.97, -0.9], 0.02, '#8d6c49', { seg: 8 });
+        sized(b, 0, 2.245, -0.44, 0.8, () => MAKE.light(b));
+        // and a strap round its middle
+        b.mt = 1;
+        const P = [];
+        for (let i = 0; i <= 20; i++) {
+          const a = -2.25 + (i / 20) * 4.5;
+          P.push([Math.sin(a) * 0.222, 2.37, -0.68 - Math.cos(a) * 0.222]);
+        }
+        P.unshift([-0.24, 2.37, -0.44]);
+        P.push([0.24, 2.37, -0.44]);
+        band(b, P, p => [p[0], 0, p[2] + 0.68], 0.07, 0.016, '#6a4024');
+        b.mt = 4;
+        b.box(0.09, 0.09, 0.02, '#d8a84a', 0, 2.37, -0.942, [0, 0, 0], { bevel: 0.006 });
+      });
+    },
+    rocket2(b) {
+      low(b, () => {
+        padded(b, '#5f5a66', '#4a2c1c');
+        sized(b, 0, 2.35, -0.437, 0.71, () => MAKE.rocket(b, true));
+      });
+    },
+    satchel2(b) {
+      low(b, () => {
+        padded(b, '#5b6f45', '#5b3620');
+        sized(b, 0, 2.31, -0.43, 0.78, () => MAKE.satchel(b, true));
+        sized(b, 0, 2.85, -0.235, 0.56, () => MAKE.magnet(b), -1.42);
+        b.mt = 1;
+        // piping round the back of the bag, and a stitched hem on the lid
+        const R = [];
+        for (let i = 0; i <= 36; i++) {
+          const a = (i / 36) * TAU,
+            k = v => Math.sign(v) * Math.abs(v) ** 0.35;
+          R.push([k(Math.sin(a)) * 0.325, 2.345 + k(Math.cos(a)) * 0.345, -0.722]);
+        }
+        b.tube(R, 0.013, 0.013, '#3d5233', { per: 1 });
+        for (let i = 0; i < 15; i++)
+          b.beam([-0.3 + i * 0.041, 2.48, -0.738], [-0.276 + i * 0.041, 2.48, -0.738], 0.006, '#d8c89a', { seg: 5 });
+        // what holds the magnet on the lid
+        band(
+          b,
+          [
+            [-0.25, 2.725, -0.58],
+            [-0.2, 2.775, -0.58],
+            [-0.12, 2.822, -0.58],
+            [0, 2.83, -0.58],
+            [0.12, 2.822, -0.58],
+            [0.2, 2.775, -0.58],
+            [0.25, 2.725, -0.58]
+          ],
+          () => [0, 1, 0],
+          0.08,
+          0.02,
+          '#7a4a2c'
+        );
+      });
+    },
+    moth2(b) {
+      crossed(b, '#6a4024');
+    },
+    tube2(b) {
+      crossed(b, '#6a4024');
+    },
+    paint2(b) {
+      b.mt = 1;
+      const at = (a, y, d) => {
+          const [x, z] = beltAt(a, d);
+          return [x, y, z];
+        },
+        P = Array.from({ length: 64 }, (_, i) => at((i / 64) * TAU, 2.1, 0.006));
+      band(b, P, p => [p[0], 0, p[2] - 0.05], 0.13, 0.03, '#6a4024', { loop: true });
+      // a rolled cloth under it, so that it lies snug where his waist is narrow
+      b.tube(
+        Array.from({ length: 65 }, (_, i) => at((i / 64) * TAU, 2.118 + Math.sin(i * 2.9) * 0.004, -0.038)),
+        0.056,
+        0.056,
+        '#b08a58',
+        { per: 1 }
+      );
+      // stitched along both edges
+      for (const d of [-0.047, 0.047])
+        b.tube(
+          [...P, P[0]].map((_, i) => at((i / 64) * TAU, 2.1 + d, 0.037)),
+          0.006,
+          0.006,
+          '#d8b078',
+          { per: 1 }
+        );
+      b.mt = 4;
+      const f = beltAt(0, 0.045)[1];
+      b.box(0.18, 0.17, 0.03, '#d8a84a', 0, 2.1, f, [0, 0, 0], { bevel: 0.012 });
+      b.box(0.1, 0.09, 0.04, '#6a4024', 0, 2.1, f, [0, 0, 0], { bevel: 0.01 });
+      b.beam([-0.06, 2.1, f + 0.025], [0.07, 2.1, f + 0.025], 0.011, '#d8a84a', { seg: 8 });
+      [
+        [0.37, '#ff4f6a'],
+        [0.74, '#ffc12e'],
+        [-0.37, '#35b8a8'],
+        [-0.74, '#7a5cf0']
+      ].forEach(([a, c], i) => {
+        const [x, z] = beltAt(a, 0.122),
+          y = 2.1 - (i % 2) * 0.014;
+        on3(b, x, y, z, a, () =>
+          sized(b, 0, 0, 0, 0.88, () => {
+            b.mt = 4;
+            b.cyl(0.104, 0.097, 0.22, '#b9b3a6', 0, 0, 0, [0, 0, 0], { seg: 26 });
+            b.cyl(0.111, 0.111, 0.018, '#8f887d', 0, 0.11, 0, [0, 0, 0], { seg: 26 });
+            // the leather loop that holds it to the belt
+            b.mt = 1;
+            band(
+              b,
+              Array.from({ length: 17 }, (_, j) => {
+                const t = -2.5 + (j / 16) * 5;
+                return [Math.sin(t) * 0.1, 0.01, Math.cos(t) * 0.1];
+              }),
+              p => [p[0], 0, p[2]],
+              0.06,
+              0.016,
+              '#7a4a2c'
+            );
+            b.mt = 1;
+            b.cyl(0.094, 0.094, 0.02, c, 0, 0.114, 0, [0, 0, 0], { seg: 26, glow: 0.25, vary: 0 });
+            // what ran over the edge
+            for (const [q, l] of [
+              [-0.7, 0.05],
+              [-0.15, 0.085],
+              [0.25, 0.04],
+              [0.75, 0.065]
+            ])
+              b.blob(0.021, c, Math.sin(q) * 0.107, 0.1 - l * 0.5, Math.cos(q) * 0.107, [1, 1 + l * 22, 0.7], {
+                vary: 0,
+                rough: 0
+              });
+          })
+        );
+      });
+      // a brush standing in the yellow one
+      const [x, z] = beltAt(0.74, 0.122);
+      b.mt = 1;
+      b.beam([x, 2.16, z], [x + 0.03, 2.38, z + 0.05], 0.014, '#d6b37a', { seg: 10 });
+      b.mt = 4;
+      b.beam([x + 0.03, 2.38, z + 0.05], [x + 0.036, 2.43, z + 0.062], 0.021, '#b9b3a6', { seg: 12 });
+      b.mt = 1;
+      b.blob(0.03, '#ffc12e', x + 0.041, 2.475, z + 0.073, [0.9, 1.9, 0.9], { vary: 0 });
+    },
+    scarf2(b) {
+      b.mt = 5;
+      const C = ['#c8402f', '#f0b83a'],
+        P = [];
+      for (let i = 0; i <= 30; i++) {
+        const a = (i / 30) * TAU;
+        P.push([Math.sin(a) * 0.295, 2.765 - 0.1 * Math.cos(a) + Math.sin(a * 3) * 0.012, Math.cos(a) * 0.27 + 0.01]);
+      }
+      for (let i = 0; i < 30; i++) b.tube([P[i], P[i + 1]], 0.095, 0.095, C[Math.floor(i / 3) % 2], { per: 1 });
+      for (let i = 0; i < 30; i++)
+        b.tube(
+          [P[i], P[i + 1]].map(([x, y, z]) => [x * 0.92, y + 0.11, z * 0.92]),
+          0.08,
+          0.08,
+          C[Math.floor(i / 3 + 1) % 2],
+          { per: 1 }
+        );
+      // the two ends come out under the knot and lie on his chest
+      b.blob(0.105, C[0], 0.07, 2.64, 0.335, [1.05, 0.95, 0.75], { vary: 0.05 });
+      for (const [x0, lean, n] of [
+        [0.1, -0.06, 4],
+        [-0.03, -0.12, 3]
+      ]) {
+        const at = y => [x0 + lean * (2.62 - y), y, Math.max(chestAt(y), chestAt(y - 0.05)) + (x0 > 0 ? 0.045 : 0.02)];
+        for (let i = 0; i < n; i++)
+          band(
+            b,
+            [0, 1, 2, 3].map(j => at(2.62 - (i + j / 3) * 0.1)),
+            () => [0, 0.1, 1],
+            0.18 + 0.012 * Math.sin(i * 2.1),
+            0.045,
+            C[(i + (x0 > 0 ? 0 : 1)) % 2]
+          );
+        for (let j = 0; j < 7; j++) {
+          const p = at(2.62 - n * 0.1 + 0.01),
+            x = p[0] - 0.075 + j * 0.025;
+          b.beam(
+            [x, p[1], p[2] + 0.025],
+            [x + 0.004, p[1] - 0.08, p[2] + 0.03],
+            0.009,
+            C[(n + 1 + (x0 > 0 ? 0 : 1)) % 2],
+            {
+              seg: 5
+            }
+          );
+        }
+      }
+    },
+    chain2(b) {
+      const C = ['#d8a62e', '#c23a2c', '#2f8f86', '#e8d9b4', '#7a5cc4', '#e07b2a'],
+        P = CORD(),
+        mid = V(0, 2.45, -0.03),
+        face1 = V(0, 0, 1),
+        // flat on him, looking away from him
+        lay = (i, fn) => {
+          const p = V(...P[(i + 64) % 64]),
+            o = b.m;
+          b.m = new THREE.Matrix4().compose(
+            p,
+            new THREE.Quaternion().setFromUnitVectors(face1, p.clone().sub(mid).normalize()),
+            V(1, 1, 1)
+          );
+          fn();
+          b.m = o;
+        };
+      b.mt = 4;
+      for (let i = 0; i < 64; i++) lay(i, () => ring(b, 0.024, 0.008, '#c9a24a', [0, 0, 0], [i % 2 ? 1.2 : 0, 0, 0.6]));
+      [-19, -15, -11, -7, 7, 11, 15, 19].forEach((i, n) =>
+        lay(i, () => {
+          b.cyl(0.062, 0.07, 0.026, C[(n * 5) % 6], 0, 0, 0.012, [Math.PI / 2, 0, 0], { seg: 20 });
+          b.cyl(0.041, 0.041, 0.034, C[(n * 5 + 2) % 6], 0, 0, 0.012, [Math.PI / 2, 0, 0], { seg: 18 });
+        })
+      );
+      on3(b, 0, 2.3, chestAt(2.3) + 0.03, 0, () => {
+        b.cyl(0.125, 0.14, 0.04, '#d8a62e', 0, 0, 0, [Math.PI / 2, 0, 0], { seg: 30 });
+        b.cyl(0.092, 0.092, 0.047, '#7a2f6a', 0, 0, 0, [Math.PI / 2, 0, 0], { seg: 26 });
+        sized(b, 0, 0, 0, 0.82, () => plate(b, face(heart(0, 0, 0.72)), 0.012, '#ff7cb4', 0.028, 0, { glow: 0.4 }));
+      });
+    },
+    whistle2(b) {
+      b.mt = 1;
+      const P = CORD();
+      b.tube([...P, P[0]], 0.021, 0.021, '#c8402f', { per: 1 });
+      b.blob(0.034, '#c8402f', 0, 2.385, 0.395, [1, 1.1, 0.8], { vary: 0.03 });
+      b.tube(
+        [
+          [0, 2.38, 0.4],
+          [0.004, 2.33, 0.425],
+          [0.008, 2.285, 0.455]
+        ],
+        0.018,
+        0.016,
+        '#c8402f'
+      );
+      sized(b, 0, 2.58, 0.085, 0.86, () => MAKE.pea(b));
     },
     welly(b) {
       b.mt = 7;
@@ -1611,7 +2100,120 @@ export function makeStall(X) {
     'tube',
     'paint'
   ])
-    mk(id, MAKE[id]);
+    mk(id, b => MAKE[id](b));
+  // how much of each height of him goes with the hips, the belly, the chest, the neck and the head: in front, and behind
+  const SHARE = [
+      [
+        [1.96, 1, 0, 0, 0, 0],
+        [2.07, 0.3, 0.67, 0.03, 0, 0],
+        [2.2, 0.11, 0.76, 0.13, 0, 0],
+        [2.32, 0.05, 0.69, 0.26, 0, 0],
+        [2.44, 0, 0.46, 0.51, 0.03, 0],
+        [2.56, 0, 0.15, 0.76, 0.09, 0],
+        [2.68, 0, 0.02, 0.58, 0.37, 0.03],
+        [2.8, 0, 0, 0.17, 0.7, 0.13],
+        [2.95, 0, 0, 0.03, 0.57, 0.4]
+      ],
+      [
+        [1.96, 0.94, 0.06, 0, 0, 0],
+        [2.07, 0.34, 0.55, 0.11, 0, 0],
+        [2.2, 0.04, 0.6, 0.36, 0, 0],
+        [2.32, 0, 0.26, 0.74, 0, 0],
+        [2.44, 0, 0.09, 0.91, 0, 0],
+        [2.56, 0, 0, 0.93, 0.07, 0],
+        [2.68, 0, 0, 0.77, 0.2, 0.03],
+        [2.8, 0, 0, 0.26, 0.62, 0.12],
+        [2.95, 0, 0, 0.06, 0.56, 0.38]
+      ]
+    ],
+    shareAt = (y, z) => {
+      const o = [0, 0, 0, 0, 0],
+        f = Math.max(0, Math.min(1, (z + 0.1) / 0.2));
+      SHARE.forEach((T, n) => {
+        let i = 0;
+        while (i < T.length - 2 && y > T[i + 1][0]) i++;
+        const u = Math.max(0, Math.min(1, (y - T[i][0]) / (T[i + 1][0] - T[i][0])));
+        for (let j = 0; j < 5; j++) o[j] += (n ? 1 - f : f) * (T[i][j + 1] * (1 - u) + T[i + 1][j + 1] * u);
+      });
+      return o;
+    },
+    mixed = new THREE.Matrix4(),
+    // something stiff goes with him as the spot does that it is fastened to
+    stiff = (k, w, y, z) => {
+      const S = shareAt(y, z),
+        M = mixed.elements.fill(0);
+      S.forEach((v, j) => {
+        if (v) k.R.bones[j].elements.forEach((c, i) => (M[i] += c * v));
+      });
+      w.matrix.multiplyMatrices(k.m.matrixWorld, mixed);
+    },
+    // something soft bends with him. from, to: between which heights a corner goes its own way; below and above it goes as one
+    soft = (k, w, from, to = 9) => {
+      const g = w.geometry;
+      let d = w.userData.soft;
+      if (!d.at) {
+        // every corner once: the triangles share them
+        const n = d.p.length / 3,
+          seen = new Map();
+        d.at = new Uint32Array(n);
+        d.c = [];
+        d.s = [];
+        for (let i = 0; i < n; i++) {
+          const q = i * 3,
+            p = [d.p[q], d.p[q + 1], d.p[q + 2], d.n[q], d.n[q + 1], d.n[q + 2]],
+            key = p.map(v => Math.round(v * 2000)).join();
+          let j = seen.get(key);
+          if (j === undefined) {
+            seen.set(key, (j = seen.size));
+            d.c.push(...p);
+            d.s.push(...shareAt(Math.min(to, Math.max(from, p[1])), p[2]));
+          }
+          d.at[i] = j;
+        }
+        d.o = new Float32Array(d.c.length);
+        g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(d.p), 3));
+        g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(d.n), 3));
+        g.attributes.position.usage = g.attributes.normal.usage = THREE.DynamicDrawUsage;
+      }
+      const B = k.R.bones,
+        { c, s, o, at } = d,
+        M = mixed.elements;
+      for (let i = 0, N = o.length / 6; i < N; i++) {
+        M.fill(0);
+        for (let j = 0; j < 5; j++) {
+          const v = s[i * 5 + j];
+          if (v) for (let h = 0, E = B[j].elements; h < 15; h++) M[h] += E[h] * v;
+        }
+        const q = i * 6,
+          x = c[q],
+          y = c[q + 1],
+          z = c[q + 2],
+          a = c[q + 3],
+          b = c[q + 4],
+          e2 = c[q + 5];
+        for (let h = 0; h < 3; h++) {
+          o[q + h] = M[h] * x + M[h + 4] * y + M[h + 8] * z + M[h + 12];
+          o[q + h + 3] = M[h] * a + M[h + 4] * b + M[h + 8] * e2;
+        }
+      }
+      const P = g.attributes.position.array,
+        R = g.attributes.normal.array;
+      for (let i = 0; i < at.length; i++)
+        for (let h = 0, q = at[i] * 6; h < 3; h++) {
+          P[i * 3 + h] = o[q + h];
+          R[i * 3 + h] = o[q + h + 3];
+        }
+      g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = true;
+      w.matrix.copy(k.m.matrixWorld);
+    };
+  // and for the camp kid: some in his own space (2), some only in another size
+  for (const id of ['scarf', 'chain', 'whistle', 'lantern', 'rocket', 'satchel', 'moth', 'tube', 'paint'])
+    mk(id + '2', MAKE[id + '2']);
+  for (const id of ['scarf', 'chain', 'whistle', 'moth', 'tube', 'paint']) {
+    const a = worn[id + '2'].geometry.attributes;
+    worn[id + '2'].userData.soft = { p: a.position.array.slice(), n: a.normal.array.slice() };
+  }
+  for (const id of ['tube', 'phones', 'sprout']) mk(id + '1', b => MAKE[id](b, true));
   for (const id of ['welly', 'skates']) for (const s of [1, -1]) mk(id + (s > 0 ? 'L' : 'R'), b => MAKE[id](b, s));
   mk('vane', b => {
     b.mt = 7;
@@ -1993,12 +2595,14 @@ export function makeStall(X) {
       (G().own || []).includes(id) ||
       (id === 'moth' && (G().gear || []).includes('cloak'));
   let pulse = 0,
+    wide = 0,
     hum = 0,
     mark = null,
     spin = 3,
     turn = 0,
     turnT = 0;
   const m6 = new THREE.Matrix4(),
+    wq = new THREE.Quaternion(),
     t2 = V(),
     WAIST = { kid: [0.76, 0.0], cat: [1.12, 0.04], fox: [1, 0.02], gas: [1, 0.02] },
     BACK = { kid: -0.02, cat: -0.44, fox: 0.0, gas: -0.3 };
@@ -2139,6 +2743,16 @@ export function makeStall(X) {
       let mask = on('mask'),
         mine = false,
         bare = false;
+      const own = fit === 'kid',
+        // the one made for him, if there is one
+        ofHis = id => (own && (worn[id + '2'] || worn[id + '1'])) || worn[id],
+        inHis = (id, y, z, from = 0, to = 9) => {
+          const w = own && worn[id + '2'];
+          if (!w) return false;
+          if (w.userData.soft) soft(k, w, from, to);
+          else stiff(k, w, y, z);
+          return (w.visible = true);
+        };
       if (masks.on) {
         // on his own head it sits where his own sits
         const shown = masks.wearMask(
@@ -2155,7 +2769,11 @@ export function makeStall(X) {
         mine = !bare && !worn[mask];
       }
       k.bare(!mine);
-      k.parts?.(!mine, hat && worn[hat], on('back'), bare);
+      // (nobody swims with a pack on)
+      const ring = own && on('waist') === 'tube';
+      // (with a mask on he keeps his own hair under what is open on top)
+      const airy = !bare && /^(phones|crown)$/.test(hat);
+      k.parts?.(!mine, hat && worn[hat] && !airy, on('back') || ring, bare);
       // some hats sit on the hair, some hide it
       k.dress?.(on('body'));
       k.cap?.(
@@ -2171,10 +2789,17 @@ export function makeStall(X) {
         m.visible = true;
       }
       if (hat && worn[hat]) {
-        const m = worn[hat],
+        const m = ofHis(hat),
+          // behind the brow of a mask there is room for a smaller hat, tipped back
+          // without a mask his hair is under it, a little wider: [size, up, to the front, longer]
+          fit2 = (own &&
+            bare &&
+            k.face &&
+            { cube: [1, 0.11, 0], sprout: [1.13, 0.02, 0.05, 1.08], phones: [1.01, 0.06, 0] }[hat]) || [1, 0, 0],
+          under = own && !(bare && k.face) && BRIM.test(hat),
           // the cube goes over the whole head of hair
-          s = (F.hat[2] / 0.6) * (hat === 'cube' ? 1.42 : 1),
-          tip = both ? 0.3 : 0.1,
+          s = (F.hat[2] / 0.6) * (hat === 'cube' ? (own ? 1.02 : 1.42) : under ? 0.85 : 1) * fit2[0],
+          tip = hat !== 'cube' && (both || under) ? 0.3 : 0.1,
           up = both
             ? Math.max(
                 0,
@@ -2182,9 +2807,14 @@ export function makeStall(X) {
               )
             : 0;
         m5.compose(
-          tmp.set(0, F.hat[0] + up - (hat === 'cube' ? 0.06 : 0), F.hat[1] - 0.07 * both + (hat === 'cube' ? 0.05 : 0)),
-          q.setFromEuler(e.set(-tip, 0, 0.04 * (1 - both))),
-          V(s, s, s)
+          tmp.set(
+            0,
+            F.hat[0] + up + fit2[1] - (hat === 'cube' ? (own ? 0.02 : 0.06) : 0),
+            F.hat[1] + fit2[2] - 0.07 * (both || under) + (hat === 'cube' && !own ? 0.05 : 0)
+          ),
+          // (the handle of the pan goes out behind him then, not through the mask)
+          q.setFromEuler(e.set(-tip, under && hat === 'pan' ? 2.5 : 0, 0.04 * (1 - both), 'XZY')),
+          V(s, s, s * (fit2[3] || 1))
         );
         m.matrix.multiplyMatrices(m4, m5);
         m.visible = true;
@@ -2199,22 +2829,32 @@ export function makeStall(X) {
       }
       {
         const wt = on('waist');
-        if (wt && worn[wt]) {
-          const J = k.R.J[0];
-          m5.compose(
-            tmp.set(0, J.y + (wt === 'tube' ? 0.06 : 0.1), J.z + WAIST[fit][1]),
-            q.setFromEuler(e.set(wt === 'tube' ? 0.06 : 0, 0, 0)),
-            V(1, 1, 1).multiplyScalar(WAIST[fit][0] * (wt === 'tube' ? 1.04 : 1))
-          );
-          worn[wt].matrix.multiplyMatrices(m4.multiplyMatrices(k.m.matrixWorld, B[0]), m5);
-          worn[wt].visible = true;
+        wide += ((ring ? 1 : 0) - wide) * damp(7, dt);
+        // arms over the ring, not through it
+        k.R.wide = wide > 0.01 ? -28 + 76 * wide : undefined;
+        if (ring) inHis('tube', 2.35, -0.3);
+        if (wt && worn[wt] && (ring || !inHis(wt, 2.12, 0.1, 2.1, 2.1))) {
+          const J = k.R.J[0],
+            w = (own && worn[wt + '1']) || worn[wt];
+          if (own) m5.compose(tmp.set(0, 2.12, 0.07), q.setFromEuler(e.set(0.04, 0, 0)), V(0.67, 0.67, 0.67));
+          else
+            m5.compose(
+              tmp.set(0, J.y + (wt === 'tube' ? 0.06 : 0.1), J.z + WAIST[fit][1]),
+              q.setFromEuler(e.set(wt === 'tube' ? 0.06 : 0, 0, 0)),
+              V(1, 1, 1).multiplyScalar(WAIST[fit][0] * (wt === 'tube' ? 1.04 : 1))
+            );
+          if (own) {
+            stiff(k, w, 2.14, 0);
+            w.matrix.multiply(m5);
+          } else w.matrix.multiplyMatrices(m4.multiplyMatrices(k.m.matrixWorld, B[0]), m5);
+          w.visible = true;
         }
       }
       {
         const nk = on('neck'),
           ft = on('feet'),
           bk = on('back');
-        if (nk && worn[nk]) {
+        if (nk && worn[nk] && !inHis(nk, 2.3, 0.3, nk === 'scarf' ? 0 : 2.27)) {
           m5.compose(
             tmp.set(0, k.R.J[3].y - 0.06, k.R.J[3].z + 0.0),
             q.setFromEuler(e.set(0.06 + Math.sin((turnT += dt * 2)) * 0.02, 0, 0)),
@@ -2244,7 +2884,14 @@ export function makeStall(X) {
             w.matrix.multiplyMatrices(m4.multiplyMatrices(k.m.matrixWorld, B[j]), m5);
             w.visible = true;
           }
-        if (bk && worn[bk]) {
+        if (bk && inHis(bk, 2.35, -0.3) && !worn[bk + '2'].userData.soft && bk !== 'moth') {
+          // when he leans forward his head comes down on his back: the load gives way, down along it
+          const w = worn[bk + '2'],
+            n = tmp.set(0, 3.35, -0.45).applyMatrix4(B[4]).applyMatrix4(m5.copy(mixed).invert()),
+            l = sm(Math.max(0, 3.35 - n.y + (-0.45 - n.z) * 0.5) / 0.52);
+          w.matrix.multiply(m5.makeTranslation(0, -0.11 * l, 0));
+        }
+        if (bk && worn[bk] && !(own && worn[bk + '2'])) {
           m5.compose(tmp.set(0, F.high || 2.1, F.pack + BACK[fit]), q.setFromEuler(e.set(0, 0, 0)), V(1, 1, 1));
           worn[bk].matrix.multiplyMatrices(m4.multiplyMatrices(k.m.matrixWorld, B[2]), m5);
           worn[bk].visible = true;
@@ -2254,15 +2901,37 @@ export function makeStall(X) {
       open += (air - open) * damp(air ? 9 : 6, dt);
       flap += dt * (3 + open * 5);
       if (on('back') === 'moth') {
-        m4.multiplyMatrices(k.m.matrixWorld, B[2]);
+        let lean = 0;
+        if (own) {
+          // on the ring in the middle of his back. They lean as he leans, but leave most of the turning to his shoulders
+          stiff(k, wings[0], 2.38, -0.3);
+          const M = mixed.elements;
+          t2.set(0, 2.38, -0.385).applyMatrix4(mixed);
+          lean = Math.atan2(M[6], M[5]);
+          q.setFromRotationMatrix(mixed).slerp(wq.setFromAxisAngle(tmp.set(1, 0, 0), lean), 0.85);
+          lean = sm(lean / 0.7);
+          m4.multiplyMatrices(k.m.matrixWorld, m5.compose(t2, q, V(1, 1, 1)));
+        } else m4.multiplyMatrices(k.m.matrixWorld, B[2]);
         wings.forEach((w, i) => {
           const s = i ? 1 : -1,
             o1 = sm(open),
-            a = (1.5 - Math.sin(flap * 0.5) * 0.04) * (1 - o1) + (0.62 + Math.sin(flap) * 0.24) * o1;
+            // (on his bare back they lie half open, small and low, one to each side, and hang lower when he bends forward: his head comes back then)
+            shut = own ? 0.62 + 0.12 * lean : 1.5,
+            size = own ? 0.62 + 0.38 * o1 : 1,
+            a = (shut - Math.sin(flap * 0.5) * 0.04) * (1 - o1) + (0.62 + Math.sin(flap) * 0.24) * o1;
           /* shut they stand up behind the back; open they sweep behind the arms, never through them */ m5.compose(
-            tmp.set(s * 0.09, (F.high || 2.1) + 0.1 + 0.12 * o1, F.pack + (fit === 'kid' ? 0.06 : -0.1)),
-            q.setFromEuler(e.set(-0.12 * o1, s * a, s * (0.62 * (1 - o1) + 0.3 * o1), 'YXZ')),
-            V(1, 1, 1)
+            own
+              ? tmp.set(s * 0.05, 0.06 * o1, -0.015)
+              : tmp.set(s * 0.09, (F.high || 2.1) + 0.1 + 0.12 * o1, F.pack - 0.1),
+            q.setFromEuler(
+              e.set(
+                -0.12 * o1 - (own ? 0.3 * lean * (1 - o1) : 0),
+                s * a,
+                s * ((own ? -0.04 - 0.42 * lean : 0.62) * (1 - o1) + 0.3 * o1),
+                'YXZ'
+              )
+            ),
+            V(size, size, size)
           );
           w.matrix.multiplyMatrices(m4, m5);
           w.visible = true;
